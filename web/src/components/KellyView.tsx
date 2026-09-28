@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Sliders, Percent, Scale, ShieldCheck, HelpCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Sliders, Percent, Scale, ShieldCheck, RotateCcw } from 'lucide-react';
 import { computeKellySizing } from '@/lib/macroEngine';
 
 export default function KellyView() {
@@ -10,6 +10,52 @@ export default function KellyView() {
   const [rewardToRisk, setRewardToRisk] = useState<number>(3.0);
   const [stopLossPips, setStopLossPips] = useState<number>(50);
   const [profile, setProfile] = useState<'half' | 'quarter' | 'full'>('half');
+  const [isLoaded, setIsLoaded] = useState<boolean>(false);
+
+  // Load saved preferences from localStorage on mount
+  useEffect(() => {
+    try {
+      const savedBalance = localStorage.getItem('kelly_balance');
+      const savedWinRate = localStorage.getItem('kelly_winRate');
+      const savedR = localStorage.getItem('kelly_rewardToRisk');
+      const savedPips = localStorage.getItem('kelly_stopLossPips');
+      const savedProfile = localStorage.getItem('kelly_profile');
+
+      if (savedBalance) setBalance(Number(savedBalance));
+      if (savedWinRate) setWinRate(Number(savedWinRate));
+      if (savedR) setRewardToRisk(Number(savedR));
+      if (savedPips) setStopLossPips(Number(savedPips));
+      if (savedProfile === 'half' || savedProfile === 'quarter' || savedProfile === 'full') {
+        setProfile(savedProfile);
+      }
+    } catch {
+      // Ignore if localStorage unavailable
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  // Save changes to localStorage
+  useEffect(() => {
+    if (!isLoaded) return;
+    try {
+      localStorage.setItem('kelly_balance', String(balance));
+      localStorage.setItem('kelly_winRate', String(winRate));
+      localStorage.setItem('kelly_rewardToRisk', String(rewardToRisk));
+      localStorage.setItem('kelly_stopLossPips', String(stopLossPips));
+      localStorage.setItem('kelly_profile', profile);
+    } catch {
+      // silent
+    }
+  }, [balance, winRate, rewardToRisk, stopLossPips, profile, isLoaded]);
+
+  const handleReset = () => {
+    setBalance(100000);
+    setWinRate(40);
+    setRewardToRisk(3.0);
+    setStopLossPips(50);
+    setProfile('half');
+  };
 
   const calc = computeKellySizing(balance, winRate, rewardToRisk, stopLossPips, profile);
 
@@ -30,11 +76,22 @@ export default function KellyView() {
       <div className="kelly-workstation-grid">
         {/* Form Inputs Card */}
         <div className="kelly-inputs-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Sliders size={16} className="text-cyan" />
-            <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-highlight)' }}>
-              Parameters & Risk Assumptions
-            </h3>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Sliders size={16} className="text-cyan" />
+              <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-highlight)' }}>
+                Parameters & Risk Assumptions
+              </h3>
+            </div>
+            <button
+              onClick={handleReset}
+              className="btn-secondary"
+              style={{ fontSize: '10px', padding: '3px 8px', height: '24px' }}
+              title="Reset parameters to defaults"
+            >
+              <RotateCcw size={10} />
+              <span>Reset</span>
+            </button>
           </div>
 
           <div className="input-field-group">

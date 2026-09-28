@@ -43,20 +43,22 @@ export default function Header({
     }
   };
 
+  const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI);
+
   return (
-    <header className="app-masthead">
-      <div className="brand-wrap">
+    <header className="app-masthead" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
+      <div className="brand-wrap" style={{ WebkitAppRegion: 'no-drag', marginLeft: isElectron ? '58px' : '0px' } as React.CSSProperties}>
         <div className="brand-logo">
           <div className="brand-icon-box">M</div>
           <span>MACRO TERMINAL</span>
         </div>
         <div className="brand-tag">
           <Database size={12} className="text-cyan" />
-          <span>FRED Live Feed · 2026</span>
+          <span>{isElectron ? 'Desktop Local Storage · FRED Direct' : 'FRED Live Feed · 2026'}</span>
         </div>
       </div>
 
-      <nav className="nav-tabs-bar" aria-label="Terminal Views">
+      <nav className="nav-tabs-bar" aria-label="Terminal Views" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
         <button
           className={`nav-tab-item ${activeTab === 'cockpit' ? 'active' : ''}`}
           onClick={() => setActiveTab('cockpit')}
@@ -90,7 +92,7 @@ export default function Header({
         </button>
       </nav>
 
-      <div className="masthead-actions">
+      <div className="masthead-actions" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
         <button
           className="btn-secondary"
           onClick={toggleFullscreen}

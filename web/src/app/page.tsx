@@ -21,16 +21,68 @@ export default function TerminalPage() {
   const [cutoff, setCutoff] = useState<string>('2026-08');
   const [historyWindow, setHistoryWindow] = useState<'all' | '10'>('all');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [isClient, setIsClient] = useState<boolean>(false);
+
+  // Restore state from localStorage on client mount
+  useEffect(() => {
+    setIsClient(true);
+    try {
+      const savedTab = localStorage.getItem('macro_terminal_tab') as 'cockpit' | 'exogenous' | 'kelly' | 'observatory';
+      if (savedTab) setActiveTab(savedTab);
+
+      const savedCutoff = localStorage.getItem('macro_terminal_cutoff');
+      if (savedCutoff) setCutoff(savedCutoff);
+
+      const savedWindow = localStorage.getItem('macro_terminal_window') as 'all' | '10';
+      if (savedWindow) setHistoryWindow(savedWindow);
+    } catch {
+      // silent
+    }
+  }, []);
+
+  // Save changes to localStorage
+  const handleTabChange = (tab: 'cockpit' | 'exogenous' | 'kelly' | 'observatory') => {
+    setActiveTab(tab);
+    try {
+      localStorage.setItem('macro_terminal_tab', tab);
+    } catch {}
+  };
+
+  const handleCutoffChange = (newCutoff: string) => {
+    setCutoff(newCutoff);
+    try {
+      localStorage.setItem('macro_terminal_cutoff', newCutoff);
+    } catch {}
+  };
+
+  const handleWindowChange = (win: 'all' | '10') => {
+    setHistoryWindow(win);
+    try {
+      localStorage.setItem('macro_terminal_window', win);
+    } catch {}
+  };
 
   useEffect(() => {
     async function loadData() {
       try {
-        const res = await fetch('/api/data');
-        if (!res.ok) throw new Error('Failed to fetch data');
-        const json: MacroPayload = await res.json();
+        let json: MacroPayload;
+        // Check if running inside Electron desktop container
+        if (typeof window !== 'undefined' && window.electronAPI?.getData) {
+          json = await window.electronAPI.getData();
+        } else {
+          const res = await fetch('/api/data');
+          if (!res.ok) throw new Error('Failed to fetch data');
+          json = await res.json();
+        }
+
         setData(json);
-        if (json.latest) {
-          setCutoff(json.latest.slice(0, 7));
+
+        // If no cutoff was previously saved in localStorage, default to latest
+        const savedCutoff = localStorage.getItem('macro_terminal_cutoff');
+        if (!savedCutoff && json.latest) {
+          const defaultCutoff = json.latest.slice(0, 7);
+          setCutoff(defaultCutoff);
+          localStorage.setItem('macro_terminal_cutoff', defaultCutoff);
         }
       } catch (err) {
         console.error('Error loading macro dataset:', err);
@@ -44,14 +96,21 @@ export default function TerminalPage() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      // Refresh logic or fetch
-      const res = await fetch('/api/data');
-      if (res.ok) {
-        const json = await res.json();
-        setData(json);
+      if (typeof window !== 'undefined' && window.electronAPI?.refreshFred) {
+        const result = await window.electronAPI.refreshFred();
+        if (result.success) {
+          const refreshedData = await window.electronAPI.getData();
+          setData(refreshedData);
+        }
+      } else {
+        const res = await fetch('/api/data');
+        if (res.ok) {
+          const json = await res.json();
+          setData(json);
+        }
       }
     } catch (e) {
-      console.error(e);
+      console.error('Error during refresh:', e);
     } finally {
       setIsRefreshing(false);
     }
@@ -99,7 +158,7 @@ export default function TerminalPage() {
     <div>
       <Header
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={handleTabChange}
         onRefresh={handleRefresh}
         onExport={handleExport}
         isRefreshing={isRefreshing}
@@ -108,9 +167,9 @@ export default function TerminalPage() {
       <main className="app-main">
         <TopControls
           cutoff={cutoff}
-          setCutoff={setCutoff}
+          setCutoff={handleCutoffChange}
           historyWindow={historyWindow}
-          setHistoryWindow={setHistoryWindow}
+          setHistoryWindow={handleWindowChange}
           earliestDate={data.earliest}
           latestDate={data.latest}
         />

@@ -2,10 +2,19 @@
   "name": "macro-analysis",
   "version": "1.0.0",
   "private": true,
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
     "start": "npm --prefix web run start",
-    "lint": "npm --prefix web run lint"
+    "lint": "npm --prefix web run lint",
+    "electron": "electron .",
+    "electron:dev": "npx kill-port 3000 >/dev/null 2>&1 || true; concurrently -k \"npm --prefix web run dev\" \"wait-on -t 30000 http-get://localhost:3000 && electron .\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.5",
+    "dotenv": "^18.0.4",
+    "electron": "^44.4.5",
+    "wait-on": "^9.1.0"
   }
 }
