@@ -1,0 +1,73 @@
+from pathlib import Path
+from datetime import datetime, date
+from collections import Counter
+import json
+import math
+import openpyxl
+from indicators import SPECS
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "data/Endogenous_Driver_Analysis - USD.xlsx"
+OUT = ROOT / "dashboard"
+
+def build_archive():
+    wb = openpyxl.load_workbook(SOURCE, read_only=True, data_only=True)
+    def offset_month(d, offset):
+        ordinal = d.year * 12 + d.month - 1 + offset
+        return date(ordinal // 12, ordinal % 12 + 1, 1).isoformat()
+    
+    extracted = {}
+    for sheet in dict.fromkeys(spec[3] for spec in SPECS):
+        entries = []
+        skipped = 0
+        for a, b in wb[sheet].iter_rows(max_col=2):
+            if not isinstance(a.value, datetime):
+                continue
+            if not isinstance(b.value, (int, float)) or isinstance(b.value, bool) or not math.isfinite(b.value):
+                skipped += 1
+                continue
+            entries.append((a.value.date().isoformat(), float(b.value), b.coordinate))
+        counts = Counter(x[0][:7] for x in entries)
+        assert all(n == 1 for n in counts.values()), f'Duplicate dates in {sheet}'
+        extracted[sheet] = (sorted(entries), skipped)
+    
+    series = []
+    for sid, group, name, sheet, transform, unit, decimals, url, note in SPECS:
+        rows, skipped = extracted[sheet]
+        lookup = {d: v for d, v, cell in rows}
+        points = []
+        for d, value, cell in rows:
+            comparison = None
+            if transform in ('yoy', 'change'):
+                comparison = offset_month(date.fromisoformat(d), -12 if transform == 'yoy' else -1)
+                prior = lookup.get(comparison)
+                if prior is None or (transform == 'yoy' and prior == 0):
+                    continue
+                result = (value / prior - 1) * 100 if transform == 'yoy' else value - prior
+            else:
+                result = value * {'level': 1, 'percent': 100, 'millions': .001, 'trillions': .000001}[transform]
+            points.append([d, round(result, 9), cell, value, comparison])
+        assert points, sid
+        step = 3 if sid in ('gdp', 'fedassets') else 1
+        gaps = [points[i][0] for i in range(1, len(points)) if offset_month(date.fromisoformat(points[i-1][0]), step)[:7] != points[i][0][:7]]
+        series.append(dict(id=sid, group=group, name=name, sheet=sheet, transform=transform,
+            unit=unit, decimals=decimals, url=url, note=note, points=points, step=step,
+            skipped=skipped, gaps=gaps, rawStart=rows[0][0], rawEnd=rows[-1][0]))
+    
+    return dict(source=SOURCE.name, mode="archive", built=date.today().isoformat(), series=series, latest=max(s["points"][-1][0] for s in series), earliest=min(s["points"][0][0] for s in series))
+
+def render(payload):
+    OUT.mkdir(exist_ok=True)
+    (OUT / "data.json").write_text(json.dumps(payload, indent=2))
+    html = (OUT / "template.html").read_text().replace("/*__DATA__*/", json.dumps(payload, separators=(",", ":")).replace("<", "\\u003c"))
+    html = html.replace("/*__STYLE__*/", (OUT / "style.css").read_text()).replace("/*__SCRIPT__*/", (OUT / "app.js").read_text())
+    temp = OUT / "index.html.tmp"
+    temp.write_text(html)
+    temp.replace(OUT / "index.html")
+    print(f"Built {len(payload['series'])} indicators")
+
+if __name__ == "__main__":
+    import sys
+    archive = build_archive()
+    (OUT / "archive.json").write_text(json.dumps(archive))
+    current = OUT / "current.json"
+    render(json.loads(current.read_text()) if current.exists() and "--archive" not in sys.argv else archive)

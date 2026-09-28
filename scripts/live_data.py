@@ -1,0 +1,182 @@
+"""Download published observations. Gemini never supplies the observed data."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date, datetime, timezone
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+import copy
+import csv
+import hashlib
+import io
+import json
+import math
+
+from build_dashboard import ROOT, OUT, build_archive, render
+
+FRED = {
+    'sentiment': ('UMCSENT', 'level'), 'permits': ('PERMIT', 'level'),
+    'gdp': ('A191RL1Q225SBEA', 'level'), 'cpi': ('CPIAUCSL', 'yoy'),
+    'core_cpi': ('CPILFESL', 'yoy'), 'ppi': ('WPSFD49207', 'yoy'),
+    'core_ppi': ('WPSFD4131', 'yoy'), 'payrolls': ('PAYEMS', 'millions'),
+    'jobs': ('PAYEMS', 'change'), 'm2': ('M2SL', 'yoy'),
+    'fedfunds': ('FEDFUNDS', 'level'), 'treasury': ('GS10', 'level'),
+    'fedassets': ('WALCL', 'trillions'),
+}
+
+def shift_month(d, n):
+    dt = date.fromisoformat(d)
+    index = dt.year * 12 + dt.month - 1 + n
+    return date(index // 12, index % 12 + 1, 1).isoformat()
+
+def stamp():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+def atomic_json(path, data):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    tmp = path.with_suffix(path.suffix + '.tmp')
+    tmp.write_text(json.dumps(data, indent=2, allow_nan=False))
+    tmp.replace(path)
+
+def fingerprint(data):
+    # Include provenance and full input histories: revisions invalidate an old forecast.
+    content = [{k:s.get(k) for k in ('id','points','provider','seriesId','status')} for s in data['series']]
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+
+def parse_fred(text, series_id, today=None):
+    today = today or date.today()
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames or series_id not in reader.fieldnames or 'observation_date' not in reader.fieldnames:
+        raise ValueError(f'{series_id}: unexpected download columns')
+    rows = []
+    seen = set()
+    for row in reader:
+        d = row['observation_date']
+        dt = date.fromisoformat(d)
+        if dt > today or row[series_id] in ('', '.'):
+            continue
+        value = float(row[series_id])
+        if not math.isfinite(value):
+            raise ValueError(f'{series_id}: non-finite observation')
+        if d in seen:
+            raise ValueError(f'{series_id}: duplicate observation date')
+        seen.add(d)
+        rows.append((d, value))
+    if len(rows) < 12:
+        raise ValueError(f'{series_id}: insufficient published history')
+    rows.sort()
+    return rows
+
+def fetch_fred(series_id):
+    url = f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}'
+    request = Request(url, headers={'User-Agent':'MacroObservatory/1.0', 'Accept':'text/csv'})
+    try:
+        with urlopen(request, timeout=35) as response:
+            text = response.read(5_000_001).decode('utf-8-sig')
+        if len(text) > 5_000_000:
+            raise ValueError('Source response too large')
+        rows = parse_fred(text, series_id)
+        return dict(rows=rows, url=url, retrievedAt=stamp())
+    except HTTPError as e:
+        raise ValueError(f'FRED {series_id}: HTTP {e.code}') from None
+    except (URLError, TimeoutError) as e:
+        raise ValueError(f'FRED {series_id}: download unavailable; retry refresh') from None
+
+def transformed(old, source, series_id, transform):
+    s = copy.deepcopy(old)
+    rows = source['rows']
+    original_dates = {}
+    if s['id'] == 'fedassets':
+        # Last weekly reading in each completed calendar month, no partial-month value.
+        months = {}
+        for d, v in rows:
+            if d[:7] < date.today().isoformat()[:7]:
+                months[d[:7]+'-01'] = (d, v)
+        original_dates = {d:original for d,(original,v) in months.items()}
+        rows = [(d,v) for d,(original,v) in months.items()]
+    lookup = dict(rows)
+    points = []
+    for d, v in rows:
+        prior_date = None
+        if transform in ('yoy','change'):
+            prior_date = shift_month(d, -12 if transform == 'yoy' else -1)
+            prior = lookup.get(prior_date)
+            if prior is None or (transform == 'yoy' and prior == 0):
+                continue
+            value = (v/prior-1)*100 if transform == 'yoy' else v-prior
+        else:
+            value = v * {'level':1, 'millions':.001, 'trillions':.000001}[transform]
+        points.append([d, round(value,9), series_id, v, prior_date])
+    if not points:
+        raise ValueError(f'{series_id}: no usable transformed values')
+    step = 3 if s['id']=='gdp' else 1
+    s.update(points=points, transform=transform, step=step, skipped=0,
+             gaps=[b[0] for a,b in zip(points,points[1:]) if shift_month(a[0],step)!=b[0]],
+             rawStart=rows[0][0], rawEnd=rows[-1][0], provider='FRED', seriesId=series_id,
+             retrievedAt=source['retrievedAt'], status='downloaded', sheet=series_id,
+             sourceObservationDate=original_dates.get(points[-1][0], points[-1][0]),
+             url=f'https://fred.stlouisfed.org/series/{series_id}', downloadUrl=source['url'],
+             frequency='Quarterly' if step==3 else 'Monthly')
+    notes = {
+        'gdp':'Real GDP growth, percent change from preceding quarter at a seasonally adjusted annual rate. FRED reference-quarter dates replace the ambiguous workbook date labels.',
+        'fedassets':'Last published weekly Federal Reserve total-assets reading in each completed calendar month, converted from millions to trillions of dollars. The current incomplete month is excluded. This replaces the workbook’s quarterly sampling.',
+        'treasury':'Monthly average 10-year Treasury constant-maturity yield, in percent, from GS10. This replaces the workbook’s undocumented aggregation of weekly data.',
+        'sentiment':'University of Michigan consumer sentiment index as available through FRED. Provider publication lag can differ from the latest survey release.',
+    }
+    s['note'] = notes.get(s['id'],s['note'].replace('supplied ','').replace('workbook Sources tab','source-series mapping').replace('from column B, ','').replace('Source levels','Underlying levels'))
+    return s
+
+def refresh():
+    archive = build_archive()
+    atomic_json(OUT/'archive.json', archive)
+    prior = json.loads((OUT/'current.json').read_text()) if (OUT/'current.json').exists() else archive
+    old = {s['id']:s for s in prior['series']}
+    archive_by_id = {s['id']:s for s in archive['series']}
+    downloads, errors = {}, {}
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        tasks = {executor.submit(fetch_fred, sid):sid for sid in dict.fromkeys(x[0] for x in FRED.values())}
+        for future in as_completed(tasks):
+            sid = tasks[future]
+            try:
+                downloads[sid] = future.result()
+            except Exception as e:
+                errors[sid] = str(e) if isinstance(e,ValueError) else f'{sid}: download or parsing failed'
+    result=[]
+    for item in archive['series']:
+        sid=item['id']
+        if sid not in FRED:
+            continue
+        fred_id, transform = FRED[sid]
+        if fred_id in downloads:
+            try:
+                s=transformed(item, downloads[fred_id], fred_id, transform)
+            except Exception:
+                errors[fred_id]=f'{fred_id}: invalid transformed series; kept previous data'
+                s=copy.deepcopy(old[sid]);s.update(status='refresh_failed',refreshError=errors[fred_id])
+        else:
+            s=copy.deepcopy(old[sid]);s.update(status='refresh_failed',refreshError=errors[fred_id])
+        result.append(s)
+    verified=json.loads((ROOT/'data/ism_verified.json').read_text())
+    for sid, item in verified['series'].items():
+        s=copy.deepcopy(archive_by_id[sid])
+        # Keep the manually verified history separate from the incomplete old workbook.
+        s.update(points=[[d,v,'ISM report',v,None] for d,v in item['values']],
+                 provider='ISM',seriesId=sid.upper(),status='manual_snapshot',
+                 retrievedAt=verified['verified_on'],url=item['url'],rawStart=item['values'][0][0],
+                 rawEnd=item['values'][-1][0],skipped=0,gaps=[],frequency='Monthly',
+                 note='Official ISM headline PMI, manually verified from the August 2026 report. Only the report’s 12-month history is included here. Percentiles describe this short window. Use the archive for older workbook data. This series needs manual updates; Refresh does not download it.')
+        result.append(s)
+    order={s['id']:i for i,s in enumerate(archive['series'])}
+    result.sort(key=lambda s:order[s['id']])
+    payload=dict(source='FRED downloads and verified ISM reports', mode='current', built=stamp(),
+                 refreshedAt=stamp(), errors=errors, series=result,
+                 latest=max(s['points'][-1][0] for s in result), earliest=min(s['points'][0][0] for s in result))
+    payload['fingerprint']=fingerprint(payload)
+    atomic_json(OUT/'current.json',payload)
+    render(payload)
+    return payload
+
+if __name__=='__main__':
+    data=refresh()
+    for s in data['series']:
+        print(s['id'],s['points'][-1][:2],s['status'])
+    print('Refresh errors:',data['errors'])

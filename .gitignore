@@ -1,0 +1,33 @@
+# Environment & secrets
+.env
+.env.*
+.env.local
+!.env.example
+
+# Dependencies & build
+node_modules/
+web/node_modules/
+.next/
+web/.next/
+web/out/
+web/build/
+.vercel/
+web/.vercel/
+
+# Python
+__pycache__/
+*.pyc
+.local/
+.venv/
+venv/
+
+# System / IDE / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.kilo/
+.qodo/
+
+# Artifacts & temp
+dashboard/preview-*.png

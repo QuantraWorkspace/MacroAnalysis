@@ -1,0 +1,14 @@
+{
+  "verified_on": "2026-09-27",
+  "method": "Transcribed from the 12-month headline PMI history tables in the official August 2026 reports. Automatic downloads were unavailable. This snapshot does not auto-refresh.",
+  "series": {
+    "ism": {
+      "url": "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/pmi/august/",
+      "values": [["2025-09-01",48.9],["2025-10-01",48.8],["2025-11-01",48.0],["2025-12-01",47.9],["2026-01-01",52.6],["2026-02-01",52.4],["2026-03-01",52.7],["2026-04-01",52.7],["2026-05-01",54.0],["2026-06-01",53.3],["2026-07-01",55.6],["2026-08-01",54.6]]
+    },
+    "services": {
+      "url": "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/services/august/",
+      "values": [["2025-09-01",50.3],["2025-10-01",52.0],["2025-11-01",52.4],["2025-12-01",53.8],["2026-01-01",53.8],["2026-02-01",56.1],["2026-03-01",54.0],["2026-04-01",53.6],["2026-05-01",54.5],["2026-06-01",54.0],["2026-07-01",54.1],["2026-08-01",55.4]]
+    }
+  }
+}

@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Global Macro Trading Terminal & Observatory</title>
+  <style>/*__STYLE__*/</style>
+</head>
+<body>
+
+  <!-- Masthead Navigation -->
+  <header class="masthead">
+    <div class="brand-section">
+      <a class="brand" href="#">
+        <span class="brand-mark">M</span>
+        <span>MACRO TERMINAL</span>
+      </a>
+      <span class="badge-pill" id="data-badge">FRED Live · 2026</span>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" aria-label="Terminal Views">
+      <button class="nav-tab-btn active" data-view="cockpit">⚡ Trader Cockpit</button>
+      <button class="nav-tab-btn" data-view="exogenous">💱 Exogenous FX</button>
+      <button class="nav-tab-btn" data-view="kelly">📐 Kelly Risk Sizer</button>
+      <button class="nav-tab-btn" data-view="observatory">📊 Indicator Monitor</button>
+    </nav>
+
+    <div class="masthead-actions">
+      <button id="refresh" class="btn-secondary" title="Download latest FRED updates">Refresh ↻</button>
+      <button id="export" class="btn-secondary" title="Export current dataset to CSV">Export ↗</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Top Bar Controls -->
+    <div class="top-bar">
+      <div class="top-bar-left">
+        <div class="cutoff-control">
+          <span>Observation Cutoff:</span>
+          <input id="cutoff" type="month" aria-label="Observation cutoff date">
+        </div>
+        <div class="cutoff-control">
+          <span>Percentile Window:</span>
+          <select id="history" aria-label="Percentile comparison history">
+            <option value="all">All Available History</option>
+            <option value="10">Trailing 10 Years</option>
+          </select>
+        </div>
+      </div>
+      <div class="top-bar-right">
+        <span id="data-notice" class="badge-pill">Published Observations</span>
+      </div>
+    </div>
+
+    <div id="operation-status" role="status" class="operation-status"></div>
+
+    <!-- ====================================================================
+         VIEW 1: TRADER COCKPIT
+         ==================================================================== -->
+    <section id="view-cockpit" class="view-section active" aria-label="Trader Cockpit">
+      <!-- Top KPI Metric Strip -->
+      <div class="kpi-grid">
+        <div class="kpi-card bullish" id="kpi-score-card">
+          <div class="kpi-label">
+            <span>USD Endogenous Bias</span>
+            <span class="kpi-pill bg-bullish" id="kpi-score-pill">HAWKISH</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-value" id="kpi-score-val">+31.5</span>
+            <span class="date-sub">/ 100 Scale</span>
+          </div>
+          <div class="kpi-subtext" id="kpi-score-desc">Persistent inflation and elevated yields maintain USD carry advantage.</div>
+        </div>
+
+        <div class="kpi-card accent" id="kpi-regime-card">
+          <div class="kpi-label">
+            <span>Macro Regime</span>
+            <span class="kpi-pill bg-cyan" id="kpi-regime-pill">Q1 REFLATION</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-value" id="kpi-regime-val" style="font-size: 20px;">Reflation / Expansion</span>
+          </div>
+          <div class="kpi-subtext" id="kpi-regime-desc">Both growth momentum and price pressures expanding concurrently.</div>
+        </div>
+
+        <div class="kpi-card purple">
+          <div class="kpi-label">
+            <span>Tactical FX Stance</span>
+            <span class="kpi-pill bg-cyan">CARRY LONG</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-value" style="font-size: 20px;">Long USD vs JPY/EUR</span>
+          </div>
+          <div class="kpi-subtext">US 10Y yield spread (+360 bps vs JGB, +60 bps vs Bunds) drives dollar capital inflows.</div>
+        </div>
+
+        <div class="kpi-card bearish">
+          <div class="kpi-label">
+            <span>Rates & Duration</span>
+            <span class="kpi-pill bg-bearish">BEAR FLATTENER</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="kpi-value" style="font-size: 20px;">Short Long-Duration</span>
+          </div>
+          <div class="kpi-subtext">Sticky upstream PPI (6.4%) and QT runoff keep Treasury term premium elevated.</div>
+        </div>
+      </div>
+
+      <!-- Cockpit Main Split Grid -->
+      <div class="cockpit-grid">
+        <!-- Left: Interactive Regime Quadrant -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3 class="panel-title">🎯 Macro Regime Matrix (4-Quadrant)</h3>
+              <div class="panel-subtitle">Growth Momentum (X) vs Inflation Momentum (Y)</div>
+            </div>
+            <span class="badge-pill" id="regime-coord-badge">Coords: +0.5, +4.3</span>
+          </div>
+          <div class="panel-body">
+            <div class="quadrant-container">
+              <div class="quadrant-svg-wrap" id="quadrant-chart"></div>
+              <div class="quadrant-details-card">
+                <div class="regime-badge bg-cyan" id="cockpit-regime-title">Current State</div>
+                <div id="cockpit-regime-text" style="font-size: 12px; color: var(--text-secondary); line-height: 1.5;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Endogenous Scorecard Table -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3 class="panel-title">📋 Automated Endogenous Scorecard (USD)</h3>
+              <div class="panel-subtitle">Translates Workbook Model across Growth, Inflation, Labor, & Policy</div>
+            </div>
+            <span class="badge-pill text-cyan" id="scorecard-total-badge">Net: +31.5 / 100</span>
+          </div>
+          <div class="panel-body" style="padding: 0;">
+            <div class="table-scroll">
+              <table class="scorecard-table">
+                <thead>
+                  <tr>
+                    <th>Driver / Indicator</th>
+                    <th>Latest Value</th>
+                    <th>Quant Score</th>
+                    <th>Macro Stance & Insight</th>
+                  </tr>
+                </thead>
+                <tbody id="scorecard-rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tactical Asset Playbook -->
+      <div class="playbook-section">
+        <h3 class="panel-title" style="margin-bottom: 4px;">⚡ Tactical Asset Class Playbook</h3>
+        <p style="color: var(--text-muted); font-size: 12px; margin: 0 0 14px;">Historical asset performance strategies calibrated to the current macroeconomic regime.</p>
+        
+        <div class="playbook-grid" id="playbook-cards"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 2: EXOGENOUS FX MATRIX
+         ==================================================================== -->
+    <section id="view-exogenous" class="view-section" aria-label="Exogenous FX Matrix">
+      <div class="exo-header">
+        <h2 style="margin: 0 0 6px; font-size: 20px;">💱 Exogenous Driver Analysis (Cross-Border Relative Fundamentals)</h2>
+        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Models interest rate spreads, relative GDP growth, and commodity terms of trade (Video 34 & 35).</p>
+      </div>
+
+      <div class="exo-grid" id="exo-pairs-container"></div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 3: KELLY RISK SIZER & POSITION CALCULATOR
+         ==================================================================== -->
+    <section id="view-kelly" class="view-section" aria-label="Kelly Risk Sizer">
+      <div class="exo-header">
+        <h2 style="margin: 0 0 6px; font-size: 20px;">📐 Institutional Kelly Criterion & Position Sizing Engine</h2>
+        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Calculates mathematically optimal position sizing and reverse causality risk management (Video 18 & 19).</p>
+      </div>
+
+      <div class="kelly-grid">
+        <!-- Form Inputs -->
+        <div class="kelly-form">
+          <h3 style="margin: 0; font-size: 15px; color: var(--text-highlight);">Parameters</h3>
+
+          <div class="form-group">
+            <label for="kelly-account">Account Equity ($)</label>
+            <input id="kelly-account" type="number" value="100000" step="1000">
+            <span class="form-help">Total trading margin / capital allocated.</span>
+          </div>
+
+          <div class="form-group">
+            <label for="kelly-winrate">Expected Win Rate (%)</label>
+            <input id="kelly-winrate" type="number" value="40" min="5" max="95" step="1">
+            <span class="form-help">Historical win percentage (e.g. 35% - 45% for trend/macro traders).</span>
+          </div>
+
+          <div class="form-group">
+            <label for="kelly-r">Reward-to-Risk Ratio (R)</label>
+            <input id="kelly-r" type="number" value="3.0" min="0.5" max="10" step="0.1">
+            <span class="form-help">Ratio of average winning trade to stop loss (e.g. 3.0 = 1:3 rule).</span>
+          </div>
+
+          <div class="form-group">
+            <label for="kelly-stop">Stop Loss Distance (Pips)</label>
+            <input id="kelly-stop" type="number" value="50" min="5" max="500" step="5">
+            <span class="form-help">Distance to trade invalidation in pips.</span>
+          </div>
+
+          <div class="form-group">
+            <label for="kelly-fraction">Risk Sizing Profile</label>
+            <select id="kelly-fraction">
+              <option value="half" selected>Half-Kelly (Institutional Standard - Recommended)</option>
+              <option value="quarter">Quarter-Kelly (Ultra-Conservative)</option>
+              <option value="full">Full Kelly (Aggressive - High Drawdown Volatility)</option>
+            </select>
+            <span class="form-help">Half-Kelly reduces volatility by 50% while capturing 75% of compound growth.</span>
+          </div>
+        </div>
+
+        <!-- Calculated Results -->
+        <div class="kelly-results">
+          <div class="kelly-metric-strip">
+            <div class="kelly-box highlight">
+              <div class="kelly-box-title">Recommended Risk per Trade</div>
+              <div class="kelly-box-num text-cyan" id="kelly-risk-pct">10.0%</div>
+              <div class="kelly-box-desc" id="kelly-risk-dollars">$10,000 Risk Capital</div>
+            </div>
+
+            <div class="kelly-box highlight">
+              <div class="kelly-box-title">Recommended Position Size</div>
+              <div class="kelly-box-num text-cyan" id="kelly-lots">20.0 Lots</div>
+              <div class="kelly-box-desc" id="kelly-units">2,000,000 Units ($200/pip)</div>
+            </div>
+
+            <div class="kelly-box">
+              <div class="kelly-box-title">Breakeven Win Rate Required</div>
+              <div class="kelly-box-num" id="kelly-breakeven">25.0%</div>
+              <div class="kelly-box-desc">With R = 3.0, you can lose 75% of trades and still break even!</div>
+            </div>
+
+            <div class="kelly-box">
+              <div class="kelly-box-title">Expected Trade Value (EV)</div>
+              <div class="kelly-box-num text-bullish" id="kelly-ev">+0.60 R</div>
+              <div class="kelly-box-desc">Net profit expectancy per dollar risked over large sample.</div>
+            </div>
+          </div>
+
+          <div class="kelly-explanation">
+            <h4>💡 The Reverse Causality Trading Principle (Video 18)</h4>
+            <p>Instead of relying on past lucky runs, professional macro traders reverse the causality: by strictly establishing an asymmetric reward-to-risk ratio (e.g. 1:3 or 1:4), you build a mathematical edge that allows you to be wrong on the majority of trades and still generate compounding portfolio alpha.</p>
+            <p style="margin-bottom: 0;"><strong>Max Concurrent Trades:</strong> <span id="kelly-max-trades" class="text-cyan">10 positions</span> before systemic risk of ruin.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 4: MACRO OBSERVATORY (ENHANCED)
+         ==================================================================== -->
+    <section id="view-observatory" class="view-section" aria-label="Indicator Monitor">
+      <!-- Gemini Forecast Panel -->
+      <section class="forecast-section" aria-labelledby="forecast-heading">
+        <div class="forecast-header">
+          <div>
+            <div class="panel-subtitle text-purple" style="font-weight: 700;">AI FORWARD NOWCAST</div>
+            <h3 id="forecast-heading" style="margin: 4px 0; font-size: 18px;">Gemini Macro Forecasts</h3>
+            <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Generates econometric projections for upcoming monthly prints using Google Gemini.</p>
+          </div>
+          <div>
+            <button id="predict" class="btn-primary" disabled>Generate Forecasts ⚡</button>
+          </div>
+        </div>
+        <div id="connection-status" style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">Checking local connection…</div>
+        <div id="forecast-results">
+          <div style="font-size: 12px; color: var(--text-muted); padding: 12px 0;">No forecasts generated yet. Connect your API key in .env to run AI projections.</div>
+        </div>
+      </section>
+
+      <!-- Indicator Filters Toolbar -->
+      <div class="observatory-toolbar">
+        <div class="filters-strip" id="filters"></div>
+        <span id="count" style="font-size: 12px; color: var(--text-muted);">15 indicators</span>
+      </div>
+
+      <!-- Main Workspace Split -->
+      <div class="workspace-split">
+        <div class="panel">
+          <div class="table-scroll">
+            <table class="indicators-table">
+              <thead>
+                <tr>
+                  <th>Indicator / Observation</th>
+                  <th>Value / Delta</th>
+                  <th>Recent Trend</th>
+                  <th>Historical Rank</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Detail Inspector Sidebar -->
+        <aside class="detail-panel" aria-live="polite">
+          <div class="detail-top-row">
+            <span id="detail-group" class="panel-subtitle text-cyan" style="font-weight: 700;">GROWTH</span>
+            <span id="frequency" class="badge-pill">Monthly</span>
+          </div>
+
+          <h2 id="detail-title" class="detail-title">Manufacturing PMI</h2>
+
+          <div class="detail-number-strip">
+            <span id="detail-value" class="detail-val-large">54.6</span>
+            <span id="detail-unit" style="font-size: 12px; color: var(--text-muted);">index</span>
+          </div>
+
+          <div id="detail-change" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;"></div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span id="chart-period" style="font-size: 11px; color: var(--text-muted);"></span>
+            <div id="ranges" style="display: flex; gap: 4px;">
+              <button class="filter-btn active" data-years="5">5Y</button>
+              <button class="filter-btn" data-years="10">10Y</button>
+              <button class="filter-btn" data-years="all">All</button>
+            </div>
+          </div>
+
+          <div id="chart" class="detail-chart-box"></div>
+          <div id="chart-readout" style="height: 18px; font-size: 11px; color: var(--accent-cyan); text-align: right; font-family: var(--font-mono);"></div>
+
+          <div class="detail-stats-grid">
+            <div>
+              <span style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Percentile Rank</span>
+              <div id="detail-percentile" class="detail-stat-val text-cyan">74%</div>
+            </div>
+            <div>
+              <span style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Observation Date</span>
+              <div id="detail-date" class="detail-stat-val">Aug 2026</div>
+            </div>
+          </div>
+
+          <div id="rank-context" style="font-size: 11px; color: var(--text-muted); margin: 8px 0 14px;"></div>
+          <p id="description" style="font-size: 12px; color: var(--text-secondary); line-height: 1.6;"></p>
+
+          <details style="font-size: 11px; color: var(--text-muted); margin-top: 14px;">
+            <summary style="cursor: pointer; color: var(--text-main); font-weight: 600;">Data Provenance & Calculation</summary>
+            <div id="provenance" style="margin-top: 8px; line-height: 1.6;"></div>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer style="margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted);">
+      <span>MACRO TRADING TERMINAL & OBSERVATORY</span>
+      <span>15 Indicators · Real-time FRED Feeds · Endogenous/Exogenous Models & Kelly Risk Engine</span>
+    </footer>
+  </main>
+
+  <script>const DATA = /*__DATA__*/;</script>
+  <script>/*__SCRIPT__*/</script>
+</body>
+</html>

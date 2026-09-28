@@ -1,0 +1,10 @@
+{
+  "buildCommand": "npm --prefix web run build",
+  "outputDirectory": "web/.next",
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "0 0 * * *"
+    }
+  ]
+}
