@@ -28,10 +28,10 @@ export async function fetchFredSeries(seriesId: string): Promise<FredObservation
   const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${seriesId}`;
   const res = await fetch(url, {
     headers: {
-      'User-Agent': 'MacroTerminal/2.0 (Institutional Macro Dashboard)',
-      Accept: 'text/csv'
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+      Accept: 'text/csv,text/plain,*/*'
     },
-    // Revalidate daily by default in Next.js ISR
+    signal: AbortSignal.timeout(3000),
     next: { revalidate: 3600 }
   });
 

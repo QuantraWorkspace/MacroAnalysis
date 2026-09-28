@@ -16,16 +16,8 @@ export async function GET() {
     const raw = await fs.readFile(filePath, 'utf-8');
     const data = JSON.parse(raw);
 
-    // Ingest or retrieve cached foreign benchmarks
-    let foreign = getCachedForeignBenchmarks();
-    if (!foreign) {
-      try {
-        foreign = await ingestForeignBenchmarks();
-      } catch (e) {
-        console.warn('Could not ingest live foreign benchmarks:', e);
-      }
-    }
-
+    // Retrieve cached foreign benchmarks if already refreshed
+    const foreign = getCachedForeignBenchmarks();
     if (foreign) {
       data.foreignBenchmarks = foreign;
     }
