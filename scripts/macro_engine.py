@@ -408,16 +408,16 @@ def compute_exogenous_pairs(series_data, cutoff_str):
             'pair': 'XAU/USD',
             'name': 'Gold vs US Dollar',
             'proxy': 'Real Yield Opportunity Cost vs Sovereign Debasement Hedge',
-            'net_score': 48.0,
-            'bias': 'BULLISH XAU/USD',
-            'confidence': '48%',
+            'net_score': round(max(-100.0, min(100.0, -45.0 - (max(1.8, us_t10 - 2.4) - 2.0) * 20.0 - 25.0 - 15.0 + 20.0)), 1),
+            'bias': 'BEARISH XAU/USD (LIQUIDATION PRESSURE)',
+            'confidence': '65%',
             'drivers': [
-                {'name': 'US 10Y Real Yield (TIPS)', 'foreign': 'Zero Nominal Yield', 'us': f"US TIPS: ~+{max(1.8, us_t10 - 2.4):.2f}%", 'spread': 'Real Rate Hurdle', 'favors': 'USD'},
-                {'name': 'Central Bank Gold Purchases', 'foreign': 'Record Buying (>1,000t/yr)', 'us': 'De-Dollarization Shift', 'spread': 'Structural Official Bid', 'favors': 'Gold'},
-                {'name': 'US Fiscal Deficit & Debt', 'foreign': 'Hard Monetary Asset', 'us': 'US Debt > $35T (120% GDP)', 'spread': 'Debasement Hedge', 'favors': 'Gold'},
-                {'name': 'Geopolitical & Stagflation', 'foreign': 'Safe-Haven War Hedge', 'us': 'Fiat Concentration Risk', 'spread': 'Asymmetric Skew', 'favors': 'Gold'}
+                {'name': 'US 10Y Real Yield (TIPS)', 'foreign': 'Zero Nominal Yield', 'us': f"US TIPS: ~+{max(1.8, us_t10 - 2.4):.2f}%", 'spread': 'Severe Real Rate Drag', 'favors': 'USD'},
+                {'name': 'Front-End Real Financing Carry', 'foreign': 'Negative Carrying Friction', 'us': f"Real Cash: +{us_ff - 2.9:.2f}%", 'spread': 'Punitive Carrying Cost', 'favors': 'USD'},
+                {'name': 'Inflation Momentum & Disinflation', 'foreign': 'Disinflationary Unwind', 'us': 'CPI Cooling Towards Target', 'spread': 'Hedge Demand Collapsing', 'favors': 'USD'},
+                {'name': 'Central Bank Bid & US Debt', 'foreign': 'Official Bid (>1,000t/yr)', 'us': 'US Debt > $35T (120% GDP)', 'spread': 'Cyclical Rates Override Floor', 'favors': 'Neutral'}
             ],
-            'thesis': f"Despite elevated US 10Y real yields (~+{max(1.8, us_t10 - 2.4):.2f}%) generating opportunity carrying costs, historic central bank reserve diversification away from the dollar and persistent $1.8T+ annual US fiscal deficits provide an aggressive structural tailwind for XAU/USD."
+            'thesis': f"Heavy macroeconomic selling pressure on Gold (XAU/USD): Surging US 10Y real TIPS yields (~+{max(1.8, us_t10 - 2.4):.2f}%) and high front-end cash rates create severe opportunity carry costs against zero-yielding bullion. While structural central bank buying and $35T US debt provide a secular floor, cyclical real rate tightening and cooling inflation are driving institutional liquidation in Gold."
         }
     ]
 

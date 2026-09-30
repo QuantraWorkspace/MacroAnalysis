@@ -7,7 +7,7 @@ import openpyxl
 from indicators import SPECS
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data/Endogenous_Driver_Analysis - USD.xlsx"
-OUT = ROOT / "dashboard"
+OUT = ROOT / "electron" / "ui"
 
 def build_archive():
     wb = openpyxl.load_workbook(SOURCE, read_only=True, data_only=True)
