@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getData: () => ipcRenderer.invoke('macro:get-data'),
     saveData: (data) => ipcRenderer.invoke('macro:save-data', data),
     refreshFred: () => ipcRenderer.invoke('macro:refresh-fred'),
-    // Gemini AI Forecast
+    // Intelligent Engine Forecast
     getForecast: () => ipcRenderer.invoke('macro:get-forecast'),
     generateForecast: () => ipcRenderer.invoke('macro:generate-forecast'),
     // USD economic calendar

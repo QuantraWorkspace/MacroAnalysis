@@ -42,6 +42,15 @@
     // -------------------------------------------------------------------------
     // FORMATTING & UTILITY FUNCTIONS
     // -------------------------------------------------------------------------
+    const sanitizeEngineText = (str) => {
+        if (typeof str !== 'string')
+            return str || '';
+        return str
+            .replace(/\bgemini-[a-z0-9\.\-]+/gi, 'Intelligent Engine')
+            .replace(/\bGoogle\s+Gemini\b/gi, 'Intelligent Engine')
+            .replace(/\bGemini\s+AI\b/gi, 'Intelligent Engine')
+            .replace(/\bGemini\b/gi, 'Intelligent Engine');
+    };
     const dateLabel = d => {
         if (!d)
             return '—';
@@ -100,6 +109,9 @@
         }
     }
     function showToast(message, typeOrIcon = 'info', title) {
+        message = sanitizeEngineText(message);
+        if (title)
+            title = sanitizeEngineText(title);
         let category = 'info';
         const low = (typeOrIcon || '').toLowerCase();
         const msgLow = (message || '').toLowerCase();
@@ -1215,7 +1227,7 @@
         renderChart(s, r);
     }
     // -------------------------------------------------------------------------
-    // AI FORECAST & NOWCAST
+    // INTELLIGENT ENGINE FORECAST & NOWCAST
     // -------------------------------------------------------------------------
     function showForecast(result) {
         service.forecast = result;
@@ -1232,14 +1244,15 @@
           <td style="color: var(--accent-purple); font-weight: 700; font-family: var(--font-mono);">${fmt(s, p.estimate)}<span class="date-sub">Range ${fmt(s, p.low)} to ${fmt(s, p.high)}</span></td>
           <td style="font-family: var(--font-mono);">${fmt(s, p.baseline)}<span class="date-sub">Baseline MAE: ${number(p.baseline_mae, s.decimals)}</span></td>
           <td style="font-family: var(--font-mono);">${actual ? `Published: <strong>${fmt(s, actual[1])}</strong>` : '<span class="badge-pill">Awaiting Release</span>'}</td>
-          <td><span style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">${escape(p.reason)}</span></td>
+          <td><span style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">${escape(sanitizeEngineText(p.reason))}</span></td>
         </tr>
       `;
         }).join('');
+        const displayModel = 'Intelligent Engine';
         $('forecast-results').innerHTML = `
       <div style="margin-bottom: 14px; font-size: 12px; background: var(--bg-inset); padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-        <div style="font-weight: 700; color: var(--text-highlight); margin-bottom: 4px;">${escape(result.model)} · Generated ${escape(result.generatedAt)}</div>
-        <p style="margin: 0; color: var(--text-secondary);">${escape(result.outlook)}</p>
+        <div style="font-weight: 700; color: var(--text-highlight); margin-bottom: 4px;">${displayModel} · Generated ${escape(result.generatedAt)}</div>
+        <p style="margin: 0; color: var(--text-secondary);">${escape(sanitizeEngineText(result.outlook))}</p>
       </div>
       <div class="table-scroll"><table class="indicators-table"><thead><tr><th>Indicator / Target</th><th>Intelligent Forecast</th><th>Persistence Baseline</th><th>Outcome</th><th>Rationale</th></tr></thead><tbody>${rows}</tbody></table></div>
     `;
@@ -1419,7 +1432,7 @@
           </td>
           <td id="research-cell-${ev.id}">
             <button class="btn-secondary" onclick="window.analyzeEvent('${ev.id}')" style="font-size: 10px; padding: 4px 8px; border-color: ${isPast ? 'rgba(255, 140, 0, 0.4)' : 'var(--border)'}; color: ${isPast ? '#ff9f43' : 'var(--text-secondary)'};" title="${isPast ? 'Run post-release analysis on actual number and why prediction was wrong/right' : 'Analyze release with Intelligent Engine'}">
-              <i data-lucide="${isPast ? 'help-circle' : 'sparkles'}" style="width: 11px; height: 11px; color: ${isPast ? '#ff9f43' : 'var(--accent-cyan)'}; vertical-align: middle;"></i> ${isPast ? 'Why Wrong?' : 'Analyze AI'}
+              <i data-lucide="${isPast ? 'help-circle' : 'sparkles'}" style="width: 11px; height: 11px; color: ${isPast ? '#ff9f43' : 'var(--accent-cyan)'}; vertical-align: middle;"></i> ${isPast ? 'Why Wrong?' : 'Predict'}
             </button>
           </td>
         </tr>
@@ -1472,12 +1485,12 @@
         }
         try {
             if (!window.electronAPI)
-                throw new Error('AI Event Research requires Electron environment.');
+                throw new Error('Event Research requires Electron environment.');
             const res = await window.electronAPI.researchEvent(eventId);
             if (res.error)
                 throw new Error(res.error);
             updateResearchCell(eventId, res, true);
-            showToast(isPast ? 'Post-release error analysis completed' : 'AI analysis completed', 'success', 'Intelligent Engine');
+            showToast(isPast ? 'Post-release error analysis completed' : 'Intelligent analysis completed', 'success', 'Intelligent Engine');
         }
         catch (err) {
             if (cell)
@@ -1855,7 +1868,7 @@
             <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: var(--text-highlight); margin-top: 4px;">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
           <div style="background: rgba(0, 212, 255, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(0, 212, 255, 0.35);">
-            <div style="font-size: 10px; color: var(--accent-cyan); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">AI Prediction</div>
+            <div style="font-size: 10px; color: var(--accent-cyan); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Intelligent Prediction</div>
             <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: var(--accent-cyan); margin-top: 4px;">${escape(predValue || '—')}</div>
           </div>
           <div style="background: rgba(255, 90, 95, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 90, 95, 0.4);">
@@ -1887,7 +1900,7 @@
             <div style="font-size: 15px; font-weight: 800; font-family: var(--font-mono); color: var(--text-highlight); margin-top: 4px;">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
           <div style="background: rgba(0, 212, 255, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(0, 212, 255, 0.35);">
-            <div style="font-size: 10px; color: var(--accent-cyan); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">AI Prediction</div>
+            <div style="font-size: 10px; color: var(--accent-cyan); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Intelligent Prediction</div>
             <div style="font-size: 15px; font-weight: 800; font-family: var(--font-mono); color: var(--accent-cyan); margin-top: 3px; display: flex; align-items: center; gap: 5px;">
               <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
               <span>${escape(predValue || 'Pending')}</span>
@@ -1953,10 +1966,10 @@
               <div class="analysis-section-card" style="${cardStyle}">
                 <div class="section-title" style="${isMathSection ? 'color: var(--accent-purple);' : ''}">
                   <i data-lucide="${currentSectionIcon}" style="width: 14px; height: 14px;"></i>
-                  <span>${escape(currentSectionTitle)}</span>
+                  <span>${escape(sanitizeEngineText(currentSectionTitle))}</span>
                 </div>
                 ${currentParagraphs.map(p => {
-                            let formattedText = escape(p.text);
+                            let formattedText = escape(sanitizeEngineText(p.text));
                             if (isSourceSection) {
                                 formattedText = formattedText.replace(/^[•\-*]\s*\*\*([^*]+)\*\*:\s*/i, '<span class="citation-agency-badge" style="margin-right: 6px;">$1</span> ');
                             }
@@ -2061,7 +2074,7 @@
           <div class="analysis-section-card">
             <div class="section-title">
               <i data-lucide="file-text" style="width: 14px; height: 14px;"></i>
-              <span>AI Research Report</span>
+              <span>Intelligent Engine Report</span>
             </div>
             <p>${formatResearchContent(r)}</p>
           </div>
@@ -2327,7 +2340,7 @@
                 $('refresh-icon').classList.remove('spin');
             }
         });
-        // Generate AI Forecasts
+        // Generate Intelligent Engine Forecasts
         $('predict').addEventListener('click', async () => {
             $('predict').disabled = true;
             $('predict-icon').classList.add('spin');

@@ -913,12 +913,12 @@ Key uncertainties, data revisions, and contrary signals from primary sources.
                         continue # Try next API key
                     if error.code in (404, 503):
                         break # Try next fallback model
-                    messages = {400: 'Gemini rejected the request. Please check your API key.',
-                                401: 'Gemini authentication failed. Check the project .env.',
-                                403: 'Gemini access was denied. Check the project key and access.',
-                                404: 'The configured Gemini model is unavailable.',
-                                503: 'Gemini is busy. Please try again shortly.'}
-                    raise ValueError(messages.get(error.code, f'Gemini research failed (HTTP {error.code}).')) from None
+                    messages = {400: 'Intelligent Engine rejected the request. Please check your API key.',
+                                401: 'Intelligent Engine authentication failed. Check your API key.',
+                                403: 'Intelligent Engine access was denied. Check the project key and access.',
+                                404: 'The configured Intelligent Engine model is unavailable.',
+                                503: 'Intelligent Engine is busy. Please try again shortly.'}
+                    raise ValueError(messages.get(error.code, f'Intelligent Engine research failed (HTTP {error.code}).')) from None
                 except (URLError, TimeoutError, OSError) as error:
                     last_err = error
                     break
@@ -929,11 +929,11 @@ Key uncertainties, data revisions, and contrary signals from primary sources.
             
     if not raw:
         if hasattr(last_err, 'code') and last_err.code == 429:
-            raise ValueError('Gemini quota or rate limit reached on all configured keys.')
-        raise ValueError('Gemini research request failed.')
+            raise ValueError('Intelligent Engine quota or rate limit reached on all configured keys.')
+        raise ValueError('Intelligent Engine research request failed.')
     candidate = (raw.get('candidates') or [{}])[0]
     if candidate.get('finishReason') != 'STOP':
-        raise ValueError('Gemini did not finish the report. No new research was saved.')
+        raise ValueError('Intelligent Engine did not finish the report. No new research was saved.')
     text = ''.join(p.get('text', '') for p in candidate.get('content', {}).get('parts', []) if not p.get('thought'))
     metadata = candidate.get('groundingMetadata', {})
     blocks, sources = grounded_blocks(text, metadata)
@@ -957,7 +957,7 @@ Key uncertainties, data revisions, and contrary signals from primary sources.
         queries = [event.get('title', 'Economic Event Release')]
 
     if not blocks:
-        raise ValueError('Gemini did not return an analysis. No researched prediction was saved. Try again.')
+        raise ValueError('Intelligent Engine did not return an analysis. No researched prediction was saved. Try again.')
     pred_val = extract_exact_prediction(text, blocks)
     gold_dir = extract_gold_direction(text, blocks)
     return {'blocks': blocks, 'sources': sources, 'searchQueries': queries,
@@ -984,7 +984,7 @@ def call_post_release_research(event, prior_saved, context, settings, now):
 This release was scheduled for: {scheduled_time}.
 Prior Market Consensus was: '{consensus}'
 Prior Previous Reading was: '{previous}'
-{f"Our Pre-Release AI Prediction was: '{prior_pred}' with a Gold (XAU/USD) bias of '{prior_gold}'." if prior_pred else "Benchmark: Market Consensus forecast of '" + str(consensus) + "'."}
+{f"Our Pre-Release Intelligent Prediction was: '{prior_pred}' with a Gold (XAU/USD) bias of '{prior_gold}'." if prior_pred else "Benchmark: Market Consensus forecast of '" + str(consensus) + "'."}
 
 CRITICAL MANDATE:
 This news event has ALREADY COME OUT. Search official and reliable sources (BLS, BEA, Census Bureau, Fed, ISM, Reuters, Bloomberg, Forex Factory) to discover the OFFICIAL ACTUAL RELEASED VALUE.
@@ -994,7 +994,7 @@ Write an institutional, high-conviction report of no more than 650 words using t
 
 ## Actual released value vs prediction
 - **Official Actual Value**: [Exact numerical released figure with unit, e.g. "218K", "0.4%", "53.2", "$24.1B"]
-- **AI Prior Prediction**: [{prior_pred or 'N/A'}]
+- **Intelligent Prior Prediction**: [{prior_pred or 'N/A'}]
 - **Consensus Forecast**: [{consensus}]
 - **Prediction Outcome**: [State whether the prediction was Accurate, Missed, or Beat, and specify the exact variance / delta, e.g. "Missed by +13K (Actual was higher than predicted)"]
 
@@ -1047,7 +1047,7 @@ Key lessons for forward-looking macro nowcasts and how quantitative weights shou
             break
 
     if not raw or not raw.get('candidates'):
-        raise ValueError(f'Gemini could not complete post-release analysis: {last_err or "Unknown error"}')
+        raise ValueError(f'Intelligent Engine could not complete post-release analysis: {last_err or "Unknown error"}')
 
     candidate = raw['candidates'][0]
     content = candidate.get('content', {})
@@ -1130,7 +1130,7 @@ def research(event_id, data_path):
             result = call_post_release_research(event, saved, context, settings, now)
             result.update(eventId=event_id, event=event, eventSignature=event_signature(event),
                           generatedAt=stamp(), researchStartedAt=now.isoformat(), calendarFetchedAt=schedule['fetchedAt'],
-                          dataFingerprint=context.get('fingerprint'), kind='Gemini post-release error analysis',
+                          dataFingerprint=context.get('fingerprint'), kind='Intelligent Engine post-release error analysis',
                           isPostRelease=True)
             if saved:
                 if saved.get('predictedValue') and not result.get('predictedValue'):
@@ -1145,7 +1145,7 @@ def research(event_id, data_path):
             result = call_research(event, context, settings, now)
             result.update(eventId=event_id, event=event, eventSignature=event_signature(event),
                           generatedAt=stamp(), researchStartedAt=now.isoformat(), calendarFetchedAt=schedule['fetchedAt'],
-                          dataFingerprint=context.get('fingerprint'), kind='Gemini web-researched estimate',
+                          dataFingerprint=context.get('fingerprint'), kind='Intelligent Engine web-researched estimate',
                           isPostRelease=False)
             atomic_json(path, result)
             return result

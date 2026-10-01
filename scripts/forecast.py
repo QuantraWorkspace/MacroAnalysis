@@ -21,7 +21,7 @@ def config():
         for line_number,line in enumerate(ENV_FILE.read_text().splitlines(),1):
             name,sep,value=line.strip().removeprefix('export ').partition('=')
             name=name.strip()
-            if not sep or name not in ('GEMINI_API_KEY','GOOGLE_API_KEY','GEMINI_MODEL'):
+            if not sep or name not in ('INTELLIGENT_ENGINE_API_KEY','GEMINI_API_KEY','GOOGLE_API_KEY','GEMINI_MODEL','INTELLIGENT_ENGINE_MODEL'):
                 continue
             try:
                 parts=shlex.split(value,comments=True)
@@ -31,13 +31,13 @@ def config():
                 raise ValueError(f'Invalid .env value on line {line_number}.')
             v=parts[0] if parts else ''
             values[name]=v
-            if name in ('GEMINI_API_KEY','GOOGLE_API_KEY') and v:
+            if name in ('INTELLIGENT_ENGINE_API_KEY','GEMINI_API_KEY','GOOGLE_API_KEY') and v:
                 keys.append(v)
-    env_key = os.environ.get('GEMINI_API_KEY') or os.environ.get('GOOGLE_API_KEY')
+    env_key = os.environ.get('INTELLIGENT_ENGINE_API_KEY') or os.environ.get('GEMINI_API_KEY') or os.environ.get('GOOGLE_API_KEY')
     if env_key:
         keys = [env_key]
     return {'key': keys[0] if keys else '', 'keys': keys,
-            'model':os.environ.get('GEMINI_MODEL') or values.get('GEMINI_MODEL') or DEFAULT_MODEL}
+            'model': os.environ.get('INTELLIGENT_ENGINE_MODEL') or os.environ.get('GEMINI_MODEL') or values.get('INTELLIGENT_ENGINE_MODEL') or values.get('GEMINI_MODEL') or DEFAULT_MODEL}
 
 def contiguous_tail(s):
     tail=[s['points'][-1]]
@@ -93,28 +93,28 @@ def schema(ctx):
 
 def validate(result,ctx):
     if not isinstance(result,dict) or not isinstance(result.get('outlook'),str) or len(result['outlook'])>5000:
-        raise ValueError('Gemini returned an invalid outlook.')
+        raise ValueError('Intelligent Engine returned an invalid outlook.')
     wanted={s['id']:s for s in ctx['targets']}
     predictions=result.get('predictions')
     if not isinstance(predictions,list) or len(predictions)!=len(wanted):
-        raise ValueError('Gemini did not return exactly one estimate for each requested indicator.')
+        raise ValueError('Intelligent Engine did not return exactly one estimate for each requested indicator.')
     seen=set()
     for p in predictions:
         if not isinstance(p,dict) or p.get('id') not in wanted or p['id'] in seen:
-            raise ValueError('Gemini returned an unknown or duplicate indicator.')
+            raise ValueError('Intelligent Engine returned an unknown or duplicate indicator.')
         seen.add(p['id']);target=wanted[p['id']]
         if p.get('target_date')!=target['target_date']:
-            raise ValueError('Gemini returned a forecast for the wrong reference period.')
+            raise ValueError('Intelligent Engine returned a forecast for the wrong reference period.')
         for name in ('estimate','low','high'):
             if type(p.get(name)) not in (float,int) or not math.isfinite(p[name]):
-                raise ValueError('Gemini returned a nonnumeric or non-finite estimate.')
+                raise ValueError('Intelligent Engine returned a nonnumeric or non-finite estimate.')
         if not p['low']<=p['estimate']<=p['high']:
-            raise ValueError('Gemini returned inconsistent scenario bounds.')
+            raise ValueError('Intelligent Engine returned inconsistent scenario bounds.')
         for name in ('reason','risk'):
             if not isinstance(p.get(name),str) or not 1<=len(p[name])<=3000:
-                raise ValueError('Gemini returned invalid explanatory text.')
+                raise ValueError('Intelligent Engine returned invalid explanatory text.')
         if p['id'] in ('ism','services') and not 0<=p['low']<=p['high']<=100:
-            raise ValueError('Gemini returned a PMI outside its possible range.')
+            raise ValueError('Intelligent Engine returned a PMI outside its possible range.')
     return result
 
 def call_gemini(ctx, settings):
@@ -168,12 +168,12 @@ def call_gemini(ctx, settings):
                         continue
                     if e.code in (404, 503):
                         break # Try next fallback model
-                    messages={400:'Gemini rejected the request. Check the API key and configured model.',
-                              401:'Gemini authentication failed. Check your API key.',
-                              403:'Gemini access denied. Check the key, project access, and region.',
-                              404:'Gemini model unavailable. Change GEMINI_MODEL in the project .env.',
-                              503:'Gemini service temporarily experiencing high demand. Please try again in a few moments.'}
-                    raise ValueError(messages.get(e.code,f'Gemini request failed (HTTP {e.code}). Retry later.')) from None
+                    messages={400:'Intelligent Engine rejected the request. Check the API key and configured model.',
+                              401:'Intelligent Engine authentication failed. Check your API key.',
+                              403:'Intelligent Engine access denied. Check the key, project access, and region.',
+                              404:'Intelligent Engine model unavailable. Check configured model in settings.',
+                              503:'Intelligent Engine service temporarily experiencing high demand. Please try again in a few moments.'}
+                    raise ValueError(messages.get(e.code,f'Intelligent Engine request failed (HTTP {e.code}). Retry later.')) from None
                 except (URLError,TimeoutError) as e:
                     last_err = e
                     break
@@ -185,22 +185,22 @@ def call_gemini(ctx, settings):
             
     if not raw:
         if hasattr(last_err, 'code') and last_err.code == 429:
-            raise ValueError('Gemini quota or rate limit reached on all configured keys.')
-        raise ValueError('Gemini request failed.')
+            raise ValueError('Intelligent Engine quota or rate limit reached on all configured keys.')
+        raise ValueError('Intelligent Engine request failed.')
     candidates=raw.get('candidates',[])
     if not candidates or candidates[0].get('finishReason')!='STOP':
-        raise ValueError('Gemini did not complete a forecast. Nothing was saved.')
+        raise ValueError('Intelligent Engine did not complete a forecast. Nothing was saved.')
     text=''.join(p.get('text','') for p in candidates[0].get('content',{}).get('parts',[]) if not p.get('thought'))
     try:
         result=json.loads(text)
     except (ValueError,TypeError):
-        raise ValueError('Gemini returned unreadable forecast data. Nothing was saved.') from None
+        raise ValueError('Intelligent Engine returned unreadable forecast data. Nothing was saved.') from None
     return validate(result,ctx)
 
 def generate(data):
     settings=config()
     if not settings['key']:
-        raise ValueError('Set GEMINI_API_KEY in the project .env. No model forecast has been generated.')
+        raise ValueError('Configure Intelligent Engine API key in settings. No model forecast has been generated.')
     ctx=context(data)
     result=call_gemini(ctx,settings)
     by_id={s['id']:s for s in data['series']}
@@ -218,10 +218,10 @@ def generate(data):
             target_date=job['target_date'],last_date=job['last_date'],last_value=base,
             estimate=base+job['estimate']/1000,low=base+job['low']/1000,high=base+job['high']/1000,
             baseline=base+job['baseline']/1000,baseline_mae=job['baseline_mae']/1000,
-            baseline_count=job['baseline_count'],reason='Derived from the Gemini monthly payroll-change estimate plus the latest observed payroll level.',
+            baseline_count=job['baseline_count'],reason='Derived from the Intelligent Engine monthly payroll-change estimate plus the latest observed payroll level.',
             risk='Assumes the current payroll level is not revised.',derived=True))
     result.update(generatedAt=stamp(),model=settings['model'],dataFingerprint=fingerprint(data),
-                  input=ctx,kind='Gemini model estimates',rangeLabel='Uncalibrated scenario range')
+                  input=ctx,kind='Intelligent Engine estimates',rangeLabel='Uncalibrated scenario range')
     run_id=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'-'+secrets.token_hex(3)
     atomic_json(LOCAL/'forecasts'/f'{run_id}.json',result)
     atomic_json(OUT/'forecast.json',result)

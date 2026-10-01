@@ -253,13 +253,13 @@
       "baseline": 159.237,
       "baseline_mae": 0.127375,
       "baseline_count": 24,
-      "reason": "Derived from the Gemini monthly payroll-change estimate plus the latest observed payroll level.",
+      "reason": "Derived from the Intelligent Engine monthly payroll-change estimate plus the latest observed payroll level.",
       "risk": "Assumes the current payroll level is not revised.",
       "derived": true
     }
   ],
   "generatedAt": "2026-10-01T09:02:02+00:00",
-  "model": "gemini-flash-lite-latest",
+  "model": "Intelligent Engine",
   "dataFingerprint": "57a97dd6f4a5faa40dfd42889875c44c303cfbab2a4f5da5054a0c63dfcf0557",
   "input": {
     "generated_on": "2026-10-01",
@@ -2349,6 +2349,6 @@
     ],
     "excluded": []
   },
-  "kind": "Gemini model estimates",
+  "kind": "Intelligent Engine estimates",
   "rangeLabel": "Uncalibrated scenario range"
 }

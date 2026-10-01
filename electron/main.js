@@ -262,7 +262,7 @@ function registerIpcHandlers() {
             return { success: false, error: err.message };
         }
     });
-    // Shared USD calendar and grounded Gemini research backend.
+    // Shared USD calendar and grounded Intelligent Engine research backend.
     ipcMain.handle('macro:get-calendar', () => calendarCommand('calendar'));
     ipcMain.handle('macro:get-event-research', (_event, eventId) => calendarCommand('saved', eventId));
     ipcMain.handle('macro:research-event', (_event, eventId) => calendarCommand('research', eventId));
@@ -280,7 +280,7 @@ function registerIpcHandlers() {
         }
         return null;
     });
-    // Generate forecast using python script or Gemini API
+    // Generate forecast using python script or Intelligent Engine API
     ipcMain.handle('macro:generate-forecast', async () => {
         try {
             const scriptPath = path.join(__dirname, '..', 'scripts', 'forecast.py');
