@@ -1306,7 +1306,7 @@
         <div style="font-weight: 700; color: var(--text-highlight); margin-bottom: 4px;">${escape(result.model)} · Generated ${escape(result.generatedAt)}</div>
         <p style="margin: 0; color: var(--text-secondary);">${escape(result.outlook)}</p>
       </div>
-      <div class="table-scroll"><table class="indicators-table"><thead><tr><th>Indicator / Target</th><th>Gemini Forecast</th><th>Persistence Baseline</th><th>Outcome</th><th>Rationale</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="table-scroll"><table class="indicators-table"><thead><tr><th>Indicator / Target</th><th>Intelligent Forecast</th><th>Persistence Baseline</th><th>Outcome</th><th>Rationale</th></tr></thead><tbody>${rows}</tbody></table></div>
     `;
   }
 
@@ -1315,8 +1315,8 @@
     if (window.electronAPI) {
       service.connected = true;
       service.keyConfigured = true;
-      service.model = 'Gemini 2.5 Flash';
-      $('connection-status').innerHTML = '<span style="color: var(--bullish);">● Desktop Terminal Ready · Local FRED & AI Connected</span>';
+      service.model = 'Intelligent Engine';
+      $('connection-status').innerHTML = '<span style="color: var(--bullish);">● Desktop Terminal Ready · Local FRED & Intelligent Engine Connected</span>';
       $('refresh').disabled = false;
       $('predict').disabled = false;
 
@@ -1329,15 +1329,15 @@
 
     // If served via web HTTP
     if (location.protocol === 'file:') {
-      $('connection-status').textContent = 'Open via http://127.0.0.1:8765 or Electron for live FRED updates and Gemini forecasting.';
+      $('connection-status').textContent = 'Open via http://127.0.0.1:8765 or Electron for live FRED updates and Intelligent Engine forecasting.';
       return;
     }
 
     try {
       const response = await fetch('/api/status');
       const r = await response.json();
-      Object.assign(service, { connected: true, keyConfigured: r.keyConfigured, csrf: r.csrf, model: r.model });
-      $('connection-status').innerHTML = `<span style="color: var(--bullish);">● Connected to Backend · ${r.model || 'Gemini'}</span>`;
+      Object.assign(service, { connected: true, keyConfigured: r.keyConfigured, csrf: r.csrf, model: 'Intelligent Engine' });
+      $('connection-status').innerHTML = `<span style="color: var(--bullish);">● Connected to Backend · Intelligent Engine</span>`;
       $('refresh').disabled = false;
       $('predict').disabled = !r.keyConfigured;
 
@@ -1488,7 +1488,7 @@
             <span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>
           </td>
           <td id="research-cell-${ev.id}">
-            <button class="btn-secondary" onclick="window.analyzeEvent('${ev.id}')" style="font-size: 10px; padding: 4px 8px; border-color: ${isPast ? 'rgba(255, 140, 0, 0.4)' : 'var(--border)'}; color: ${isPast ? '#ff9f43' : 'var(--text-secondary)'};" title="${isPast ? 'Run post-release analysis on actual number and why prediction was wrong/right' : 'Analyze release with Gemini AI'}">
+            <button class="btn-secondary" onclick="window.analyzeEvent('${ev.id}')" style="font-size: 10px; padding: 4px 8px; border-color: ${isPast ? 'rgba(255, 140, 0, 0.4)' : 'var(--border)'}; color: ${isPast ? '#ff9f43' : 'var(--text-secondary)'};" title="${isPast ? 'Run post-release analysis on actual number and why prediction was wrong/right' : 'Analyze release with Intelligent Engine'}">
               <i data-lucide="${isPast ? 'help-circle' : 'sparkles'}" style="width: 11px; height: 11px; color: ${isPast ? '#ff9f43' : 'var(--accent-cyan)'}; vertical-align: middle;"></i> ${isPast ? 'Why Wrong?' : 'Analyze AI'}
             </button>
           </td>
@@ -1534,7 +1534,7 @@
       goldCell.innerHTML = '<span style="color: var(--text-muted); font-size: 10px; font-family: var(--font-mono);"><i data-lucide="refresh-cw" class="spin" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 3px;"></i> Forecasting...</span>';
     }
     if (cell) {
-      cell.innerHTML = `<span style="color: var(--text-muted); font-size: 11px;"><i data-lucide="refresh-cw" class="spin" style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i> ${isPast ? 'Forensic error analysis...' : 'Analyzing with Gemini...'}</span>`;
+      cell.innerHTML = `<span style="color: var(--text-muted); font-size: 11px;"><i data-lucide="refresh-cw" class="spin" style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i> ${isPast ? 'Forensic error analysis...' : 'Analyzing with Intelligent Engine...'}</span>`;
     }
     if (typeof lucide !== 'undefined') {
       try { lucide.createIcons(); } catch(e) {}
@@ -1545,7 +1545,7 @@
       const res = await window.electronAPI.researchEvent(eventId);
       if (res.error) throw new Error(res.error);
       updateResearchCell(eventId, res, true);
-      showToast(isPast ? 'Post-release error analysis completed' : 'AI analysis completed', 'success', 'Gemini AI');
+      showToast(isPast ? 'Post-release error analysis completed' : 'AI analysis completed', 'success', 'Intelligent Engine');
     } catch (err) {
       if (cell) cell.innerHTML = `<span style="color: var(--bearish); font-size: 10px;">Error: ${escape(err.message)}</span>`;
       if (predCell) predCell.innerHTML = '<span style="color: var(--bearish); font-family: var(--font-mono); font-size: 11px;">—</span>';
@@ -2099,7 +2099,7 @@
     }
 
     const modelEl = $('modal-model-name');
-    if (modelEl) modelEl.textContent = `Model: ${r ? (r.model || 'Gemini AI') : 'Gemini AI'}`;
+    if (modelEl) modelEl.textContent = 'Engine: Intelligent Engine';
 
     const reanalyzeBtn = $('modal-reanalyze-btn');
     if (reanalyzeBtn) {
@@ -2374,14 +2374,14 @@
     $('predict').addEventListener('click', async () => {
       $('predict').disabled = true;
       $('predict-icon').classList.add('spin');
-      showToast('Google Gemini generating forward nowcasts...', 'info', 'Gemini AI');
+      showToast('Intelligent Engine generating forward nowcasts...', 'info', 'Intelligent Engine');
 
       try {
         if (window.electronAPI) {
           const res = await window.electronAPI.generateForecast();
           if (res.success && res.forecast) {
             showForecast(res.forecast);
-            showToast('Gemini predictions generated', 'success', 'Gemini AI');
+            showToast('Predictions generated', 'success', 'Intelligent Engine');
           } else {
             throw new Error(res.error || 'Forecast generation failed.');
           }
@@ -2390,13 +2390,13 @@
           const data = await res.json();
           if (data.forecast) {
             showForecast(data.forecast);
-            showToast('Gemini predictions generated', 'success', 'Gemini AI');
+            showToast('Predictions generated', 'success', 'Intelligent Engine');
           } else {
             throw new Error(data.error || 'Forecast failed.');
           }
         }
       } catch (err) {
-        showToast(err.message, 'error', 'Gemini AI Error');
+        showToast(err.message, 'error', 'Intelligent Engine Error');
       } finally {
         $('predict').disabled = false;
         $('predict-icon').classList.remove('spin');
