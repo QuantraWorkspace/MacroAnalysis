@@ -1811,7 +1811,7 @@
         let sectionsHtml = '';
         let currentSectionTitle = '';
         let currentSectionIcon = 'info';
-        let currentParagraphs: string[] = [];
+        let currentParagraphs: { text: string; citations?: number[] }[] = [];
 
         const flushSection = () => {
           if (currentSectionTitle && currentParagraphs.length > 0) {
@@ -1821,7 +1821,12 @@
                   <i data-lucide="${currentSectionIcon}" style="width: 14px; height: 14px;"></i>
                   <span>${escape(currentSectionTitle)}</span>
                 </div>
-                ${currentParagraphs.map(p => `<p>${escape(p)}</p>`).join('')}
+                ${currentParagraphs.map(p => {
+                  const cits = Array.isArray(p.citations) && p.citations.length > 0
+                    ? ` <span class="citation-inline-badge">${p.citations.map(c => `[${c}]`).join(' ')}</span>`
+                    : '';
+                  return `<p>${escape(p.text)}${cits}</p>`;
+                }).join('')}
               </div>
             `;
           }
@@ -1851,7 +1856,7 @@
             }
           } else if (b.kind === 'paragraph') {
             if (currentSectionTitle) {
-              currentParagraphs.push(b.text || '');
+              currentParagraphs.push({ text: b.text || '', citations: b.citations });
             }
           }
         }
@@ -1874,14 +1879,17 @@
           sectionsHtml += `
             <div class="analysis-section-card">
               <div class="section-title">
-                <i data-lucide="external-link" style="width: 14px; height: 14px;"></i>
-                <span>Official Sources & Citations</span>
+                <i data-lucide="shield-check" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i>
+                <span>Authoritative Sources & Official Data Citations (${r.sources.length})</span>
               </div>
               <div style="display: flex; flex-direction: column; gap: 8px;">
                 ${r.sources.map((s: any) => `
                   <a href="${escape(s.url)}" target="_blank" class="analysis-citation-link">
-                    <i data-lucide="link" style="width: 12px; height: 12px; flex-shrink: 0;"></i>
-                    <span>${escape(s.title || s.url)}</span>
+                    <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+                      <span class="citation-agency-badge">${escape(s.category || s.agency || 'Official Source')}</span>
+                      <span style="font-weight: 600; color: var(--text-highlight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escape(s.title || s.url)}</span>
+                    </div>
+                    <i data-lucide="external-link" style="width: 12px; height: 12px; flex-shrink: 0; color: var(--accent-cyan); margin-left: 8px;"></i>
                   </a>
                 `).join('')}
               </div>

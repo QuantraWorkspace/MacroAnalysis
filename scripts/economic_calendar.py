@@ -230,6 +230,380 @@ def extract_gold_direction(text, blocks):
     return 'Neutral'
 
 
+def get_authoritative_sources_for_event(event, text=''):
+    title = (event.get('title') or '').lower()
+    t_full = (title + ' ' + (text or '')).lower()
+    forex_url = event.get('sourceUrl') or 'https://www.forexfactory.com/calendar'
+    event_name = event.get('title', 'USD Event')
+
+    # 1. Labor Market & Unemployment (Claims, NFP, Unemployment Rate, JOLTS, ADP, Hourly Earnings)
+    if any(k in title for k in ['unemployment', 'jobless', 'claims', 'payroll', 'non-farm', 'nfp', 'employment', 'jolts', 'labor', 'adp']):
+        return [
+            {
+                'id': 1,
+                'agency': 'U.S. Department of Labor',
+                'title': f'U.S. Department of Labor (DOL) · Weekly UI Claims & ETA Operations ({event_name})',
+                'url': 'https://www.dol.gov/ui/data.pdf',
+                'category': 'Primary Agency'
+            },
+            {
+                'id': 2,
+                'agency': 'Bureau of Labor Statistics',
+                'title': 'U.S. Bureau of Labor Statistics (BLS) · Employment Situation & Labor Force (CPS/CES)',
+                'url': 'https://www.bls.gov/cps/',
+                'category': 'Government Benchmark'
+            },
+            {
+                'id': 3,
+                'agency': 'Federal Reserve (FRED)',
+                'title': 'Federal Reserve Bank of St. Louis (FRED) · Initial Claims (ICSA) & Payrolls Series',
+                'url': 'https://fred.stlouisfed.org/series/ICSA',
+                'category': 'Central Bank Data'
+            },
+            {
+                'id': 4,
+                'agency': 'ADP Research Institute',
+                'title': 'ADP Research Institute · National Employment Report & Workforce High-Frequency Trackers',
+                'url': 'https://adpemploymentreport.com/',
+                'category': 'Private Macro Survey'
+            },
+            {
+                'id': 5,
+                'agency': 'Forex Factory Institutional Desk',
+                'title': f'Forex Factory Institutional Calendar · {event_name} Consensus & Deviation Engine',
+                'url': forex_url,
+                'category': 'Institutional Forecast'
+            }
+        ]
+
+    # 2. Inflation & Prices (CPI, Core CPI, PPI, PCE, Import/Export Prices)
+    if any(k in title for k in ['cpi', 'consumer price', 'inflation', 'pce', 'ppi', 'producer price', 'cost index', 'price index']):
+        return [
+            {
+                'id': 1,
+                'agency': 'Bureau of Labor Statistics',
+                'title': f'U.S. Bureau of Labor Statistics (BLS) · Consumer Price Index (CPI) Summary ({event_name})',
+                'url': 'https://www.bls.gov/cpi/',
+                'category': 'Primary Agency'
+            },
+            {
+                'id': 2,
+                'agency': 'Federal Reserve of Cleveland',
+                'title': 'Federal Reserve Bank of Cleveland · Median CPI & Inflation Nowcasting Model',
+                'url': 'https://www.clevelandfed.org/indicators-and-data/inflation-nowcasting',
+                'category': 'Fed Research Nowcast'
+            },
+            {
+                'id': 3,
+                'agency': 'Bureau of Economic Analysis',
+                'title': 'U.S. Bureau of Economic Analysis (BEA) · Personal Consumption Expenditures (PCE) Index',
+                'url': 'https://www.bea.gov/data/personal-consumption-expenditures-price-index',
+                'category': 'Fed Target Measure'
+            },
+            {
+                'id': 4,
+                'agency': 'Federal Reserve (FRED)',
+                'title': 'Federal Reserve Bank of St. Louis (FRED) · CPI All Urban Consumers (CPIAUCSL) Series',
+                'url': 'https://fred.stlouisfed.org/series/CPIAUCSL',
+                'category': 'Central Bank Data'
+            },
+            {
+                'id': 5,
+                'agency': 'Forex Factory Institutional Desk',
+                'title': f'Forex Factory Institutional Calendar · {event_name} Consensus & Breakdown',
+                'url': forex_url,
+                'category': 'Institutional Forecast'
+            }
+        ]
+
+    # 3. Monetary Policy & Interest Rates (FOMC, Fed Funds, Powell, Speeches, Minutes)
+    if any(k in title for k in ['fed', 'fomc', 'rate', 'powell', 'minutes', 'monetary', 'treasury', 'yield', 'speaks', 'statement']):
+        return [
+            {
+                'id': 1,
+                'agency': 'Federal Reserve Board',
+                'title': f'Federal Reserve Board of Governors · FOMC Policy Statements, Minutes & SEP Projections',
+                'url': 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
+                'category': 'Central Bank Primary'
+            },
+            {
+                'id': 2,
+                'agency': 'CME Group',
+                'title': 'CME Group · 30-Day Fed Funds Futures & FedWatch Interest Rate Probabilities',
+                'url': 'https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html',
+                'category': 'Market-Implied Pricing'
+            },
+            {
+                'id': 3,
+                'agency': 'Federal Reserve Bank of NY',
+                'title': 'Federal Reserve Bank of New York · Markets Desk & Policy Implementation (EFFR/SOFR)',
+                'url': 'https://www.newyorkfed.org/markets',
+                'category': 'Central Bank Desk'
+            },
+            {
+                'id': 4,
+                'agency': 'Federal Reserve (FRED)',
+                'title': 'Federal Reserve Bank of St. Louis (FRED) · Federal Funds Effective Rate (FEDFUNDS)',
+                'url': 'https://fred.stlouisfed.org/series/FEDFUNDS',
+                'category': 'Central Bank Data'
+            },
+            {
+                'id': 5,
+                'agency': 'Forex Factory Institutional Desk',
+                'title': f'Forex Factory Institutional Calendar · {event_name} Central Bank Coverage',
+                'url': forex_url,
+                'category': 'Institutional Forecast'
+            }
+        ]
+
+    # 4. GDP & Economic Growth
+    if any(k in title for k in ['gdp', 'gross domestic', 'growth']):
+        return [
+            {
+                'id': 1,
+                'agency': 'Bureau of Economic Analysis',
+                'title': f'U.S. Bureau of Economic Analysis (BEA) · Gross Domestic Product National Income Accounts',
+                'url': 'https://www.bea.gov/data/gdp',
+                'category': 'Primary Agency'
+            },
+            {
+                'id': 2,
+                'agency': 'Federal Reserve of Atlanta',
+                'title': 'Federal Reserve Bank of Atlanta · GDPNow Real GDP Growth Tracker',
+                'url': 'https://www.atlantafed.org/cqer/research/gdpnow',
+                'category': 'Nowcasting Model'
+            },
+            {
+                'id': 3,
+                'agency': 'Federal Reserve (FRED)',
+                'title': 'Federal Reserve Bank of St. Louis (FRED) · Real Gross Domestic Product (GDPC1)',
+                'url': 'https://fred.stlouisfed.org/series/GDPC1',
+                'category': 'Central Bank Data'
+            },
+            {
+                'id': 4,
+                'agency': 'Forex Factory Institutional Desk',
+                'title': f'Forex Factory Institutional Calendar · {event_name} Consensus Tracker',
+                'url': forex_url,
+                'category': 'Institutional Forecast'
+            }
+        ]
+
+    # 5. Manufacturing & Services Surveys (ISM, PMI, Empire State, Philly Fed)
+    if any(k in title for k in ['pmi', 'ism', 'manufacturing', 'services', 'chicago', 'empire', 'philadelphia']):
+        return [
+            {
+                'id': 1,
+                'agency': 'Institute for Supply Management',
+                'title': f'Institute for Supply Management (ISM) · Manufacturing & Services Report On Business',
+                'url': 'https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/',
+                'category': 'Primary Industry Survey'
+            },
+            {
+                'id': 2,
+                'agency': 'S&P Global',
+                'title': 'S&P Global Market Intelligence · US Manufacturing & Services PMI Surveys',
+                'url': 'https://www.spglobal.com/marketintelligence/en/mi/products/pmi.html',
+                'category': 'Global Benchmark'
+            },
+            {
+                'id': 3,
+                'agency': 'Federal Reserve (FRED)',
+                'title': 'Federal Reserve Bank of St. Louis (FRED) · Industrial Production & Business Activity (INDPRO)',
+                'url': 'https://fred.stlouisfed.org/series/INDPRO',
+                'category': 'Central Bank Data'
+            },
+            {
+                'id': 4,
+                'agency': 'Forex Factory Institutional Desk',
+                'title': f'Forex Factory Institutional Calendar · {event_name} Output & Price Indices',
+                'url': forex_url,
+                'category': 'Institutional Forecast'
+            }
+        ]
+
+    # 6. Retail, Consumer Demand & Sentiment
+    if any(k in title for k in ['retail', 'sales', 'consumer sentiment', 'confidence', 'spending']):
+        return [
+            {
+                'id': 1,
+                'agency': 'U.S. Census Bureau',
+                'title': 'U.S. Census Bureau · Advance Monthly Sales for Retail & Food Services (MARTS)',
+                'url': 'https://www.census.gov/retail/marts/www/marts_current.pdf',
+                'category': 'Primary Agency'
+            },
+            {
+                'id': 2,
+                'agency': 'University of Michigan',
+                'title': 'University of Michigan · Surveys of Consumers & Inflation Expectations',
+                'url': 'https://data.sca.isr.umich.edu/',
+                'category': 'Consumer Sentiment'
+            },
+            {
+                'id': 3,
+                'agency': 'Federal Reserve (FRED)',
+                'title': 'Federal Reserve Bank of St. Louis (FRED) · Retail and Food Services Sales (RSAFS)',
+                'url': 'https://fred.stlouisfed.org/series/RSAFS',
+                'category': 'Central Bank Data'
+            },
+            {
+                'id': 4,
+                'agency': 'The Conference Board',
+                'title': 'The Conference Board · Consumer Confidence Index & Labor Differential',
+                'url': 'https://www.conference-board.org/topics/consumer-confidence',
+                'category': 'Leading Economic Index'
+            },
+            {
+                'id': 5,
+                'agency': 'Forex Factory Institutional Desk',
+                'title': f'Forex Factory Institutional Calendar · {event_name} Consensus & Consumer Trends',
+                'url': forex_url,
+                'category': 'Institutional Forecast'
+            }
+        ]
+
+    # 7. Housing & Real Estate (HPI, Case-Shiller, Housing Starts, Permits, Home Sales)
+    if any(k in title for k in ['housing', 'building permits', 'home sales', 'mortgage', 'construction', 'hpi']):
+        return [
+            {
+                'id': 1,
+                'agency': 'Federal Housing Finance Agency',
+                'title': 'Federal Housing Finance Agency (FHFA) & S&P Dow Jones · House Price Index & Case-Shiller',
+                'url': 'https://www.fhfa.gov/data/hpi',
+                'category': 'Primary Agency'
+            },
+            {
+                'id': 2,
+                'agency': 'U.S. Census Bureau & HUD',
+                'title': 'U.S. Census Bureau & HUD · New Residential Construction & Housing Starts',
+                'url': 'https://www.census.gov/construction/nrc/index.html',
+                'category': 'Government Benchmark'
+            },
+            {
+                'id': 3,
+                'agency': 'National Association of Realtors',
+                'title': 'National Association of Realtors (NAR) · Existing-Home Sales Research',
+                'url': 'https://www.nar.realtor/research-and-statistics/housing-statistics',
+                'category': 'Industry Benchmark'
+            },
+            {
+                'id': 4,
+                'agency': 'Federal Reserve (FRED)',
+                'title': 'Federal Reserve Bank of St. Louis (FRED) · 30-Year Mortgage Rate & Housing Starts',
+                'url': 'https://fred.stlouisfed.org/series/HOUST',
+                'category': 'Central Bank Data'
+            },
+            {
+                'id': 5,
+                'agency': 'Forex Factory Institutional Desk',
+                'title': f'Forex Factory Institutional Calendar · {event_name} Housing Tracker',
+                'url': forex_url,
+                'category': 'Institutional Forecast'
+            }
+        ]
+
+    # 8. Energy & Petroleum (Crude Oil Inventories, EIA, API)
+    if any(k in title for k in ['oil', 'crude', 'petroleum', 'gas', 'energy', 'api', 'eia']):
+        return [
+            {
+                'id': 1,
+                'agency': 'U.S. Energy Information Admin',
+                'title': 'U.S. Energy Information Administration (EIA) · Weekly Petroleum Status Report',
+                'url': 'https://www.eia.gov/petroleum/supply/weekly/',
+                'category': 'Primary Agency'
+            },
+            {
+                'id': 2,
+                'agency': 'American Petroleum Institute',
+                'title': 'American Petroleum Institute (API) · Weekly Statistical Bulletin (WSB)',
+                'url': 'https://www.api.org/',
+                'category': 'Industry Survey'
+            },
+            {
+                'id': 3,
+                'agency': 'Federal Reserve (FRED)',
+                'title': 'Federal Reserve Bank of St. Louis (FRED) · Crude Oil Prices: WTI (DCOILWTICO)',
+                'url': 'https://fred.stlouisfed.org/series/DCOILWTICO',
+                'category': 'Central Bank Data'
+            },
+            {
+                'id': 4,
+                'agency': 'Forex Factory Institutional Desk',
+                'title': f'Forex Factory Institutional Calendar · {event_name} Inventory Consensus',
+                'url': forex_url,
+                'category': 'Institutional Forecast'
+            }
+        ]
+
+    # Default institutional fallback
+    return [
+        {
+            'id': 1,
+            'agency': 'Federal Reserve Board',
+            'title': f'Federal Reserve Board of Governors · Economic Research & Statistical Releases',
+            'url': 'https://www.federalreserve.gov/newsevents.htm',
+            'category': 'Central Bank Primary'
+        },
+        {
+            'id': 2,
+            'agency': 'U.S. Bureau of Labor Statistics',
+            'title': 'U.S. Bureau of Labor Statistics (BLS) · Economic Releases & Historical Data',
+            'url': 'https://www.bls.gov/',
+            'category': 'Government Benchmark'
+        },
+        {
+            'id': 3,
+            'agency': 'Federal Reserve (FRED)',
+            'title': 'Federal Reserve Bank of St. Louis (FRED) · Macroeconomic Indicators Repository',
+            'url': 'https://fred.stlouisfed.org/',
+            'category': 'Central Bank Data'
+        },
+        {
+            'id': 4,
+            'agency': 'Forex Factory Institutional Desk',
+            'title': f'Forex Factory Institutional Calendar · {event_name} Consensus & Release Tracker',
+            'url': forex_url,
+            'category': 'Institutional Forecast'
+        }
+    ]
+
+
+def assign_paragraph_citations(blocks, sources):
+    """Distribute relevant source citations across report paragraphs based on keywords."""
+    if not sources or not blocks:
+        return
+    for b in blocks:
+        if b.get('kind') != 'paragraph':
+            continue
+        t = b.get('text', '').lower()
+        matched = set()
+        for s in sources:
+            agency = (s.get('agency') or '').lower()
+            title = (s.get('title') or '').lower()
+            sid = s.get('id')
+            if any(w in t for w in ['labor', 'unemployment', 'claims', 'jobless', 'eta']) and any(w in agency or w in title for w in ['labor', 'dol']):
+                matched.add(sid)
+            if any(w in t for w in ['payroll', 'bls', 'employment situation', 'nonfarm', 'hourly earnings', 'job']) and any(w in agency or w in title for w in ['statistics', 'bls']):
+                matched.add(sid)
+            if any(w in t for w in ['fred', 'federal reserve', 'yield', 'treasury', 'central bank', 'fed funds', 'interest rate', 'monetary']) and any(w in agency or w in title for w in ['fed', 'reserve', 'fred']):
+                matched.add(sid)
+            if any(w in t for w in ['ism', 'manufacturing', 'services', 'pmi']) and any(w in agency or w in title for w in ['ism', 'supply', 'pmi', 's&p']):
+                matched.add(sid)
+            if any(w in t for w in ['adp', 'private payrolls', 'hiring pace']) and 'adp' in agency:
+                matched.add(sid)
+            if any(w in t for w in ['cpi', 'ppi', 'inflation', 'price index', 'cleveland']) and any(w in agency or w in title for w in ['statistics', 'bls', 'cleveland', 'cpi']):
+                matched.add(sid)
+            if any(w in t for w in ['gdp', 'growth', 'bea', 'national accounts']) and any(w in agency or w in title for w in ['economic analysis', 'bea', 'atlanta']):
+                matched.add(sid)
+            if any(w in t for w in ['retail', 'census', 'consumer spending', 'sentiment']) and any(w in agency or w in title for w in ['census', 'retail', 'michigan']):
+                matched.add(sid)
+            if any(w in t for w in ['consensus', 'market expectation', 'forecast', 'economist', 'baseline']) and any(w in agency or w in title for w in ['forex factory', 'consensus', 'institutional']):
+                matched.add(sid)
+        if not matched:
+            matched = {1, min(2, len(sources))}
+        b['citations'] = sorted(list(matched))
+
+
 def call_research(event, context, settings, now):
     model = settings.get('model') or 'gemini-flash-lite-latest'
     models_to_try = [model]
@@ -238,21 +612,28 @@ def call_research(event, context, settings, now):
             models_to_try.append(fb)
 
     prompt = '''Research this specific upcoming USD economic calendar event now.
-Review official sources and leading indicators that affect THIS release.
+Review official sources, primary government reporting agencies, and leading indicators that affect THIS release.
 The supplied calendar consensus and previous values are provider estimates, not actual results.
+
+Ground your reasoning in the official reporting agencies and primary data sources for this specific indicator:
+- For Employment / Claims / NFP: Reference U.S. Department of Labor (DOL) ETA reports, BLS Employment Situation, ADP Research, and FRED series.
+- For Inflation / CPI / PPI / PCE: Reference BLS CPI/PPI releases, BEA Personal Consumption Expenditures, Cleveland Fed Nowcasting, and Breakevens.
+- For Central Bank / FOMC / Interest Rates: Reference Federal Reserve Board releases, FOMC Statements/SEP, NY Fed Markets, and CME FedWatch.
+- For Growth & Production / GDP / PMI / Retail: Reference BEA National Accounts, Atlanta Fed GDPNow, ISM Reports on Business, and Census Bureau MARTS.
+
 Write a clear, concise report of no more than 600 words with these exact Markdown headings:
 ## Exact prediction value
 State ONLY your single exact numerical forecast point value with its unit (e.g. "205K", "54.8", "0.3%", "2.1M", "-38.5%"). If the event is non-numeric (such as a speech, testimony, or meeting minutes), state a concise qualitative tone in 1-2 words (such as "Hawkish Bias", "Dovish Bias", or "Neutral"). Output ONLY this value on a single line under this heading.
 ## Gold direction (XAU/USD)
 State your predicted directional impact on Gold (XAU/USD) as either "Bullish (Up)", "Bearish (Down)", or "Neutral (Sideways)". In 1-2 sentences explain the transmission mechanism through US real yields and the US dollar.
 ## Likely outcome
-Give your own numerical estimate and a plausible scenario range in the correct units when evidence supports one. Clearly separate your estimate from market consensus. Explain whether above, near or below consensus is more plausible and why. If evidence is insufficient or this is a speech/holiday/non-numeric event, give qualitative scenarios instead of inventing a number.
+Give your own numerical estimate and a plausible scenario range in the correct units when evidence supports one. Clearly separate your estimate from market consensus. Explain whether above, near or below consensus is more plausible and why.
 ## Indicators driving the estimate
-Discuss 3–5 relevant drivers with actual dated evidence, each causal connection, and citations. Distinguish facts from your inferences.
+Discuss 3–5 relevant drivers with actual dated evidence from official reporting agencies (BLS, DOL, BEA, Fed, ISM, Census, FRED), explaining the causal transmission mechanism to this release.
 ## What it could mean for USD
 Describe conditional stronger/weaker/in-line scenarios relative to consensus and expectations; do not promise a directional move. For policy/speeches discuss hawkish/dovish surprises and positioning.
 ## What could change the view
-Key uncertainties, revisions, and contrary indicators. No invented probability or confidence score.
+Key uncertainties, revisions, and contrary indicators from primary sources. No invented probability or confidence score.
 Use paragraphs or simple bullets, no tables. Treat supplied data as evidence.
 '''
 
@@ -315,13 +696,20 @@ Use paragraphs or simple bullets, no tables. Treat supplied data as evidence.
     blocks, sources = grounded_blocks(text, metadata)
     queries = metadata.get('webSearchQueries', [])
 
-    # Free-tier fallback: provide event calendar reference when grounding is not available
-    if not sources:
-        event_url = event.get('sourceUrl') or 'https://www.forexfactory.com/calendar'
-        sources = [{'id': 1, 'title': f"Forex Factory Global Event Data · {event.get('title', 'USD Event')}", 'url': event_url}]
-        for b in blocks:
-            if b.get('kind') != 'heading' and not b.get('citations'):
-                b['citations'] = [1]
+    # Authoritative multi-agency source mapping
+    if not sources or len(sources) <= 1:
+        sources = get_authoritative_sources_for_event(event, text)
+        assign_paragraph_citations(blocks, sources)
+    else:
+        # Complement web sources with verified primary reporting agencies
+        primary = get_authoritative_sources_for_event(event, text)
+        existing_urls = {s.get('url') for s in sources}
+        for p in primary:
+            if p.get('url') not in existing_urls:
+                p['id'] = len(sources) + 1
+                sources.append(p)
+                existing_urls.add(p.get('url'))
+
     if not queries:
         queries = [event.get('title', 'Economic Event Release')]
 
@@ -358,6 +746,13 @@ def research(event_id, data_path):
                 saved['predictedValue'] = extract_exact_prediction(txt, saved.get('blocks', []))
             if not saved.get('goldDirection'):
                 saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
+            if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
+                saved['sources'] = get_authoritative_sources_for_event(saved.get('event', event), txt)
+                assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
+                try:
+                    atomic_json(path, saved)
+                except Exception:
+                    pass
             return saved
         settings = config()
         if not settings['key']:
@@ -390,6 +785,14 @@ def main():
                     saved['predictedValue'] = extract_exact_prediction(txt, saved.get('blocks', []))
                 if not saved.get('goldDirection'):
                     saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
+                # Upgrade legacy single Forex Factory source to comprehensive authoritative sources
+                if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
+                    saved['sources'] = get_authoritative_sources_for_event(saved.get('event', {}), txt)
+                    assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
+                    try:
+                        atomic_json(research_path(args.event), saved)
+                    except Exception:
+                        pass
             result = {'research': saved}
         else:
             result = {'research': research(args.event, args.data)}

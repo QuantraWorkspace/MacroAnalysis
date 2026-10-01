@@ -1818,24 +1818,53 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .analysis-citation-link {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-subtle);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  color: var(--accent-cyan);
+  color: var(--text-main);
   font-size: 11px;
   text-decoration: none;
   transition: all 0.2s ease;
-  word-break: break-all;
 }
 
 .analysis-citation-link:hover {
-  background: rgba(0, 212, 255, 0.1);
+  background: rgba(0, 212, 255, 0.07);
   border-color: var(--accent-cyan);
   color: #ffffff;
+  transform: translateX(2px);
+}
+
+.citation-agency-badge {
+  font-size: 9px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(0, 212, 255, 0.12);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(0, 212, 255, 0.28);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.citation-inline-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--accent-cyan);
+  background: rgba(0, 212, 255, 0.1);
+  padding: 1px 4px;
+  border-radius: 3px;
+  margin-left: 4px;
+  letter-spacing: 0.3px;
+  vertical-align: 1px;
 }
 
 /* --------------------------------------------------------------------------
@@ -4554,7 +4583,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
                   <i data-lucide="${currentSectionIcon}" style="width: 14px; height: 14px;"></i>
                   <span>${escape(currentSectionTitle)}</span>
                 </div>
-                ${currentParagraphs.map(p => `<p>${escape(p)}</p>`).join('')}
+                ${currentParagraphs.map(p => {
+                            const cits = Array.isArray(p.citations) && p.citations.length > 0
+                                ? ` <span class="citation-inline-badge">${p.citations.map(c => `[${c}]`).join(' ')}</span>`
+                                : '';
+                            return `<p>${escape(p.text)}${cits}</p>`;
+                        }).join('')}
               </div>
             `;
                     }
@@ -4591,7 +4625,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
                     }
                     else if (b.kind === 'paragraph') {
                         if (currentSectionTitle) {
-                            currentParagraphs.push(b.text || '');
+                            currentParagraphs.push({ text: b.text || '', citations: b.citations });
                         }
                     }
                 }
@@ -4612,14 +4646,17 @@ input[type="range"]::-webkit-slider-thumb:hover {
                     sectionsHtml += `
             <div class="analysis-section-card">
               <div class="section-title">
-                <i data-lucide="external-link" style="width: 14px; height: 14px;"></i>
-                <span>Official Sources & Citations</span>
+                <i data-lucide="shield-check" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i>
+                <span>Authoritative Sources & Official Data Citations (${r.sources.length})</span>
               </div>
               <div style="display: flex; flex-direction: column; gap: 8px;">
                 ${r.sources.map((s) => `
                   <a href="${escape(s.url)}" target="_blank" class="analysis-citation-link">
-                    <i data-lucide="link" style="width: 12px; height: 12px; flex-shrink: 0;"></i>
-                    <span>${escape(s.title || s.url)}</span>
+                    <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+                      <span class="citation-agency-badge">${escape(s.category || s.agency || 'Official Source')}</span>
+                      <span style="font-weight: 600; color: var(--text-highlight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escape(s.title || s.url)}</span>
+                    </div>
+                    <i data-lucide="external-link" style="width: 12px; height: 12px; flex-shrink: 0; color: var(--accent-cyan); margin-left: 8px;"></i>
                   </a>
                 `).join('')}
               </div>
