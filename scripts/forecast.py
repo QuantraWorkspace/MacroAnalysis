@@ -221,8 +221,14 @@ def generate(data):
             baseline_count=job['baseline_count'],reason='Derived from the Intelligent Engine monthly payroll-change estimate plus the latest observed payroll level.',
             risk='Assumes the current payroll level is not revised.',derived=True))
     result.update(generatedAt=stamp(),model=settings['model'],dataFingerprint=fingerprint(data),
-                  input=ctx,kind='Intelligent Engine estimates',rangeLabel='Uncalibrated scenario range')
+                  kind='Intelligent Engine estimates',rangeLabel='Uncalibrated scenario range')
     run_id=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'-'+secrets.token_hex(3)
-    atomic_json(LOCAL/'forecasts'/f'{run_id}.json',result)
-    atomic_json(OUT/'forecast.json',result)
-    return result
+    try:
+        from database import save_forecast_run
+        save_forecast_run(run_id, result)
+    except Exception:
+        pass
+    clean_result = {k: v for k, v in result.items() if k != 'input'}
+    atomic_json(LOCAL/'forecasts'/f'{run_id}.json', result)
+    atomic_json(OUT/'forecast.json', clean_result)
+    return clean_result

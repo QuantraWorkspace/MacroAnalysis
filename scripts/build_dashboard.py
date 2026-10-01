@@ -63,6 +63,12 @@ def render(payload):
     temp = OUT / "index.html.tmp"
     temp.write_text(html)
     temp.replace(OUT / "index.html")
+    try:
+        from database import sync_macro_series_to_db, checkpoint_db
+        sync_macro_series_to_db(payload)
+        checkpoint_db()
+    except Exception:
+        pass
     print(f"Built {len(payload['series'])} indicators")
 
 if __name__ == "__main__":

@@ -91,6 +91,11 @@ def calendar():
             result = {**normalize(json.loads(raw)), 'fetchedAt': stamp(), 'source': 'Forex Factory',
                       'sourceUrl': SOURCE_URL, 'feedUrl': FEED_URL, 'stale': False}
             atomic_json(CACHE / 'calendar.json', result)
+            try:
+                from database import upsert_calendar_events
+                upsert_calendar_events(result.get('events', []), fetched_at=result.get('fetchedAt'))
+            except Exception:
+                pass
             return result
         except (OSError, ValueError, HTTPError, URLError):
             if cached:
@@ -758,6 +763,14 @@ def assign_paragraph_citations(blocks, sources):
 
 def get_trailing_post_mortems_for_event(event, limit=3):
     """Retrieve historical post-mortems and past prediction outcomes for the same event type to enable adaptive calibration."""
+    try:
+        from database import get_trailing_post_mortems_from_db
+        db_matches = get_trailing_post_mortems_from_db(event.get('title'), exclude_event_id=event.get('id'), limit=limit)
+        if db_matches:
+            return db_matches
+    except Exception:
+        pass
+
     target_title = (event.get('title') or '').lower().strip()
     target_tokens = set(re.findall(r'\b[a-z]{3,}\b', target_title)) - {'usd', 'the', 'and', 'for', 'release'}
     history_dir = CACHE / 'research'
@@ -1140,6 +1153,11 @@ def research(event_id, data_path):
                 if saved.get('blocks') and not result.get('preReleaseBlocks'):
                     result['preReleaseBlocks'] = saved['blocks']
             atomic_json(path, result)
+            try:
+                from database import save_event_research
+                save_event_research(result)
+            except Exception:
+                pass
             return result
         else:
             result = call_research(event, context, settings, now)
@@ -1148,6 +1166,11 @@ def research(event_id, data_path):
                           dataFingerprint=context.get('fingerprint'), kind='Intelligent Engine web-researched estimate',
                           isPostRelease=False)
             atomic_json(path, result)
+            try:
+                from database import save_event_research
+                save_event_research(result)
+            except Exception:
+                pass
             return result
 
 
@@ -1161,7 +1184,14 @@ def main():
         if args.action == 'calendar':
             result = calendar()
         elif args.action == 'saved':
-            saved = read_json(research_path(args.event))
+            saved = None
+            try:
+                from database import get_event_research
+                saved = get_event_research(args.event)
+            except Exception:
+                pass
+            if not saved:
+                saved = read_json(research_path(args.event))
             if saved:
                 txt = '\n'.join(b.get('text', '') for b in saved.get('blocks', []))
                 if not saved.get('predictedValue'):

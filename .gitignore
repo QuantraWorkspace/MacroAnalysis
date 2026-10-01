@@ -21,6 +21,11 @@ __pycache__/
 .venv/
 venv/
 
+# SQLite WAL and journal files
+*.db-shm
+*.db-wal
+*.db-journal
+
 # System / IDE / OS
 .DS_Store
 Thumbs.db
