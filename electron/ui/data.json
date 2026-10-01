@@ -1,9 +1,22 @@
 {
   "source": "FRED downloads and verified ISM reports",
   "mode": "current",
-  "built": "2026-10-01T07:34:43+00:00",
-  "refreshedAt": "2026-10-01T07:34:43+00:00",
-  "errors": {},
+  "built": "2026-10-01T10:11:27+00:00",
+  "refreshedAt": "2026-10-01T10:11:27+00:00",
+  "errors": {
+    "A191RL1Q225SBEA": "FRED A191RL1Q225SBEA: download unavailable; retry refresh",
+    "UMCSENT": "FRED UMCSENT: download unavailable; retry refresh",
+    "PERMIT": "FRED PERMIT: download unavailable; retry refresh",
+    "CPILFESL": "FRED CPILFESL: download unavailable; retry refresh",
+    "CPIAUCSL": "FRED CPIAUCSL: download unavailable; retry refresh",
+    "WPSFD49207": "FRED WPSFD49207: download unavailable; retry refresh",
+    "WPSFD4131": "FRED WPSFD4131: download unavailable; retry refresh",
+    "PAYEMS": "FRED PAYEMS: download unavailable; retry refresh",
+    "GS10": "FRED GS10: download unavailable; retry refresh",
+    "WALCL": "FRED WALCL: download unavailable; retry refresh",
+    "FEDFUNDS": "FRED FEDFUNDS: download unavailable; retry refresh",
+    "M2SL": "FRED M2SL: download unavailable; retry refresh"
+  },
   "series": [
     {
       "id": "ism",
@@ -5064,10 +5077,11 @@
       "provider": "FRED",
       "seriesId": "UMCSENT",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=UMCSENT",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED UMCSENT: download unavailable; retry refresh"
     },
     {
       "id": "permits",
@@ -10689,10 +10703,11 @@
       "provider": "FRED",
       "seriesId": "PERMIT",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PERMIT",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED PERMIT: download unavailable; retry refresh"
     },
     {
       "id": "gdp",
@@ -12933,10 +12948,11 @@
       "provider": "FRED",
       "seriesId": "A191RL1Q225SBEA",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-04-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=A191RL1Q225SBEA",
-      "frequency": "Quarterly"
+      "frequency": "Quarterly",
+      "refreshError": "FRED A191RL1Q225SBEA: download unavailable; retry refresh"
     },
     {
       "id": "cpi",
@@ -19561,10 +19577,11 @@
       "provider": "FRED",
       "seriesId": "CPIAUCSL",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED CPIAUCSL: download unavailable; retry refresh"
     },
     {
       "id": "core_cpi",
@@ -25349,10 +25366,11 @@
       "provider": "FRED",
       "seriesId": "CPILFESL",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPILFESL",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED CPILFESL: download unavailable; retry refresh"
     },
     {
       "id": "ppi",
@@ -31961,10 +31979,11 @@
       "provider": "FRED",
       "seriesId": "WPSFD49207",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WPSFD49207",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED WPSFD49207: download unavailable; retry refresh"
     },
     {
       "id": "core_ppi",
@@ -36326,10 +36345,11 @@
       "provider": "FRED",
       "seriesId": "WPSFD4131",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WPSFD4131",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED WPSFD4131: download unavailable; retry refresh"
     },
     {
       "id": "payrolls",
@@ -43715,10 +43735,11 @@
       "provider": "FRED",
       "seriesId": "PAYEMS",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED PAYEMS: download unavailable; retry refresh"
     },
     {
       "id": "jobs",
@@ -51097,10 +51118,11 @@
       "provider": "FRED",
       "seriesId": "PAYEMS",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED PAYEMS: download unavailable; retry refresh"
     },
     {
       "id": "m2",
@@ -56722,10 +56744,11 @@
       "provider": "FRED",
       "seriesId": "M2SL",
       "retrievedAt": "2026-10-01T07:34:42+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=M2SL",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED M2SL: download unavailable; retry refresh"
     },
     {
       "id": "fedfunds",
@@ -62809,10 +62832,11 @@
       "provider": "FRED",
       "seriesId": "FEDFUNDS",
       "retrievedAt": "2026-10-01T07:34:43+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED FEDFUNDS: download unavailable; retry refresh"
     },
     {
       "id": "treasury",
@@ -69001,10 +69025,11 @@
       "provider": "FRED",
       "seriesId": "GS10",
       "retrievedAt": "2026-10-01T07:34:43+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=GS10",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED GS10: download unavailable; retry refresh"
     },
     {
       "id": "fedassets",
@@ -71028,13 +71053,14 @@
       "provider": "FRED",
       "seriesId": "WALCL",
       "retrievedAt": "2026-10-01T07:34:43+00:00",
-      "status": "downloaded",
+      "status": "refresh_failed",
       "sourceObservationDate": "2026-09-23",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WALCL",
-      "frequency": "Monthly"
+      "frequency": "Monthly",
+      "refreshError": "FRED WALCL: download unavailable; retry refresh"
     }
   ],
   "latest": "2026-09-01",
   "earliest": "1939-01-01",
-  "fingerprint": "57a97dd6f4a5faa40dfd42889875c44c303cfbab2a4f5da5054a0c63dfcf0557"
+  "fingerprint": "3ecec211ab22fd8083172776d7c1f74f87131cc7ca00fd17962c9cfe5d2fe108"
 }
