@@ -1943,10 +1943,15 @@
                 const flushSection = () => {
                     if (currentSectionTitle && currentParagraphs.length > 0) {
                         const isSourceSection = currentSectionTitle.toLowerCase().includes('sources and indicators') || currentSectionTitle.toLowerCase().includes('indicators analyzed');
-                        const cardStyle = isSourceSection ? 'border-left: 3px solid var(--accent-cyan); background: rgba(0, 212, 255, 0.03);' : '';
+                        const isMathSection = currentSectionTitle.toLowerCase().includes('quantitative component') || currentSectionTitle.toLowerCase().includes('component build-up') || currentSectionTitle.toLowerCase().includes('mathematical');
+                        const cardStyle = isSourceSection
+                            ? 'border-left: 3px solid var(--accent-cyan); background: rgba(0, 212, 255, 0.03);'
+                            : isMathSection
+                                ? 'border-left: 3px solid var(--accent-purple); background: rgba(168, 85, 247, 0.04);'
+                                : '';
                         sectionsHtml += `
               <div class="analysis-section-card" style="${cardStyle}">
-                <div class="section-title">
+                <div class="section-title" style="${isMathSection ? 'color: var(--accent-purple);' : ''}">
                   <i data-lucide="${currentSectionIcon}" style="width: 14px; height: 14px;"></i>
                   <span>${escape(currentSectionTitle)}</span>
                 </div>
@@ -1974,6 +1979,9 @@
                         const lower = currentSectionTitle.toLowerCase();
                         if (lower.includes('exact') || lower.includes('value vs prediction') || lower.includes('actual released')) {
                             currentSectionIcon = 'check-circle';
+                        }
+                        else if (lower.includes('quantitative component') || lower.includes('component build-up') || lower.includes('mathematical')) {
+                            currentSectionIcon = 'calculator';
                         }
                         else if (lower.includes('why') || lower.includes('wrong') || lower.includes('post-mortem breakdown')) {
                             currentSectionIcon = 'alert-triangle';

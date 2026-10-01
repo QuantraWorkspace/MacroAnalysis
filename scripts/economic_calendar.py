@@ -756,6 +756,44 @@ def assign_paragraph_citations(blocks, sources):
         b['citations'] = sorted(list(matched))
 
 
+def get_trailing_post_mortems_for_event(event, limit=3):
+    """Retrieve historical post-mortems and past prediction outcomes for the same event type to enable adaptive calibration."""
+    target_title = (event.get('title') or '').lower().strip()
+    target_tokens = set(re.findall(r'\b[a-z]{3,}\b', target_title)) - {'usd', 'the', 'and', 'for', 'release'}
+    history_dir = CACHE / 'research'
+    if not history_dir.exists():
+        return []
+    matches = []
+    for f in history_dir.glob('*.json'):
+        if f.stem == event.get('id'):
+            continue
+        data = read_json(f)
+        if not data or not isinstance(data, dict):
+            continue
+        hist_ev = data.get('event', {})
+        hist_title = (hist_ev.get('title') or '').lower().strip()
+        hist_tokens = set(re.findall(r'\b[a-z]{3,}\b', hist_title))
+        overlap = len(target_tokens & hist_tokens)
+        if overlap >= 2 or (target_title and target_title == hist_title):
+            pred = data.get('predictedValue')
+            act = data.get('actualValue')
+            outcome = data.get('predictionOutcome')
+            why = data.get('whyWrong')
+            date_str = hist_ev.get('dateET') or hist_ev.get('date', '')[:10]
+            if pred or act or outcome:
+                matches.append({
+                    'date': date_str,
+                    'title': hist_ev.get('title'),
+                    'predicted': pred,
+                    'actual': act,
+                    'outcome': outcome,
+                    'why': why,
+                    'timestamp': data.get('generatedAt', '')
+                })
+    matches.sort(key=lambda x: x.get('timestamp', ''), reverse=True)
+    return matches[:limit]
+
+
 def call_research(event, context, settings, now):
     model = settings.get('model') or 'gemini-flash-lite-latest'
     models_to_try = [model]
@@ -767,40 +805,79 @@ def call_research(event, context, settings, now):
     consensus = event.get('consensus', 'N/A')
     previous = event.get('previous', 'N/A')
 
-    prompt = f'''You are an elite Wall Street institutional macro economist nowcasting the upcoming USD release: '{event_title}'.
-The current consensus expectation is '{consensus}' and the previous reading is '{previous}'.
+    trailing_matches = get_trailing_post_mortems_for_event(event, limit=3)
+    trailing_history_text = ""
+    if trailing_matches:
+        trailing_history_text = "\n### TRAILING HISTORICAL POST-MORTEM & ERROR AUDIT:\n"
+        for tm in trailing_matches:
+            trailing_history_text += f"- **Release on {tm['date']}**: AI Predicted '{tm['predicted'] or 'N/A'}', Actual Was '{tm['actual'] or 'N/A'}' (Outcome: {tm['outcome'] or 'Recorded'}). "
+            if tm.get('why'):
+                trailing_history_text += f"Root Cause: {tm['why'][:180]}...\n"
+            else:
+                trailing_history_text += "\n"
+        trailing_history_text += "\nCRITICAL ADAPTIVE CALIBRATION RULE:\nIncorporate the trailing systematic error shown above. If prior predictions systematically under-estimated or over-estimated this release due to persistent seasonal or sub-component factors, adjust your baseline intercept and mathematical build-up to avoid repeating the directional error.\n"
 
-CRITICAL INSTRUCTION:
-You must DYNAMICALLY determine and declare which official primary reporting agency and which specific high-frequency leading indicators/pre-cursor datasets are required to analyze and forecast THIS specific event.
-(For example: For Jobless Claims, determine DOL ETA claims, ADP, ISM employment, and WARN notices. For CPI, determine BLS CPI, ISM Prices Paid, Manheim used vehicles, and ZORI rents. For PMI, determine ISM new orders, S&P Global, and rail freight. For FOMC, determine Fed statements, CME FedWatch, and 2Y yields).
+    prompt = f'''You are an elite Wall Street institutional quantitative macro economist nowcasting the upcoming USD release: '{event_title}'.
+The current market consensus expectation is '{consensus}' and the previous reading is '{previous}'.
+{trailing_history_text}
+CRITICAL ACCURACY & QUANTITATIVE NOWCAST INSTRUCTION:
+Do NOT guess or estimate based on intuition. You must use a bottom-up **Chain-of-Thought Component Decomposition** to calculate the point forecast mathematically based on official reporting weights and high-frequency leading indicators:
 
-Write a clear, concise report of no more than 650 words with these exact Markdown headings:
+1. **For Inflation (CPI / PPI / PCE)**:
+   Decompose by official BLS/BEA sub-component weights:
+   - Food & Beverages (~13.5% weight)
+   - Energy & Transportation Fuels (~6.8% weight — calculate MoM impact from crude/retail gasoline price changes)
+   - Core Services & Shelter (~36.2% weight — calculate transmission from real-time rent indices like Zillow ZORI)
+   - Core Goods (~18.5% weight — calculate wholesale used vehicle Manheim index and import prices)
+   Compute the weighted arithmetic sum: Sum(weight_i * MoM_i) = Net Headline MoM Point Estimate.
+2. **For Employment & Labor (Jobless Claims / NFP / Unemployment Rate)**:
+   Decompose:
+   - Baseline unadjusted count
+   - Official DOL/BLS seasonal adjustment factor impact (expansion vs contraction cycle)
+   - High-frequency delta from ADP private payrolls, ISM employment sub-index, and Challenger layoff announcements.
+   - Net calculated point estimate.
+3. **For PMIs & Surveys (ISM Manufacturing / Services / S&P)**:
+   Decompose into core diffusion sub-indices:
+   - New Orders (30% weight) + Production (25%) + Employment (20%) + Supplier Deliveries (15%) + Inventories (10%)
+   - Benchmark against S&P Global Flash PMI precursor reading.
+   - Net calculated diffusion point estimate.
+4. **For Consumption (Retail Sales)**:
+   Decompose: Auto/gasoline swings vs Core Control Group (food services, electronics, building materials).
+5. **For Central Bank / FOMC**:
+   Decompose: Implied rate probabilities (CME FedWatch), Taylor-rule output gap, and statement trajectory.
+
+Write a clear, authoritative report of no more than 650 words with these exact Markdown headings:
 
 ## Sources and indicators analyzed
 - **Primary Publisher**: [Official reporting agency and primary release name] — [Why this is the primary benchmark]
-- **Leading Indicator 1**: [Agency / Dataset name] — [Specific high-frequency causal transmission to this release]
-- **Leading Indicator 2**: [Agency / Dataset name] — [Specific high-frequency causal transmission to this release]
-- **Leading Indicator 3**: [Agency / Dataset name] — [Specific high-frequency causal transmission to this release]
+- **Leading Indicator 1**: [Agency / Dataset name] — [Specific high-frequency precursor dataset and causal transmission]
+- **Leading Indicator 2**: [Agency / Dataset name] — [Specific high-frequency precursor dataset and causal transmission]
+- **Leading Indicator 3**: [Agency / Dataset name] — [Specific high-frequency precursor dataset and causal transmission]
 - **Market Expectations**: [Consensus / Futures pricing source] — [Market expectations baseline]
 
+## Quantitative component build-up
+Show your step-by-step mathematical decomposition and arithmetic calculation:
+1. Sub-component / factor breakdown with estimated weights and contribution
+2. Explicit arithmetic formula (e.g. Sum(weight * component) = Net Result)
+3. Bias adjustment applied based on trailing historical release error audit
+
 ## Exact prediction value
-State ONLY your single exact numerical forecast point value with its unit (e.g. "205K", "54.8", "0.3%", "2.1M", "-38.5%"). If the event is non-numeric (such as a speech, testimony, or meeting minutes), state a concise qualitative tone in 1-2 words (such as "Hawkish Bias", "Dovish Bias", or "Neutral"). Output ONLY this value on a single line under this heading.
+State ONLY your single exact numerical forecast point value with its unit resulting from the calculation above (e.g. "208K", "52.4", "0.3%", "2.1M", "-3.5%"). If the event is non-numeric, state a concise qualitative bias in 1-2 words (such as "Hawkish Bias", "Dovish Bias", or "Neutral"). Output ONLY this value on a single line under this heading.
 
 ## Gold direction (XAU/USD)
 State your predicted directional impact on Gold (XAU/USD) as either "Bullish (Up)", "Bearish (Down)", or "Neutral (Sideways)". In 1-2 sentences explain the transmission mechanism through US real yields and the US dollar.
 
-## Likely outcome
-Give your own numerical estimate and a plausible scenario range in the correct units based on the leading indicators. Clearly separate your estimate from market consensus. Explain whether above, near or below consensus is more plausible and why.
+## Likely outcome vs consensus
+Compare your calculated estimate against the market consensus. Clearly explain why your mathematical build-up points above, near, or below consensus.
 
-## Indicators driving the estimate
+## Leading indicators driving the estimate
 Discuss the causal evidence from the dynamic sources identified above. Connect each leading indicator to the upcoming release.
 
 ## What it could mean for USD
-Describe conditional stronger/weaker/in-line scenarios relative to consensus and expectations; do not promise a directional move. For policy/speeches discuss hawkish/dovish surprises and positioning.
+Describe conditional stronger/weaker/in-line scenarios relative to consensus and expectations for US Treasury yields and the US Dollar.
 
-## What could change the view
-Key uncertainties, revisions, and contrary indicators from primary sources. No invented probability or confidence score.
-Use paragraphs or simple bullets, no tables. Treat supplied data as evidence.
+## What could change the view & contrary risks
+Key uncertainties, data revisions, and contrary signals from primary sources.
 '''
 
     base_contents = [{'role': 'user', 'parts': [{'text': json.dumps({'researchTimestamp': now.isoformat(), 'event': event, 'localIndicators': context})}]}]
