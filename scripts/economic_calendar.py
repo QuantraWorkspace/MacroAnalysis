@@ -230,6 +230,62 @@ def extract_gold_direction(text, blocks):
     return 'Neutral'
 
 
+def extract_actual_value(text, blocks):
+    if not text and not blocks:
+        return None
+    for b in (blocks or []):
+        if b.get('kind') == 'paragraph':
+            t = b.get('text', '')
+            m = re.search(r'\*?\*?Official Actual Value\*?\*?\s*:\s*([^\n*]+)', t, re.I)
+            if m:
+                val = m.group(1).strip(" *`\"'\t")
+                token = re.search(r"^([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)", val)
+                return token.group(1).strip() if token else val[:35]
+    if text:
+        m = re.search(r'(?:Official Actual Value|Actual Released Value|Actual Value|Actual Result)\s*:\s*([^\n*]+)', text, re.I)
+        if m:
+            val = m.group(1).strip(" *`\"'\t")
+            token = re.search(r"^([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)", val)
+            return token.group(1).strip() if token else val[:35]
+    return None
+
+
+def extract_prediction_outcome(text, blocks):
+    if not text and not blocks:
+        return None
+    for b in (blocks or []):
+        if b.get('kind') == 'paragraph':
+            t = b.get('text', '')
+            m = re.search(r'\*?\*?Prediction Outcome\*?\*?\s*:\s*([^\n*]+)', t, re.I)
+            if m:
+                return m.group(1).strip(" *`\"'\t")[:100]
+    if text:
+        m = re.search(r'(?:Prediction Outcome|Outcome)\s*:\s*([^\n*]+)', text, re.I)
+        if m:
+            return m.group(1).strip(" *`\"'\t")[:100]
+    return None
+
+
+def extract_why_wrong(text, blocks):
+    if not text and not blocks:
+        return None
+    for i, b in enumerate(blocks or []):
+        if b.get('kind') == 'heading' and ('why' in b.get('text', '').lower() or 'post-mortem' in b.get('text', '').lower()):
+            paragraphs = []
+            for next_b in (blocks[i+1:i+6] if i+1 < len(blocks) else []):
+                if next_b.get('kind') == 'paragraph' and next_b.get('text'):
+                    paragraphs.append(next_b['text'].strip())
+                elif next_b.get('kind') == 'heading':
+                    break
+            if paragraphs:
+                return ' '.join(paragraphs)
+    if text:
+        m = re.search(r'##\s*Why the prediction was wrong[^\n]*\n+([\s\S]+?)(?=\n##|$)', text, re.I)
+        if m:
+            return m.group(1).strip()
+    return None
+
+
 def get_authoritative_sources_for_event(event, text=''):
     title = (event.get('title') or '').lower()
     t_full = (title + ' ' + (text or '')).lower()
@@ -832,6 +888,125 @@ Use paragraphs or simple bullets, no tables. Treat supplied data as evidence.
             'model': used_model, 'predictedValue': pred_val, 'goldDirection': gold_dir}
 
 
+def call_post_release_research(event, prior_saved, context, settings, now):
+    model = settings.get('model') or 'gemini-flash-lite-latest'
+    models_to_try = [model]
+    for fb in ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']:
+        if fb not in models_to_try:
+            models_to_try.append(fb)
+
+    event_title = event.get('title', 'USD Economic Event')
+    consensus = event.get('consensus', 'N/A')
+    previous = event.get('previous', 'N/A')
+    scheduled_time = event.get('date', 'Recent')
+
+    prior_pred = prior_saved.get('predictedValue') if prior_saved else None
+    prior_gold = prior_saved.get('goldDirection') if prior_saved else None
+
+    prompt = f'''You are an elite Wall Street institutional macro economist and post-event forensic analyst conducting a rigorous post-mortem on the USD macroeconomic release: '{event_title}'.
+This release was scheduled for: {scheduled_time}.
+Prior Market Consensus was: '{consensus}'
+Prior Previous Reading was: '{previous}'
+{f"Our Pre-Release AI Prediction was: '{prior_pred}' with a Gold (XAU/USD) bias of '{prior_gold}'." if prior_pred else "Benchmark: Market Consensus forecast of '" + str(consensus) + "'."}
+
+CRITICAL MANDATE:
+This news event has ALREADY COME OUT. Search official and reliable sources (BLS, BEA, Census Bureau, Fed, ISM, Reuters, Bloomberg, Forex Factory) to discover the OFFICIAL ACTUAL RELEASED VALUE.
+Conduct a rigorous forensic error analysis explaining exactly WHY the prediction or consensus was wrong (or right).
+
+Write an institutional, high-conviction report of no more than 650 words using these exact Markdown headings:
+
+## Actual released value vs prediction
+- **Official Actual Value**: [Exact numerical released figure with unit, e.g. "218K", "0.4%", "53.2", "$24.1B"]
+- **AI Prior Prediction**: [{prior_pred or 'N/A'}]
+- **Consensus Forecast**: [{consensus}]
+- **Prediction Outcome**: [State whether the prediction was Accurate, Missed, or Beat, and specify the exact variance / delta, e.g. "Missed by +13K (Actual was higher than predicted)"]
+
+## Why the prediction was wrong (or right)
+Explain thoroughly and specifically why the prediction was wrong or right. Break down:
+1. Specific subcomponents, unexpected supply/demand shifts, or benchmark revisions that drove the surprise.
+2. Which leading indicators gave false or misleading signals, and why the causal transmission broke down.
+3. Methodological quirks, seasonal adjustment distortions, or external shocks that skewed the final print.
+
+## Leading indicators post-mortem
+Audit the primary sources and leading precursor indicators (e.g. DOL initial claims, ADP, ISM employment/prices, PMI, WARN notices, regional Fed surveys). Detail which indicators correctly foreshadowed the direction and which indicators failed or gave lagging signals.
+
+## Realized Gold and USD market reaction
+Report how the US Dollar (DXY), 10-Year Treasury Yields, and Gold (XAU/USD) actually moved in response to this release. Detail whether the reaction aligned with real yields transmission or was faded due to positioning.
+
+## Institutional takeaway & model adjustment
+Key lessons for forward-looking macro nowcasts and how quantitative weights should be recalibrated for the next release cycle.
+'''
+
+    base_contents = [{'role': 'user', 'parts': [{'text': json.dumps({'researchTimestamp': now.isoformat(), 'event': event, 'priorPrediction': prior_pred, 'localIndicators': context})}]}]
+    payload_search = {'systemInstruction': {'parts': [{'text': prompt}]},
+                      'contents': base_contents,
+                      'tools': [{'google_search': {}}], 'generationConfig': {'maxOutputTokens': 8000}}
+    payload_direct = {'systemInstruction': {'parts': [{'text': prompt}]},
+                      'contents': base_contents,
+                      'generationConfig': {'maxOutputTokens': 8000}}
+    raw = None
+    last_err = None
+    keys_to_try = settings.get('keys') or [settings.get('key')]
+    used_model = model
+
+    for m in models_to_try:
+        used_model = m
+        for payload in (payload_search, payload_direct):
+            for key in keys_to_try:
+                req = Request(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent',
+                              data=json.dumps(payload).encode(), method='POST',
+                              headers={'x-goog-api-key': key, 'Content-Type': 'application/json'})
+                try:
+                    with urlopen(req, timeout=50) as res:
+                        raw = json.loads(res.read())
+                    if raw and raw.get('candidates'):
+                        break
+                except Exception as err:
+                    last_err = err
+                    continue
+            if raw and raw.get('candidates'):
+                break
+        if raw and raw.get('candidates'):
+            break
+
+    if not raw or not raw.get('candidates'):
+        raise ValueError(f'Gemini could not complete post-release analysis: {last_err or "Unknown error"}')
+
+    candidate = raw['candidates'][0]
+    content = candidate.get('content', {})
+    text = ''.join(p.get('text', '') for p in content.get('parts', []) if p.get('text'))
+    metadata = candidate.get('groundingMetadata', {})
+    blocks, sources = grounded_blocks(text, metadata)
+    dynamic_sources = extract_dynamic_sources(text, event)
+    if not sources or len(sources) <= 1:
+        sources = dynamic_sources
+    else:
+        existing_urls = {s.get('url') for s in sources}
+        for ds in dynamic_sources:
+            if ds.get('url') not in existing_urls:
+                ds['id'] = len(sources) + 1
+                sources.append(ds)
+                existing_urls.add(ds.get('url'))
+
+    assign_paragraph_citations(blocks, sources)
+
+    actual_val = extract_actual_value(text, blocks)
+    outcome = extract_prediction_outcome(text, blocks)
+    why_wrong = extract_why_wrong(text, blocks)
+
+    return {
+        'blocks': blocks,
+        'sources': sources,
+        'model': used_model,
+        'actualValue': actual_val,
+        'predictionOutcome': outcome,
+        'whyWrong': why_wrong,
+        'isPostRelease': True,
+        'predictedValue': prior_pred,
+        'goldDirection': prior_gold
+    }
+
+
 def research(event_id, data_path):
     path = research_path(event_id)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -847,35 +1022,56 @@ def research(event_id, data_path):
         if not event:
             raise ValueError('This event is no longer in the published calendar. Refresh the calendar.')
         now = utcnow()
-        if event_deadline(event) <= now:
-            raise ValueError('This event’s scheduled time has passed. Pre-release predictions are closed.')
+        is_past = event_deadline(event) <= now
         saved = read_json(path)
-        if saved and saved.get('eventSignature') == event_signature(event) and (now - datetime.fromisoformat(saved['generatedAt'])).total_seconds() < 300:
-            txt = '\n'.join(b.get('text', '') for b in saved.get('blocks', []))
-            if not saved.get('predictedValue'):
-                saved['predictedValue'] = extract_exact_prediction(txt, saved.get('blocks', []))
-            if not saved.get('goldDirection'):
-                saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
-            if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
-                saved['sources'] = extract_dynamic_sources(txt, saved.get('event', event))
-                assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
-                try:
-                    atomic_json(path, saved)
-                except Exception:
-                    pass
-            return saved
+
+        if not is_past:
+            if saved and not saved.get('isPostRelease') and saved.get('eventSignature') == event_signature(event) and (now - datetime.fromisoformat(saved['generatedAt'])).total_seconds() < 300:
+                txt = '\n'.join(b.get('text', '') for b in saved.get('blocks', []))
+                if not saved.get('predictedValue'):
+                    saved['predictedValue'] = extract_exact_prediction(txt, saved.get('blocks', []))
+                if not saved.get('goldDirection'):
+                    saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
+                if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
+                    saved['sources'] = extract_dynamic_sources(txt, saved.get('event', event))
+                    assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
+                    try:
+                        atomic_json(path, saved)
+                    except Exception:
+                        pass
+                return saved
+        else:
+            if saved and saved.get('isPostRelease') and (now - datetime.fromisoformat(saved['generatedAt'])).total_seconds() < 3600:
+                return saved
+
         settings = config()
         if not settings['key']:
             raise ValueError('Set GEMINI_API_KEY in the project .env to research events.')
         context = observed_context(data_path, now)
-        result = call_research(event, context, settings, now)
-        if event_deadline(event) <= utcnow():
-            raise ValueError('The event’s scheduled time passed during research. No pre-release prediction was saved.')
-        result.update(eventId=event_id, event=event, eventSignature=event_signature(event),
-                      generatedAt=stamp(), researchStartedAt=now.isoformat(), calendarFetchedAt=schedule['fetchedAt'],
-                      dataFingerprint=context.get('fingerprint'), kind='Gemini web-researched estimate')
-        atomic_json(path, result)
-        return result
+
+        if is_past:
+            result = call_post_release_research(event, saved, context, settings, now)
+            result.update(eventId=event_id, event=event, eventSignature=event_signature(event),
+                          generatedAt=stamp(), researchStartedAt=now.isoformat(), calendarFetchedAt=schedule['fetchedAt'],
+                          dataFingerprint=context.get('fingerprint'), kind='Gemini post-release error analysis',
+                          isPostRelease=True)
+            if saved:
+                if saved.get('predictedValue') and not result.get('predictedValue'):
+                    result['predictedValue'] = saved['predictedValue']
+                if saved.get('goldDirection') and not result.get('goldDirection'):
+                    result['goldDirection'] = saved['goldDirection']
+                if saved.get('blocks') and not result.get('preReleaseBlocks'):
+                    result['preReleaseBlocks'] = saved['blocks']
+            atomic_json(path, result)
+            return result
+        else:
+            result = call_research(event, context, settings, now)
+            result.update(eventId=event_id, event=event, eventSignature=event_signature(event),
+                          generatedAt=stamp(), researchStartedAt=now.isoformat(), calendarFetchedAt=schedule['fetchedAt'],
+                          dataFingerprint=context.get('fingerprint'), kind='Gemini web-researched estimate',
+                          isPostRelease=False)
+            atomic_json(path, result)
+            return result
 
 
 def main():
@@ -895,6 +1091,13 @@ def main():
                     saved['predictedValue'] = extract_exact_prediction(txt, saved.get('blocks', []))
                 if not saved.get('goldDirection'):
                     saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
+                if saved.get('isPostRelease'):
+                    if not saved.get('actualValue'):
+                        saved['actualValue'] = extract_actual_value(txt, saved.get('blocks', []))
+                    if not saved.get('predictionOutcome'):
+                        saved['predictionOutcome'] = extract_prediction_outcome(txt, saved.get('blocks', []))
+                    if not saved.get('whyWrong'):
+                        saved['whyWrong'] = extract_why_wrong(txt, saved.get('blocks', []))
                 if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
                     saved['sources'] = extract_dynamic_sources(txt, saved.get('event', {}))
                     assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
