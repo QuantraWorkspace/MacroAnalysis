@@ -1,131 +1,226 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Global Macro Trading Terminal & Observatory</title>
+  <title>Quantra Macro Trading Terminal & Observatory</title>
+  <link rel="stylesheet" href="./vendor/toastify.css">
   <style>/*__STYLE__*/</style>
+  <script src="./vendor/toastify.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
 </head>
 <body>
 
-  <!-- Masthead Navigation -->
+  <!-- Masthead Navigation & Desktop Control Bar -->
   <header class="masthead">
-    <div class="brand-section">
 
-      <span class="badge-pill" id="data-badge">FRED Live · 2026</span>
-    </div>
 
-    <!-- Navigation Tabs -->
+    <!-- Segmented Navigation Tabs -->
     <nav class="nav-tabs" aria-label="Terminal Views">
-      <button class="nav-tab-btn active" data-view="cockpit"><i data-lucide="zap" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Trader Cockpit</button>
-      <button class="nav-tab-btn" data-view="exogenous"><i data-lucide="arrow-right-left" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Exogenous FX</button>
-      <button class="nav-tab-btn" data-view="kelly"><i data-lucide="ruler" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Kelly Risk Sizer</button>
-      <button class="nav-tab-btn" data-view="observatory"><i data-lucide="bar-chart-2" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Indicator Monitor</button>
-      <button class="nav-tab-btn" data-view="calendar"><i data-lucide="calendar" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Economic Calendar</button>
+      <button class="nav-tab-btn active" data-view="calendar" id="tab-calendar" title="Press 1 for Economic Calendar">
+        <i data-lucide="calendar" style="width: 14px; height: 14px;"></i>
+        <span>Economic Calendar</span>
+        <span class="tab-hotkey">1</span>
+      </button>
+      <button class="nav-tab-btn" data-view="cockpit" id="tab-cockpit" title="Press 2 for Trader Cockpit">
+        <i data-lucide="zap" style="width: 14px; height: 14px;"></i>
+        <span>Trader Cockpit</span>
+        <span class="tab-hotkey">2</span>
+      </button>
+      <button class="nav-tab-btn" data-view="exogenous" id="tab-exogenous" title="Press 3 for Exogenous FX">
+        <i data-lucide="arrow-right-left" style="width: 14px; height: 14px;"></i>
+        <span>Exogenous FX</span>
+        <span class="tab-hotkey">3</span>
+      </button>
+      <button class="nav-tab-btn" data-view="kelly" id="tab-kelly" title="Press 4 for Kelly Risk Sizer">
+        <i data-lucide="ruler" style="width: 14px; height: 14px;"></i>
+        <span>Kelly Risk Sizer</span>
+        <span class="tab-hotkey">4</span>
+      </button>
+      <button class="nav-tab-btn" data-view="observatory" id="tab-observatory" title="Press 5 for Indicator Monitor">
+        <i data-lucide="bar-chart-2" style="width: 14px; height: 14px;"></i>
+        <span>Indicator Monitor</span>
+        <span class="tab-hotkey">5</span>
+      </button>
     </nav>
 
+    <!-- Masthead Right Actions & World Clocks -->
     <div class="masthead-actions">
-      <button id="refresh" class="btn-secondary" title="Download latest FRED updates">Refresh <i data-lucide="refresh-cw" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i></button>
-      <button id="export" class="btn-secondary" title="Export current dataset to CSV">Export <i data-lucide="arrow-up-right" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i></button>
+      <!-- Live World Clocks -->
+      <div class="world-clocks" id="world-clocks" title="Financial Centers Live Times">
+        <div class="clock-item"><strong>UTC</strong> <span class="time-val" id="clock-utc">--:--</span></div>
+        <div class="clock-item"><strong>NY</strong> <span class="time-val" id="clock-ny">--:--</span></div>
+        <div class="clock-item"><strong>LON</strong> <span class="time-val" id="clock-lon">--:--</span></div>
+      </div>
+
+
+
+      <!-- Quick Actions -->
+      <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
+        <i data-lucide="refresh-cw" id="refresh-icon" style="width: 13px; height: 13px;"></i>
+        <span>Refresh</span>
+      </button>
+
+      <button id="theme-toggle" class="btn-icon" title="Toggle Dark / Light Theme (Hotkey: T)">
+        <i data-lucide="sun" id="theme-icon" style="width: 15px; height: 15px;"></i>
+      </button>
+      <button id="shortcuts-btn" class="btn-icon" title="Keyboard Shortcuts (?)">
+        <i data-lucide="help-circle" style="width: 15px; height: 15px;"></i>
+      </button>
     </div>
   </header>
 
   <main>
 
 
-    <div id="operation-status" role="status" class="operation-status"></div>
-
     <!-- ====================================================================
          VIEW 1: TRADER COCKPIT
          ==================================================================== -->
-    <section id="view-cockpit" class="view-section active" aria-label="Trader Cockpit">
+    <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit">
       <!-- Top KPI Metric Strip -->
       <div class="kpi-grid">
         <div class="kpi-card bullish" id="kpi-score-card">
-          <div class="kpi-label">
-            <span>USD Endogenous Bias</span>
+          <div class="kpi-label-row">
+            <span class="kpi-label">USD Endogenous Bias</span>
             <span class="kpi-pill bg-bullish" id="kpi-score-pill">HAWKISH</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value" id="kpi-score-val">+31.5</span>
-            <span class="date-sub">/ 100 Scale</span>
+            <span class="kpi-value text-bullish" id="kpi-score-val">+31.5</span>
+            <span class="kpi-sub">/ 100 Scale</span>
           </div>
-          <div class="kpi-subtext" id="kpi-score-desc">Persistent inflation and elevated yields maintain USD carry advantage.</div>
+          <div class="kpi-meter-track">
+            <div class="kpi-meter-fill" id="kpi-score-meter" style="width: 65%;"></div>
+          </div>
+          <div class="kpi-desc" id="kpi-score-desc">Persistent core inflation and restrictive yields maintain a strong USD carry advantage.</div>
         </div>
 
         <div class="kpi-card accent" id="kpi-regime-card">
-          <div class="kpi-label">
-            <span>Macro Regime</span>
+          <div class="kpi-label-row">
+            <span class="kpi-label">Macro Regime</span>
             <span class="kpi-pill bg-cyan" id="kpi-regime-pill">Q1 REFLATION</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value" id="kpi-regime-val" style="font-size: 20px;">Reflation / Expansion</span>
+            <span class="kpi-value" id="kpi-regime-val" style="font-size: 21px;">Reflation / Expansion</span>
           </div>
-          <div class="kpi-subtext" id="kpi-regime-desc">Both growth momentum and price pressures expanding concurrently.</div>
+          <div class="kpi-meter-track">
+            <div class="kpi-meter-fill" style="width: 80%; background: var(--accent-cyan);"></div>
+          </div>
+          <div class="kpi-desc" id="kpi-regime-desc">Both economic growth momentum and price pressures expanding concurrently.</div>
         </div>
 
-        <div class="kpi-card purple">
-          <div class="kpi-label">
-            <span>Tactical FX Stance</span>
+        <div class="kpi-card purple" id="kpi-fx-card">
+          <div class="kpi-label-row">
+            <span class="kpi-label">Tactical FX Posture</span>
             <span class="kpi-pill bg-cyan">CARRY LONG</span>
           </div>
           <div class="kpi-value-row">
             <span class="kpi-value" style="font-size: 20px;">Long USD vs JPY/EUR</span>
           </div>
-          <div class="kpi-subtext">US 10Y yield spread (+360 bps vs JGB, +60 bps vs Bunds) drives dollar capital inflows.</div>
+          <div class="kpi-meter-track">
+            <div class="kpi-meter-fill" style="width: 72%; background: var(--accent-purple);"></div>
+          </div>
+          <div class="kpi-desc">Transatlantic 10Y yield spread (+60 bps vs Bunds, +360 bps vs JGB) anchors persistent dollar roll yield.</div>
         </div>
 
-        <div class="kpi-card bearish">
-          <div class="kpi-label">
-            <span>Rates & Duration</span>
+        <div class="kpi-card bearish" id="kpi-rates-card">
+          <div class="kpi-label-row">
+            <span class="kpi-label">Rates & Duration</span>
             <span class="kpi-pill bg-bearish">BEAR FLATTENER</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value" style="font-size: 20px;">Short Long-Duration</span>
+            <span class="kpi-value text-bearish" style="font-size: 20px;">Underweight Duration</span>
           </div>
-          <div class="kpi-subtext">Sticky upstream PPI (6.4%) and QT runoff keep Treasury term premium elevated.</div>
+          <div class="kpi-meter-track">
+            <div class="kpi-meter-fill" style="width: 60%; background: var(--bearish);"></div>
+          </div>
+          <div class="kpi-desc">Upstream PPI pipeline pressure and continuous Fed QT balance sheet runoff elevate benchmark term premium.</div>
         </div>
       </div>
 
       <!-- Cockpit Main Split Grid -->
       <div class="cockpit-grid">
-        <!-- Left: Interactive Regime Quadrant -->
+        <!-- Left: Interactive Macro Regime Quadrant Matrix -->
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h3 class="panel-title"><i data-lucide="target" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Macro Regime Matrix (4-Quadrant)</h3>
+              <h3 class="panel-title"><i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> Macro Regime Matrix (4-Quadrant)</h3>
               <div class="panel-subtitle">Growth Momentum (X) vs Inflation Momentum (Y)</div>
             </div>
-            <span class="badge-pill" id="regime-coord-badge">Coords: +0.5, +4.3</span>
+            <span class="badge-pill text-cyan" id="regime-coord-badge">Coords: +0.5, +4.3</span>
           </div>
           <div class="panel-body">
             <div class="quadrant-container">
+              <!-- SVG Matrix -->
               <div class="quadrant-svg-wrap" id="quadrant-chart"></div>
+
+              <!-- Interactive Scenario What-If Controls -->
+              <div class="whatif-bar">
+                <div style="font-size: 11px; font-weight: 700; color: var(--text-highlight); display: flex; align-items: center; gap: 6px;">
+                  <i data-lucide="sliders" style="width: 13px; height: 13px; color: var(--accent-cyan);"></i>
+                  <span>What-If Scenario:</span>
+                </div>
+                <div class="whatif-controls">
+                  <div class="slider-group">
+                    <label for="sim-growth">Growth:</label>
+                    <input type="range" id="sim-growth" min="-10" max="10" step="0.5" value="0.5" style="width: 80px;">
+                    <span id="sim-growth-val" style="font-family: var(--font-mono); width: 32px;">+0.5</span>
+                  </div>
+                  <div class="slider-group">
+                    <label for="sim-infl">Inflation:</label>
+                    <input type="range" id="sim-infl" min="-10" max="10" step="0.5" value="4.3" style="width: 80px;">
+                    <span id="sim-infl-val" style="font-family: var(--font-mono); width: 32px;">+4.3</span>
+                  </div>
+                  <button id="sim-reset-btn" class="btn-secondary" style="font-size: 10px; padding: 3px 8px;">Reset Actual</button>
+                </div>
+              </div>
+
+              <!-- Current Regime Details Card -->
               <div class="quadrant-details-card">
-                <div class="regime-badge bg-cyan" id="cockpit-regime-title">Current State</div>
-                <div id="cockpit-regime-text" style="font-size: 12px; color: var(--text-secondary); line-height: 1.5;"></div>
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <div class="regime-badge bg-cyan" id="cockpit-regime-title">Q1: Reflation / Expansion</div>
+                  <span style="font-size: 11px; color: var(--text-muted);">Trailing 3M Vector Active</span>
+                </div>
+                <div id="cockpit-regime-text" style="font-size: 12px; color: var(--text-secondary); line-height: 1.55;">
+                  Synchronized acceleration: manufacturing & services expanding alongside active corporate pricing power.
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Right: Endogenous Scorecard Table -->
+        <!-- Right: Automated Endogenous Scorecard (USD) -->
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h3 class="panel-title"><i data-lucide="clipboard-list" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Automated Endogenous Scorecard (USD)</h3>
-              <div class="panel-subtitle">Translates Workbook Model across Growth, Inflation, Labor, & Policy</div>
+              <h3 class="panel-title"><i data-lucide="clipboard-list" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> Automated Endogenous Scorecard (USD)</h3>
+              <div class="panel-subtitle">Quantitative Model Across Growth, Inflation, Labor, & Monetary Policy</div>
             </div>
             <span class="badge-pill text-cyan" id="scorecard-total-badge">Net: +31.5 / 100</span>
           </div>
+
+          <!-- Scorecard Toolbar / Filter -->
+          <div class="scorecard-search-wrap">
+            <div class="search-input-box">
+              <i data-lucide="search" style="width: 13px; height: 13px; color: var(--text-muted);"></i>
+              <input type="text" id="scorecard-search" placeholder="Filter drivers (e.g. CPI, PMI, Fed Funds)...">
+            </div>
+            <div class="scorecard-filters">
+              <button class="scorecard-filter-btn active" data-grp="all">All</button>
+              <button class="scorecard-filter-btn" data-grp="Growth">Growth</button>
+              <button class="scorecard-filter-btn" data-grp="Inflation">Inflation</button>
+              <button class="scorecard-filter-btn" data-grp="Employment">Labor</button>
+              <button class="scorecard-filter-btn" data-grp="Monetary">Monetary</button>
+            </div>
+          </div>
+
           <div class="panel-body" style="padding: 0;">
-            <div class="table-scroll">
+            <div class="table-scroll" style="max-height: 480px; overflow-y: auto;">
               <table class="scorecard-table">
                 <thead>
                   <tr>
                     <th>Driver / Indicator</th>
-                    <th>Latest Value</th>
-                    <th>Quant Score</th>
+                    <th>Latest Observation</th>
+                    <th>Quant Score (-10 to +10)</th>
                     <th>Macro Stance & Insight</th>
                   </tr>
                 </thead>
@@ -138,9 +233,21 @@
 
       <!-- Tactical Asset Playbook -->
       <div class="playbook-section">
-        <h3 class="panel-title" style="margin-bottom: 4px;"><i data-lucide="zap" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Tactical Asset Class Playbook</h3>
-        <p style="color: var(--text-muted); font-size: 12px; margin: 0 0 14px;">Historical asset performance strategies calibrated to the current macroeconomic regime.</p>
-        
+        <div class="playbook-header-row">
+          <div>
+            <h3 class="panel-title" style="margin-bottom: 3px;"><i data-lucide="zap" style="width: 15px; height: 15px; color: var(--neutral);"></i> Tactical Cross-Asset Class Playbook</h3>
+            <p style="color: var(--text-muted); font-size: 11px; margin: 0;">Institutional positioning strategies calibrated dynamically to macroeconomic regimes.</p>
+          </div>
+          <!-- Interactive Regime Switcher -->
+          <div class="playbook-regime-switcher">
+            <button class="regime-switch-btn active" data-regime="actual">Actual (Live)</button>
+            <button class="regime-switch-btn" data-regime="reflation">Q1: Reflation</button>
+            <button class="regime-switch-btn" data-regime="stagflation">Q2: Stagflation</button>
+            <button class="regime-switch-btn" data-regime="deflation">Q3: Deflation</button>
+            <button class="regime-switch-btn" data-regime="goldilocks">Q4: Goldilocks</button>
+          </div>
+        </div>
+
         <div class="playbook-grid" id="playbook-cards"></div>
       </div>
     </section>
@@ -150,8 +257,30 @@
          ==================================================================== -->
     <section id="view-exogenous" class="view-section" aria-label="Exogenous FX Matrix">
       <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px;"><i data-lucide="arrow-right-left" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Exogenous Driver Analysis (Cross-Border Relative Fundamentals)</h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Models interest rate spreads, relative GDP growth, and commodity terms of trade (Video 34 & 35).</p>
+        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="arrow-right-left" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+          Exogenous Driver Analysis & Cross-Border Relative Fundamentals
+        </h2>
+        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Models sovereign bond yield differentials, relative GDP divergence, and commodity terms of trade.</p>
+      </div>
+
+      <!-- Live Scenario Interactive Rate Shift Bar -->
+      <div class="exo-scenario-bar">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <i data-lucide="sliders-horizontal" style="width: 16px; height: 16px; color: var(--accent-cyan);"></i>
+          <div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--text-highlight);">Central Bank Rate Spread Sensitivity Simulator</div>
+            <div style="font-size: 11px; color: var(--text-muted);">Test how relative interest rate shocks alter unhedged carry returns across G10 pairs.</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <div class="slider-group">
+            <label for="exo-spread-slider">Fed Funds Shift:</label>
+            <input type="range" id="exo-spread-slider" min="-150" max="150" step="25" value="0" style="width: 120px;">
+            <span id="exo-spread-val" style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan); width: 55px;">0 bps</span>
+          </div>
+          <button id="exo-reset-btn" class="btn-secondary" style="font-size: 11px; padding: 4px 10px;">Reset Shift</button>
+        </div>
       </div>
 
       <div class="exo-grid" id="exo-pairs-container"></div>
@@ -162,69 +291,99 @@
          ==================================================================== -->
     <section id="view-kelly" class="view-section" aria-label="Kelly Risk Sizer">
       <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px;"><i data-lucide="ruler" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Institutional Kelly Criterion & Position Sizing Engine</h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Calculates mathematically optimal position sizing and reverse causality risk management (Video 18 & 19).</p>
+        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="ruler" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+          Institutional Kelly Criterion & Position Sizing Engine
+        </h2>
+        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Calculates mathematically optimal position sizing, breakeven probabilities, and reverse causality risk management.</p>
       </div>
 
       <div class="kelly-grid">
-        <!-- Form Inputs -->
+        <!-- Form Inputs with Synchronized Sliders -->
         <div class="kelly-form">
-          <h3 style="margin: 0; font-size: 15px; color: var(--text-highlight);">Parameters</h3>
+          <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
+            <h3 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--text-highlight);">Parameters</h3>
+            <button id="kelly-reset-defaults" class="btn-secondary" style="font-size: 10px; padding: 2px 6px;">Reset</button>
+          </div>
 
           <div class="form-group">
-            <label for="kelly-account">Account Equity ($)</label>
-            <input id="kelly-account" type="number" value="100000" step="1000">
+            <div class="form-label-row">
+              <label for="kelly-account">Account Equity ($)</label>
+              <span class="form-val-display" id="val-account">$100,000</span>
+            </div>
+            <div class="form-input-wrap">
+              <input id="kelly-account" type="number" value="100000" step="5000">
+              <input id="kelly-account-range" type="range" min="10000" max="1000000" step="10000" value="100000">
+            </div>
             <span class="form-help">Total trading margin / capital allocated.</span>
           </div>
 
           <div class="form-group">
-            <label for="kelly-winrate">Expected Win Rate (%)</label>
-            <input id="kelly-winrate" type="number" value="40" min="5" max="95" step="1">
-            <span class="form-help">Historical win percentage (e.g. 35% - 45% for trend/macro traders).</span>
+            <div class="form-label-row">
+              <label for="kelly-winrate">Expected Win Rate (%)</label>
+              <span class="form-val-display" id="val-winrate">40%</span>
+            </div>
+            <div class="form-input-wrap">
+              <input id="kelly-winrate" type="number" value="40" min="5" max="90" step="1">
+              <input id="kelly-winrate-range" type="range" min="10" max="85" step="1" value="40">
+            </div>
+            <span class="form-help">Historical win rate (typically 35%-45% for trend/macro traders).</span>
           </div>
 
           <div class="form-group">
-            <label for="kelly-r">Reward-to-Risk Ratio (R)</label>
-            <input id="kelly-r" type="number" value="3.0" min="0.5" max="10" step="0.1">
+            <div class="form-label-row">
+              <label for="kelly-r">Reward-to-Risk Ratio (R)</label>
+              <span class="form-val-display" id="val-r">3.0 R</span>
+            </div>
+            <div class="form-input-wrap">
+              <input id="kelly-r" type="number" value="3.0" min="0.5" max="10" step="0.1">
+              <input id="kelly-r-range" type="range" min="1.0" max="8.0" step="0.1" value="3.0">
+            </div>
             <span class="form-help">Ratio of average winning trade to stop loss (e.g. 3.0 = 1:3 rule).</span>
           </div>
 
           <div class="form-group">
-            <label for="kelly-stop">Stop Loss Distance (Pips)</label>
-            <input id="kelly-stop" type="number" value="50" min="5" max="500" step="5">
-            <span class="form-help">Distance to trade invalidation in pips.</span>
+            <div class="form-label-row">
+              <label for="kelly-stop">Stop Loss Distance (Pips)</label>
+              <span class="form-val-display" id="val-stop">50 pips</span>
+            </div>
+            <div class="form-input-wrap">
+              <input id="kelly-stop" type="number" value="50" min="5" max="500" step="5">
+              <input id="kelly-stop-range" type="range" min="10" max="250" step="5" value="50">
+            </div>
+            <span class="form-help">Distance to technical trade invalidation in pips.</span>
           </div>
 
           <div class="form-group">
             <label for="kelly-fraction">Risk Sizing Profile</label>
             <select id="kelly-fraction">
               <option value="half" selected>Half-Kelly (Institutional Standard - Recommended)</option>
-              <option value="quarter">Quarter-Kelly (Ultra-Conservative)</option>
+              <option value="quarter">Quarter-Kelly (Ultra-Conservative Preservation)</option>
               <option value="full">Full Kelly (Aggressive - High Drawdown Volatility)</option>
             </select>
-            <span class="form-help">Half-Kelly reduces volatility by 50% while capturing 75% of compound growth.</span>
+            <span class="form-help">Half-Kelly reduces volatility by 50% while capturing 75% of compound alpha.</span>
           </div>
         </div>
 
-        <!-- Calculated Results -->
+        <!-- Calculated Results & Simulation Chart -->
         <div class="kelly-results">
           <div class="kelly-metric-strip">
             <div class="kelly-box highlight">
-              <div class="kelly-box-title">Recommended Risk per Trade</div>
+              <div class="kelly-box-title">Risk per Trade</div>
               <div class="kelly-box-num text-cyan" id="kelly-risk-pct">10.0%</div>
               <div class="kelly-box-desc" id="kelly-risk-dollars">$10,000 Risk Capital</div>
             </div>
 
             <div class="kelly-box highlight">
-              <div class="kelly-box-title">Recommended Position Size</div>
+              <div class="kelly-box-title">Recommended Size</div>
               <div class="kelly-box-num text-cyan" id="kelly-lots">20.0 Lots</div>
               <div class="kelly-box-desc" id="kelly-units">2,000,000 Units ($200/pip)</div>
             </div>
 
             <div class="kelly-box">
-              <div class="kelly-box-title">Breakeven Win Rate Required</div>
+              <div class="kelly-box-title">Breakeven Win Rate</div>
               <div class="kelly-box-num" id="kelly-breakeven">25.0%</div>
-              <div class="kelly-box-desc">With R = 3.0, you can lose 75% of trades and still break even!</div>
+              <div class="kelly-box-desc" id="kelly-breakeven-desc">With R = 3.0, you can lose 75% of trades and break even!</div>
             </div>
 
             <div class="kelly-box">
@@ -234,10 +393,26 @@
             </div>
           </div>
 
+          <!-- Dynamic Monte Carlo 50-Trade Equity Curve Simulation -->
+          <div class="kelly-simulation-panel">
+            <div class="kelly-sim-header">
+              <div>
+                <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: var(--text-highlight); display: flex; align-items: center; gap: 6px;">
+                  <i data-lucide="line-chart" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i>
+                  Monte Carlo Equity Curve Projection (50 Trades)
+                </h4>
+                <div style="font-size: 11px; color: var(--text-muted);">Comparing Half-Kelly (Cyan) vs Full-Kelly (Purple) vs Fixed 1% Risk (Emerald) based on your parameters.</div>
+              </div>
+              <button id="kelly-resimulate-btn" class="btn-secondary" style="font-size: 10px; padding: 3px 8px;">Re-run Simulation</button>
+            </div>
+            <div class="kelly-sim-chart-wrap" id="kelly-sim-chart"></div>
+          </div>
+
+          <!-- Principles Explanation -->
           <div class="kelly-explanation">
-            <h4><i data-lucide="lightbulb" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> The Reverse Causality Trading Principle (Video 18)</h4>
-            <p>Instead of relying on past lucky runs, professional macro traders reverse the causality: by strictly establishing an asymmetric reward-to-risk ratio (e.g. 1:3 or 1:4), you build a mathematical edge that allows you to be wrong on the majority of trades and still generate compounding portfolio alpha.</p>
-            <p style="margin-bottom: 0;"><strong>Max Concurrent Trades:</strong> <span id="kelly-max-trades" class="text-cyan">10 positions</span> before systemic risk of ruin.</p>
+            <h4><i data-lucide="lightbulb" style="width: 15px; height: 15px; color: var(--neutral);"></i> The Reverse Causality Trading Principle</h4>
+            <p>Instead of relying on lucky winning streaks, institutional macro traders reverse causality: by strictly enforcing an asymmetric reward-to-risk ratio (e.g. 1:3 or 1:4), you establish a positive mathematical edge that allows you to be wrong on the majority of trades and still compound portfolio alpha.</p>
+            <p style="margin-bottom: 0;"><strong>Max Concurrent Uncorrelated Positions:</strong> <span id="kelly-max-trades" class="text-cyan" style="font-weight: 700;">10 positions</span> before systemic risk of ruin.</p>
           </div>
         </div>
       </div>
@@ -251,24 +426,33 @@
       <section class="forecast-section" aria-labelledby="forecast-heading">
         <div class="forecast-header">
           <div>
-            <div class="panel-subtitle text-purple" style="font-weight: 700;">AI FORWARD NOWCAST</div>
-            <h3 id="forecast-heading" style="margin: 4px 0; font-size: 18px;">Gemini Macro Forecasts</h3>
-            <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Generates econometric projections for upcoming monthly prints using Google Gemini.</p>
+            <div class="badge-pill" style="color: var(--accent-purple); border-color: var(--accent-purple-border); margin-bottom: 4px;">AI FORWARD NOWCAST</div>
+            <h3 id="forecast-heading" style="margin: 2px 0; font-size: 18px; font-weight: 800; color: var(--text-highlight);">Google Gemini Econometric Projections</h3>
+            <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Generates structured econometric predictions for upcoming macroeconomic prints using Google Gemini.</p>
           </div>
           <div>
-            <button id="predict" class="btn-primary" disabled>Generate Forecasts <i data-lucide="zap" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i></button>
+            <button id="predict" class="btn-primary" disabled>
+              <i data-lucide="sparkles" id="predict-icon" style="width: 14px; height: 14px;"></i>
+              <span>Generate Forecasts</span>
+            </button>
           </div>
         </div>
-        <div id="connection-status" style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">Checking local connection…</div>
+        <div id="connection-status" style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">Checking connection...</div>
         <div id="forecast-results">
-          <div style="font-size: 12px; color: var(--text-muted); padding: 12px 0;">No forecasts generated yet. Connect your API key in .env to run AI projections.</div>
+          <div style="font-size: 12px; color: var(--text-muted); padding: 12px 0;">No forecasts generated yet. Configure your API key in .env to run AI projections.</div>
         </div>
       </section>
 
-      <!-- Indicator Filters Toolbar -->
+      <!-- Indicator Filters & Search Toolbar -->
       <div class="observatory-toolbar">
         <div class="filters-strip" id="filters"></div>
-        <span id="count" style="font-size: 12px; color: var(--text-muted);">15 indicators</span>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="search-input-box" style="width: 220px;">
+            <i data-lucide="search" style="width: 13px; height: 13px; color: var(--text-muted);"></i>
+            <input type="text" id="observatory-search" placeholder="Search 15 indicators...">
+          </div>
+          <span id="count" style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">15 indicators</span>
+        </div>
       </div>
 
       <!-- Main Workspace Split -->
@@ -278,10 +462,10 @@
             <table class="indicators-table">
               <thead>
                 <tr>
-                  <th>Indicator / Observation</th>
-                  <th>Value / Delta</th>
-                  <th>Recent Trend</th>
-                  <th>Historical Rank</th>
+                  <th style="cursor: pointer;" id="th-name">Indicator / Observation <i data-lucide="arrow-up-down" style="width: 10px; height: 10px; vertical-align: middle;"></i></th>
+                  <th style="cursor: pointer;" id="th-val">Latest Value / Delta <i data-lucide="arrow-up-down" style="width: 10px; height: 10px; vertical-align: middle;"></i></th>
+                  <th>Recent Trend (24M)</th>
+                  <th style="cursor: pointer; text-align: right;" id="th-rank">Historical Rank <i data-lucide="arrow-up-down" style="width: 10px; height: 10px; vertical-align: middle;"></i></th>
                 </tr>
               </thead>
               <tbody id="rows"></tbody>
@@ -292,7 +476,7 @@
         <!-- Detail Inspector Sidebar -->
         <aside class="detail-panel" aria-live="polite">
           <div class="detail-top-row">
-            <span id="detail-group" class="panel-subtitle text-cyan" style="font-weight: 700;">GROWTH</span>
+            <span id="detail-group" class="badge-pill" style="color: var(--accent-cyan); border-color: var(--accent-cyan-border);">GROWTH</span>
             <span id="frequency" class="badge-pill">Monthly</span>
           </div>
 
@@ -300,14 +484,16 @@
 
           <div class="detail-number-strip">
             <span id="detail-value" class="detail-val-large">54.6</span>
-            <span id="detail-unit" style="font-size: 12px; color: var(--text-muted);">index</span>
+            <span id="detail-unit" style="font-size: 13px; color: var(--text-muted);">index</span>
           </div>
 
           <div id="detail-change" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;"></div>
 
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span id="chart-period" style="font-size: 11px; color: var(--text-muted);"></span>
+            <span id="chart-period" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);"></span>
             <div id="ranges" style="display: flex; gap: 4px;">
+              <button class="filter-btn" data-years="1">1Y</button>
+              <button class="filter-btn" data-years="3">3Y</button>
               <button class="filter-btn active" data-years="5">5Y</button>
               <button class="filter-btn" data-years="10">10Y</button>
               <button class="filter-btn" data-years="all">All</button>
@@ -319,11 +505,11 @@
 
           <div class="detail-stats-grid">
             <div>
-              <span style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Percentile Rank</span>
+              <span style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Percentile Rank</span>
               <div id="detail-percentile" class="detail-stat-val text-cyan">74%</div>
             </div>
             <div>
-              <span style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Observation Date</span>
+              <span style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Latest Print</span>
               <div id="detail-date" class="detail-stat-val">Aug 2026</div>
             </div>
           </div>
@@ -331,8 +517,8 @@
           <div id="rank-context" style="font-size: 11px; color: var(--text-muted); margin: 8px 0 14px;"></div>
           <p id="description" style="font-size: 12px; color: var(--text-secondary); line-height: 1.6;"></p>
 
-          <details style="font-size: 11px; color: var(--text-muted); margin-top: 14px;">
-            <summary style="cursor: pointer; color: var(--text-main); font-weight: 600;">Data Provenance & Calculation</summary>
+          <details style="font-size: 11px; color: var(--text-muted); margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px;">
+            <summary style="cursor: pointer; color: var(--text-highlight); font-weight: 700;">Data Provenance & Technical Formula</summary>
             <div id="provenance" style="margin-top: 8px; line-height: 1.6;"></div>
           </details>
         </aside>
@@ -342,32 +528,73 @@
     <!-- ====================================================================
          VIEW 5: ECONOMIC CALENDAR
          ==================================================================== -->
-    <section id="view-calendar" class="view-section" aria-label="Economic Calendar">
+    <section id="view-calendar" class="view-section active" aria-label="Economic Calendar">
       <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px;"><i data-lucide="calendar" style="width: 1em; height: 1em; vertical-align: middle; margin-right: 4px;"></i> Global Economic Calendar</h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Real-time scheduled economic releases with automated Gemini AI analysis.</p>
+        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="calendar" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+          Global Economic Calendar & USD Event Radar
+        </h2>
+        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Scheduled high-impact macroeconomic releases powered by live Forex Factory feeds and Gemini AI pre-release research.</p>
       </div>
 
       <div class="panel">
-        <div class="panel-header" style="justify-content: space-between; display: flex; align-items: center; gap: 16px;">
-          <h3 class="panel-title">Scheduled Events</h3>
-          <button id="refresh-calendar" class="btn-secondary btn-sm" style="font-size: 11px; padding: 4px 8px;">Refresh Calendar <i data-lucide="refresh-cw" style="width: 1em; height: 1em; vertical-align: middle; margin-left: 4px;"></i></button>
+        <div class="calendar-toolbar">
+          <!-- Calendar Period & Impact Filters -->
+          <div class="calendar-filters">
+            <div style="display: flex; gap: 4px;" id="cal-period-filters">
+              <button class="filter-btn" data-period="all">All Upcoming</button>
+              <button class="filter-btn active" data-period="today">Today</button>
+              <button class="filter-btn" data-period="tomorrow">Tomorrow</button>
+            </div>
+            <div style="width: 1px; height: 20px; background: var(--border); margin: 0 4px;"></div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <label for="cal-impact-select" style="font-size: 11px; font-weight: 600; color: var(--text-muted); display: flex; align-items: center; gap: 4px;">
+                <i data-lucide="filter" style="width: 12px; height: 12px;"></i>
+                Impact:
+              </label>
+              <select id="cal-impact-select" class="filter-select">
+                <option value="all" selected>All Impacts</option>
+                <option value="high">🔥 High Impact</option>
+                <option value="med-high">Med & High</option>
+                <option value="low">Low Impact</option>
+              </select>
+            </div>
+            <div style="width: 1px; height: 20px; background: var(--border); margin: 0 4px;"></div>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--text-secondary); cursor: pointer; user-select: none;">
+              <input type="checkbox" id="cal-upcoming-only" checked style="accent-color: var(--accent-cyan); width: 14px; height: 14px; cursor: pointer;">
+              <span>Upcoming Only</span>
+            </label>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="search-input-box" style="width: 180px;">
+              <i data-lucide="search" style="width: 13px; height: 13px; color: var(--text-muted);"></i>
+              <input type="text" id="calendar-search" placeholder="Search events...">
+            </div>
+            <button id="refresh-calendar" class="btn-secondary" style="font-size: 11px; padding: 6px 12px;">
+              <i data-lucide="refresh-cw" id="cal-refresh-icon" style="width: 12px; height: 12px;"></i>
+              <span>Refresh Feed</span>
+            </button>
+          </div>
         </div>
+
         <div class="panel-body" style="padding: 0;">
           <div class="table-scroll">
             <table class="scorecard-table">
               <thead>
                 <tr>
-                  <th>Date & Time</th>
-                  <th>Event</th>
-                  <th>Impact</th>
-                  <th>Consensus</th>
-                  <th>Previous</th>
-                  <th>AI Prediction & Analysis</th>
+                  <th style="min-width: 140px;">Date & Time</th>
+                  <th style="min-width: 180px;">Event Name</th>
+                  <th style="min-width: 85px;">Impact</th>
+                  <th style="min-width: 85px;">Previous</th>
+                  <th style="min-width: 90px;">Forecast</th>
+                  <th style="min-width: 105px;">AI Prediction</th>
+                  <th style="min-width: 110px;">Gold (XAU)</th>
+                  <th style="min-width: 125px;">AI Analysis</th>
                 </tr>
               </thead>
               <tbody id="calendar-rows">
-                <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">Loading calendar...</td></tr>
+                <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 30px;">Loading live economic events...</td></tr>
               </tbody>
             </table>
           </div>
@@ -376,36 +603,95 @@
     </section>
 
     <!-- Footer -->
-    <footer style="margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted);">
-      <span>MACRO TRADING TERMINAL & OBSERVATORY</span>
-      <span>15 Indicators · Real-time FRED Feeds · Endogenous/Exogenous Models & Kelly Risk Engine</span>
+    <footer style="margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); flex-wrap: wrap; gap: 12px;">
+      <div>
+        <strong>QUANTRA MACRO OBSERVATORY & TRADING TERMINAL</strong> · Institutional Multi-Asset Analysis Workstation
+      </div>
+      <div>
+        15 FRED Indicators · Cross-Border Relative Valuations · Kelly Risk Management Engine · Gemini AI Nowcasting
+      </div>
     </footer>
   </main>
 
+  <!-- Keyboard Shortcuts Modal Dialog -->
+  <div class="modal-backdrop" id="shortcuts-modal">
+    <div class="modal-card">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+        <h3 style="margin: 0; font-size: 15px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 6px;">
+          <i data-lucide="keyboard" style="width: 16px; height: 16px; color: var(--accent-cyan);"></i>
+          Terminal Keyboard Shortcuts
+        </h3>
+        <button id="close-shortcuts-modal" class="btn-icon" style="width: 26px; height: 26px;">✕</button>
+      </div>
+      <div class="shortcut-row"><span>Economic Calendar</span><span class="kbd">1</span></div>
+      <div class="shortcut-row"><span>Trader Cockpit</span><span class="kbd">2</span></div>
+      <div class="shortcut-row"><span>Exogenous FX Matrix</span><span class="kbd">3</span></div>
+      <div class="shortcut-row"><span>Kelly Risk Sizer</span><span class="kbd">4</span></div>
+      <div class="shortcut-row"><span>Indicator Monitor</span><span class="kbd">5</span></div>
+      <div class="shortcut-row"><span>Refresh Live FRED Data</span><span class="kbd">R</span></div>
+
+      <div class="shortcut-row"><span>Toggle Dark / Light Theme</span><span class="kbd">T</span></div>
+      <div class="shortcut-row"><span>Open Keyboard Help</span><span class="kbd">?</span></div>
+      <div class="shortcut-row"><span>Close Modal</span><span class="kbd">ESC</span></div>
+    </div>
+  </div>
+
+  <!-- AI Event Analysis Detail Modal -->
+  <div class="modal-backdrop" id="analysis-detail-modal">
+    <div class="modal-card" style="max-width: 720px; width: 94%; max-height: 88vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--bg-card-solid); border: 1px solid var(--border-hover); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+      <!-- Modal Header -->
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); background: var(--bg-surface);">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(0, 212, 255, 0.1); border: 1px solid rgba(0, 212, 255, 0.3); display: flex; align-items: center; justify-content: center; color: var(--accent-cyan); flex-shrink: 0;">
+            <i data-lucide="sparkles" style="width: 18px; height: 18px;"></i>
+          </div>
+          <div>
+            <h3 id="modal-event-title" style="margin: 0; font-size: 16px; font-weight: 800; color: var(--text-highlight);">Event Analysis</h3>
+            <div id="modal-event-meta" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 3px;">USD Release</div>
+          </div>
+        </div>
+        <button id="close-analysis-modal" class="btn-icon" style="width: 28px; height: 28px; font-size: 14px;">✕</button>
+      </div>
+
+      <!-- Quick Metrics Bar -->
+      <div id="modal-metrics-bar" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 14px 24px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid var(--border);">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Scrollable Content Body -->
+      <div id="modal-analysis-body" style="padding: 20px 24px; overflow-y: auto; flex: 1; font-size: 12px; line-height: 1.6; color: var(--text-main);">
+        <!-- Formatted research blocks populated dynamically -->
+      </div>
+
+      <!-- Modal Footer -->
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-top: 1px solid var(--border); background: var(--bg-surface); font-size: 11px; color: var(--text-muted);">
+        <div id="modal-footer-model" style="display: flex; align-items: center; gap: 6px; font-family: var(--font-mono);">
+          <i data-lucide="cpu" style="width: 13px; height: 13px; color: var(--accent-cyan);"></i>
+          <span id="modal-model-name">Model: Gemini AI</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <button id="modal-reanalyze-btn" class="btn-secondary" style="font-size: 11px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 4px;">
+            <i data-lucide="refresh-cw" style="width: 11px; height: 11px;"></i> Re-run Analysis
+          </button>
+          <button id="modal-close-btn" class="btn-primary" style="font-size: 11px; padding: 6px 16px;">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Injected Data & Scripts -->
   <script>const DATA = /*__DATA__*/;</script>
   <script>/*__SCRIPT__*/</script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-<script>
-  // Auto-render icons on DOM mutation
-  if (typeof MutationObserver !== 'undefined' && typeof lucide !== 'undefined') {
-    const observer = new MutationObserver((mutations) => {
-      let shouldRender = false;
-      for (const m of mutations) {
-        if (m.addedNodes.length > 0) {
-          shouldRender = true; break;
-        }
-      }
-      if (shouldRender) {
-        observer.disconnect();
-        try { lucide.createIcons(); } catch(e) {}
-        observer.observe(document.body, { childList: true, subtree: true });
-      }
-    });
+  <script src="https://unpkg.com/lucide@latest" onload="try{lucide.createIcons()}catch(e){}"></script>
+  <script>
     document.addEventListener('DOMContentLoaded', () => {
-      try { lucide.createIcons(); } catch(e) {}
-      observer.observe(document.body, { childList: true, subtree: true });
+      if (typeof lucide !== 'undefined') {
+        try { lucide.createIcons(); } catch(e) {}
+      }
     });
-  }
-</script>
+  </script>
 </body>
 </html>

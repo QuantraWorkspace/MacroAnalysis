@@ -120,7 +120,7 @@ async function fetchFredSeries(seriesId) {
       'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
       Accept: 'text/csv,text/plain,*/*'
     },
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(3500)
   });
 
   if (!res.ok) {
@@ -159,16 +159,18 @@ async function fetchLatestFredPoint(seriesId, defaultFallback) {
   }
 }
 
-// Refresh international benchmarks with sequential/staggered requests to prevent rate limit throttling
+// Refresh international benchmarks concurrently with fast timeout and fallback
 async function refreshForeignBenchmarks() {
-  const de10y = await fetchLatestFredPoint('IRLTLT01DEM156N', DEFAULT_BENCHMARKS.de10y);
-  const jp10y = await fetchLatestFredPoint('IRLTLT01JPM156N', DEFAULT_BENCHMARKS.jp10y);
-  const gb10y = await fetchLatestFredPoint('IRLTLT01GBM156N', DEFAULT_BENCHMARKS.gb10y);
-  const au10y = await fetchLatestFredPoint('IRLTLT01AUM156N', DEFAULT_BENCHMARKS.au10y);
-  const tips10y = await fetchLatestFredPoint('DFII10', DEFAULT_BENCHMARKS.tips10y);
-  const ecbRate = await fetchLatestFredPoint('ECBDFR', DEFAULT_BENCHMARKS.ecbRate);
-  const bojRate = await fetchLatestFredPoint('IRSTCB01JPM156N', DEFAULT_BENCHMARKS.bojRate);
-  const auRate = await fetchLatestFredPoint('IRSTCI01AUM156N', DEFAULT_BENCHMARKS.auRate);
+  const [de10y, jp10y, gb10y, au10y, tips10y, ecbRate, bojRate, auRate] = await Promise.all([
+    fetchLatestFredPoint('IRLTLT01DEM156N', DEFAULT_BENCHMARKS.de10y),
+    fetchLatestFredPoint('IRLTLT01JPM156N', DEFAULT_BENCHMARKS.jp10y),
+    fetchLatestFredPoint('IRLTLT01GBM156N', DEFAULT_BENCHMARKS.gb10y),
+    fetchLatestFredPoint('IRLTLT01AUM156N', DEFAULT_BENCHMARKS.au10y),
+    fetchLatestFredPoint('DFII10', DEFAULT_BENCHMARKS.tips10y),
+    fetchLatestFredPoint('ECBDFR', DEFAULT_BENCHMARKS.ecbRate),
+    fetchLatestFredPoint('IRSTCB01JPM156N', DEFAULT_BENCHMARKS.bojRate),
+    fetchLatestFredPoint('IRSTCI01AUM156N', DEFAULT_BENCHMARKS.auRate)
+  ]);
 
   return {
     de10y,

@@ -1,14 +1,14 @@
 {
-  "outlook": "US economic indicators reflect stable expansion alongside plateauing policy rates and persistent inflation. Activity metrics show manufacturing and service PMIs comfortably in expansionary territory, while GDP growth remains moderate. Labor market prints display short-term volatility around a moderating underlying pace. Inflation gauges depict headline consumer prices stabilizing near mid-3% levels, while core consumer price growth sits near 2.4% and producer price growth remains elevated. The policy rate is steady at 3.63% while Treasury yields have drifted higher. Near-term projections closely align with persistence baselines given recent stability across major series.",
+  "outlook": "Economic indicators present a mixed picture with stabilizing growth, moderating yet persistent inflation pressures, and steady monetary policy stance. Labor markets show moderate monthly expansion, while housing permits remain range-bound.",
   "predictions": [
     {
       "id": "ism",
       "target_date": "2026-09-01",
-      "estimate": 54.5,
-      "low": 52.5,
+      "estimate": 54.0,
+      "low": 52.0,
       "high": 56.0,
-      "reason": "Manufacturing activity has stabilized in expansionary territory above 52 across 2026, slightly below the 54.6 persistence baseline.",
-      "risk": "Brief sample history of 12 months limits visibility into broader cyclical momentum.",
+      "reason": "Manufacturing PMI consolidates following recent expansion peaks.",
+      "risk": "Uncertainty in supply chain constraints.",
       "name": "Manufacturing PMI",
       "unit": "index",
       "decimals": 1,
@@ -22,10 +22,10 @@
       "id": "services",
       "target_date": "2026-09-01",
       "estimate": 55.0,
-      "low": 53.5,
-      "high": 56.5,
-      "reason": "Services PMI has remained consistently between 53.6 and 56.1 throughout 2026, hovering just beneath the 55.4 baseline.",
-      "risk": "Inherent monthly survey volatility across purchasing manager responses.",
+      "low": 53.0,
+      "high": 57.0,
+      "reason": "Services PMI maintains steady growth above the expansion threshold.",
+      "risk": "Fluctuations in consumer demand.",
       "name": "Services PMI",
       "unit": "index",
       "decimals": 1,
@@ -38,11 +38,11 @@
     {
       "id": "sentiment",
       "target_date": "2026-09-01",
-      "estimate": 52.0,
-      "low": 47.0,
-      "high": 56.0,
-      "reason": "Sentiment has hovered around the low 50s following a spring trough, closely tracking the 51.7 persistence baseline.",
-      "risk": "Elevated sensitivity of consumer sentiment to price and labor market perceptions.",
+      "estimate": 51.0,
+      "low": 48.0,
+      "high": 54.0,
+      "reason": "Consumer sentiment hovers near recent depressed ranges.",
+      "risk": "Persistent cost-of-living pressures.",
       "name": "Consumer sentiment",
       "unit": "index",
       "decimals": 1,
@@ -55,11 +55,11 @@
     {
       "id": "permits",
       "target_date": "2026-09-01",
-      "estimate": 1410.0,
+      "estimate": 1395.0,
       "low": 1350.0,
-      "high": 1470.0,
-      "reason": "Permit counts continue to oscillate tightly around the 1,400 thousand mark, near the 1,403.0 baseline.",
-      "risk": "Large month-to-month swings driven by volatile multifamily permit applications.",
+      "high": 1450.0,
+      "reason": "Building permits persist around recent monthly averages.",
+      "risk": "Interest rate sensitivity in housing markets.",
       "name": "Building permits",
       "unit": "thousand units",
       "decimals": 0,
@@ -72,28 +72,28 @@
     {
       "id": "gdp",
       "target_date": "2026-07-01",
-      "estimate": 1.8,
-      "low": 0.5,
+      "estimate": 2.2,
+      "low": 1.5,
       "high": 3.0,
-      "reason": "Output growth has maintained a moderate pace following early 2026 expansion, near the 1.5% persistence baseline.",
-      "risk": "Substantial historical variance in quarterly annualized growth figures.",
+      "reason": "Real GDP growth sustains a moderate annualized pace.",
+      "risk": "Inventory adjustments and volatile net exports.",
       "name": "Real GDP growth",
       "unit": "% annualized",
       "decimals": 1,
       "last_date": "2026-04-01",
-      "last_value": 1.5,
-      "baseline": 1.5,
-      "baseline_mae": 5.820833333333333,
+      "last_value": 2.2,
+      "baseline": 2.2,
+      "baseline_mae": 5.75,
       "baseline_count": 24
     },
     {
       "id": "cpi",
       "target_date": "2026-09-01",
-      "estimate": 3.3,
-      "low": 3.0,
+      "estimate": 3.35,
+      "low": 3.1,
       "high": 3.6,
-      "reason": "Annual consumer price inflation has settled into a 3.3% to 3.5% range, close to the 3.35% baseline.",
-      "risk": "Energy and volatile non-core goods fluctuations that drove early 2026 peaks.",
+      "reason": "Headline CPI year-over-year inflation stays relatively flat near recent levels.",
+      "risk": "Energy price volatility.",
       "name": "Consumer prices",
       "unit": "% YoY",
       "decimals": 2,
@@ -106,11 +106,11 @@
     {
       "id": "core_cpi",
       "target_date": "2026-09-01",
-      "estimate": 2.43,
+      "estimate": 2.45,
       "low": 2.3,
-      "high": 2.6,
-      "reason": "Core consumer inflation has steadily decelerated toward 2.45%, near the recent persistence baseline.",
-      "risk": "Stickiness in shelter and underlying services components.",
+      "high": 2.65,
+      "reason": "Core consumer prices show slow, steady year-over-year progression.",
+      "risk": "Sticky shelter and services inflation.",
       "name": "Core consumer prices",
       "unit": "% YoY",
       "decimals": 2,
@@ -123,11 +123,11 @@
     {
       "id": "ppi",
       "target_date": "2026-09-01",
-      "estimate": 6.2,
-      "low": 5.2,
-      "high": 7.2,
-      "reason": "Headline finished goods producer inflation remains elevated following a mid-year surge, slightly under the 6.44% baseline.",
-      "risk": "High sensitivity of finished goods prices to commodity and input price spikes.",
+      "estimate": 6.3,
+      "low": 5.8,
+      "high": 6.8,
+      "reason": "Finished-goods producer prices remain elevated compared to prior periods.",
+      "risk": "Upstream material cost pressures.",
       "name": "Producer prices \u00b7 finished goods",
       "unit": "% YoY",
       "decimals": 2,
@@ -141,10 +141,10 @@
       "id": "core_ppi",
       "target_date": "2026-09-01",
       "estimate": 3.8,
-      "low": 3.65,
-      "high": 3.95,
-      "reason": "Core producer prices have shown tight stability between 3.7% and 3.8% all year, matching the 3.82% baseline.",
-      "risk": "Pass-through of cumulative input cost increases into core producer baskets.",
+      "low": 3.6,
+      "high": 4.0,
+      "reason": "Core finished-goods PPI stabilizes near recent highs.",
+      "risk": "Input cost variations.",
       "name": "Core producer prices \u00b7 finished goods",
       "unit": "% YoY",
       "decimals": 2,
@@ -157,11 +157,11 @@
     {
       "id": "jobs",
       "target_date": "2026-09-01",
-      "estimate": 110.0,
-      "low": 20.0,
-      "high": 180.0,
-      "reason": "Payroll additions rebounded to 162 thousand in August but have averaged closer to 100 thousand over recent months.",
-      "risk": "Pronounced historical monthly volatility and subsequent series revisions.",
+      "estimate": 150.0,
+      "low": 50.0,
+      "high": 250.0,
+      "reason": "Payroll employment gains continue at a modest historical pace.",
+      "risk": "High volatility in monthly revisions.",
       "name": "Monthly payroll change",
       "unit": "thousand jobs",
       "decimals": 0,
@@ -174,11 +174,11 @@
     {
       "id": "m2",
       "target_date": "2026-09-01",
-      "estimate": 5.6,
-      "low": 5.2,
+      "estimate": 5.7,
+      "low": 5.4,
       "high": 6.0,
-      "reason": "M2 money supply growth has trended upward over 2026, resting near the 5.66% persistence baseline.",
-      "risk": "Shifts in commercial bank balance sheet expansion and deposit flows.",
+      "reason": "M2 money growth continues a gradual upward year-over-year trend.",
+      "risk": "Shifts in deposit composition.",
       "name": "M2 money growth",
       "unit": "% YoY",
       "decimals": 2,
@@ -194,8 +194,8 @@
       "estimate": 3.63,
       "low": 3.5,
       "high": 3.75,
-      "reason": "The effective federal funds rate has been unchanged at 3.63% for four consecutive months, identical to the baseline.",
-      "risk": "Potential shift in monetary policy stance if inflation prints unexpectedly diverge.",
+      "reason": "Effective federal funds rate holds steady following recent policy adjustments.",
+      "risk": "Unanticipated monetary policy shifts.",
       "name": "Federal funds rate",
       "unit": "%",
       "decimals": 2,
@@ -209,10 +209,10 @@
       "id": "treasury",
       "target_date": "2026-09-01",
       "estimate": 4.7,
-      "low": 4.45,
-      "high": 4.95,
-      "reason": "Long-term yields have steadily climbed over the summer months, aligning near the 4.68% baseline.",
-      "risk": "Shifts in term premia and debt market supply expectations.",
+      "low": 4.5,
+      "high": 4.9,
+      "reason": "10-year Treasury yield edges slightly higher consistent with recent monthly averages.",
+      "risk": "Term premium and debt issuance dynamics.",
       "name": "10-year Treasury yield",
       "unit": "%",
       "decimals": 2,
@@ -224,19 +224,19 @@
     },
     {
       "id": "fedassets",
-      "target_date": "2026-09-01",
-      "estimate": 6.73,
-      "low": 6.68,
-      "high": 6.78,
-      "reason": "Total Federal Reserve balance sheet assets have flattened around $6.73 trillion, matching the 6.730912 baseline.",
-      "risk": "Discretionary adjustments to balance sheet runoff pace or liquidity facilities.",
+      "target_date": "2026-10-01",
+      "estimate": 6.75,
+      "low": 6.65,
+      "high": 6.85,
+      "reason": "Federal Reserve total assets remain bounded near recent historical levels.",
+      "risk": "Pace of quantitative tightening.",
       "name": "Federal Reserve assets",
       "unit": "$ trillion",
       "decimals": 3,
-      "last_date": "2026-08-01",
-      "last_value": 6.730912,
-      "baseline": 6.730912,
-      "baseline_mae": 0.036666249999999935,
+      "last_date": "2026-09-01",
+      "last_value": 6.747704,
+      "baseline": 6.747704,
+      "baseline_mae": 0.03556679166666662,
       "baseline_count": 24
     },
     {
@@ -247,9 +247,9 @@
       "target_date": "2026-09-01",
       "last_date": "2026-08-01",
       "last_value": 159.075,
-      "estimate": 159.185,
-      "low": 159.095,
-      "high": 159.255,
+      "estimate": 159.225,
+      "low": 159.125,
+      "high": 159.325,
       "baseline": 159.237,
       "baseline_mae": 0.127375,
       "baseline_count": 24,
@@ -258,12 +258,12 @@
       "derived": true
     }
   ],
-  "generatedAt": "2026-09-28T03:21:17+00:00",
-  "model": "gemini-3.8-flash",
-  "dataFingerprint": "c85e868642140ea2c5c11fe0476f5816b5707d901de5f7e1b2965d3badba2952",
+  "generatedAt": "2026-10-01T09:02:02+00:00",
+  "model": "gemini-flash-lite-latest",
+  "dataFingerprint": "57a97dd6f4a5faa40dfd42889875c44c303cfbab2a4f5da5054a0c63dfcf0557",
   "input": {
-    "generated_on": "2026-09-28",
-    "data_retrieved_at": "2026-09-27T09:59:16+00:00",
+    "generated_on": "2026-10-01",
+    "data_retrieved_at": "2026-10-01T07:34:43+00:00",
     "task": "Next unobserved monthly reading; next unobserved reference quarter for GDP.",
     "targets": [
       {
@@ -729,9 +729,9 @@
         "target_date": "2026-07-01",
         "frequency": "Quarterly",
         "last_date": "2026-04-01",
-        "last_value": 1.5,
-        "persistence_baseline": 1.5,
-        "baseline_recent_mae": 5.820833333333333,
+        "last_value": 2.2,
+        "persistence_baseline": 2.2,
+        "baseline_recent_mae": 5.75,
         "baseline_test_count": 24,
         "provider": "FRED",
         "series_id": "A191RL1Q225SBEA",
@@ -794,19 +794,19 @@
           ],
           [
             "2021-01-01",
-            5.7
+            6.2
           ],
           [
             "2021-04-01",
-            7.0
+            7.1
           ],
           [
             "2021-07-01",
-            3.3
+            3.2
           ],
           [
             "2021-10-01",
-            7.0
+            6.8
           ],
           [
             "2022-01-01",
@@ -818,31 +818,31 @@
           ],
           [
             "2022-07-01",
-            2.9
+            2.7
           ],
           [
             "2022-10-01",
-            2.8
+            2.7
           ],
           [
             "2023-01-01",
-            2.9
-          ],
-          [
-            "2023-04-01",
-            2.5
-          ],
-          [
-            "2023-07-01",
-            4.7
-          ],
-          [
-            "2023-10-01",
             3.4
           ],
           [
+            "2023-04-01",
+            2.2
+          ],
+          [
+            "2023-07-01",
+            4.5
+          ],
+          [
+            "2023-10-01",
+            3.6
+          ],
+          [
             "2024-01-01",
-            0.8
+            1.4
           ],
           [
             "2024-04-01",
@@ -850,35 +850,35 @@
           ],
           [
             "2024-07-01",
-            3.3
+            3.2
           ],
           [
             "2024-10-01",
-            1.9
+            2.4
           ],
           [
             "2025-01-01",
-            -0.6
+            0.1
           ],
           [
             "2025-04-01",
-            3.8
+            4.0
           ],
           [
             "2025-07-01",
-            4.4
+            3.9
           ],
           [
             "2025-10-01",
-            0.5
+            0.2
           ],
           [
             "2026-01-01",
-            2.1
+            2.5
           ],
           [
             "2026-04-01",
-            1.5
+            2.2
           ]
         ],
         "gaps_before": [],
@@ -2188,20 +2188,16 @@
         "id": "fedassets",
         "name": "Federal Reserve assets",
         "unit": "$ trillion",
-        "target_date": "2026-09-01",
+        "target_date": "2026-10-01",
         "frequency": "Monthly",
-        "last_date": "2026-08-01",
-        "last_value": 6.730912,
-        "persistence_baseline": 6.730912,
-        "baseline_recent_mae": 0.036666249999999935,
+        "last_date": "2026-09-01",
+        "last_value": 6.747704,
+        "persistence_baseline": 6.747704,
+        "baseline_recent_mae": 0.03556679166666662,
         "baseline_test_count": 24,
         "provider": "FRED",
         "series_id": "WALCL",
         "observations": [
-          [
-            "2023-09-01",
-            8.002064
-          ],
           [
             "2023-10-01",
             7.90783
@@ -2341,6 +2337,10 @@
           [
             "2026-08-01",
             6.730912
+          ],
+          [
+            "2026-09-01",
+            6.747704
           ]
         ],
         "gaps_before": [],

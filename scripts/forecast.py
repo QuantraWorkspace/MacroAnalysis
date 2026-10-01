@@ -12,7 +12,7 @@ from live_data import ROOT, OUT, shift_month, fingerprint, stamp, atomic_json
 
 LOCAL=ROOT/'.local'
 ENV_FILE=ROOT/'.env'
-DEFAULT_MODEL='gemini-3.8-flash'
+DEFAULT_MODEL='gemini-flash-lite-latest'
 
 def config():
     values={}
@@ -136,44 +136,51 @@ def call_gemini(ctx, settings):
                               'responseMimeType':'application/json',
                               'responseSchema':schema(ctx)}}
     model=settings['model']
-    if not re.fullmatch(r'gemini-[a-z0-9.-]{1,80}',model):
-        raise ValueError('Invalid configured Gemini model ID.')
+    models_to_try = [model]
+    for fb in ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']:
+        if fb not in models_to_try:
+            models_to_try.append(fb)
     import time
     raw = None
     last_err = None
     keys_to_try = settings.get('keys') or [settings.get('key')]
-    
-    for key in keys_to_try:
-        request=Request(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-                        data=json.dumps(body).encode(),method='POST',
-                        headers={'x-goog-api-key':key,'Content-Type':'application/json'})
-        success = False
-        for attempt in range(3):
-            try:
-                with urlopen(request,timeout=120) as response:
-                    raw=json.load(response)
-                    success = True
+    active_model = model
+
+    for m in models_to_try:
+        active_model = m
+        for key in keys_to_try:
+            request=Request(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent',
+                            data=json.dumps(body).encode(),method='POST',
+                            headers={'x-goog-api-key':key,'Content-Type':'application/json'})
+            success = False
+            for attempt in range(2):
+                try:
+                    with urlopen(request,timeout=60) as response:
+                        raw=json.load(response)
+                        success = True
+                        break
+                except HTTPError as e:
+                    last_err = e
+                    if e.code == 429:
+                        break # Try next key
+                    if e.code in (503,) and attempt < 1:
+                        time.sleep(1.5)
+                        continue
+                    if e.code in (404, 503):
+                        break # Try next fallback model
+                    messages={400:'Gemini rejected the request. Check the API key and configured model.',
+                              401:'Gemini authentication failed. Check your API key.',
+                              403:'Gemini access denied. Check the key, project access, and region.',
+                              404:'Gemini model unavailable. Change GEMINI_MODEL in the project .env.',
+                              503:'Gemini service temporarily experiencing high demand. Please try again in a few moments.'}
+                    raise ValueError(messages.get(e.code,f'Gemini request failed (HTTP {e.code}). Retry later.')) from None
+                except (URLError,TimeoutError) as e:
+                    last_err = e
                     break
-            except HTTPError as e:
-                last_err = e
-                if e.code == 429:
-                    break # Break out to try next API key
-                if e.code in (503,) and attempt < 2:
-                    time.sleep(2 * (attempt + 1))
-                    continue
-                messages={400:'Gemini rejected the request. Check the API key and configured model.',
-                          401:'Gemini authentication failed. Check your API key.',
-                          403:'Gemini access denied. Check the key, project access, and region.',
-                          404:'Gemini model unavailable. Change GEMINI_MODEL in the project .env.',
-                          503:'Gemini service temporarily experiencing high demand. Please try again in a few moments.'}
-                raise ValueError(messages.get(e.code,f'Gemini request failed (HTTP {e.code}). Retry later.')) from None
-            except (URLError,TimeoutError) as e:
-                last_err = e
-                if attempt < 2:
-                    time.sleep(2)
-                    continue
-                raise ValueError('Gemini could not be reached or timed out. Try again.') from None
-        if success:
+            if success:
+                break
+        if raw:
+            settings['model'] = active_model
             break
             
     if not raw:

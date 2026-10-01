@@ -1,8 +1,8 @@
 {
   "source": "FRED downloads and verified ISM reports",
   "mode": "current",
-  "built": "2026-09-28T06:42:18+00:00",
-  "refreshedAt": "2026-09-28T06:42:18+00:00",
+  "built": "2026-10-01T07:34:43+00:00",
+  "refreshedAt": "2026-10-01T07:34:43+00:00",
   "errors": {},
   "series": [
     {
@@ -5063,7 +5063,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "UMCSENT",
-      "retrievedAt": "2026-09-28T06:42:16+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=UMCSENT",
@@ -10688,7 +10688,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "PERMIT",
-      "retrievedAt": "2026-09-28T06:42:16+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PERMIT",
@@ -12772,30 +12772,30 @@
         ],
         [
           "2021-01-01",
-          5.7,
+          6.2,
           "A191RL1Q225SBEA",
-          5.7,
+          6.2,
           null
         ],
         [
           "2021-04-01",
-          7.0,
+          7.1,
           "A191RL1Q225SBEA",
-          7.0,
+          7.1,
           null
         ],
         [
           "2021-07-01",
-          3.3,
+          3.2,
           "A191RL1Q225SBEA",
-          3.3,
+          3.2,
           null
         ],
         [
           "2021-10-01",
-          7.0,
+          6.8,
           "A191RL1Q225SBEA",
-          7.0,
+          6.8,
           null
         ],
         [
@@ -12814,51 +12814,51 @@
         ],
         [
           "2022-07-01",
-          2.9,
+          2.7,
           "A191RL1Q225SBEA",
-          2.9,
+          2.7,
           null
         ],
         [
           "2022-10-01",
-          2.8,
+          2.7,
           "A191RL1Q225SBEA",
-          2.8,
+          2.7,
           null
         ],
         [
           "2023-01-01",
-          2.9,
+          3.4,
           "A191RL1Q225SBEA",
-          2.9,
+          3.4,
           null
         ],
         [
           "2023-04-01",
-          2.5,
+          2.2,
           "A191RL1Q225SBEA",
-          2.5,
+          2.2,
           null
         ],
         [
           "2023-07-01",
-          4.7,
+          4.5,
           "A191RL1Q225SBEA",
-          4.7,
+          4.5,
           null
         ],
         [
           "2023-10-01",
-          3.4,
+          3.6,
           "A191RL1Q225SBEA",
-          3.4,
+          3.6,
           null
         ],
         [
           "2024-01-01",
-          0.8,
+          1.4,
           "A191RL1Q225SBEA",
-          0.8,
+          1.4,
           null
         ],
         [
@@ -12870,58 +12870,58 @@
         ],
         [
           "2024-07-01",
-          3.3,
+          3.2,
           "A191RL1Q225SBEA",
-          3.3,
+          3.2,
           null
         ],
         [
           "2024-10-01",
-          1.9,
+          2.4,
           "A191RL1Q225SBEA",
-          1.9,
+          2.4,
           null
         ],
         [
           "2025-01-01",
-          -0.6,
+          0.1,
           "A191RL1Q225SBEA",
-          -0.6,
+          0.1,
           null
         ],
         [
           "2025-04-01",
-          3.8,
+          4.0,
           "A191RL1Q225SBEA",
-          3.8,
+          4.0,
           null
         ],
         [
           "2025-07-01",
-          4.4,
+          3.9,
           "A191RL1Q225SBEA",
-          4.4,
+          3.9,
           null
         ],
         [
           "2025-10-01",
-          0.5,
+          0.2,
           "A191RL1Q225SBEA",
-          0.5,
+          0.2,
           null
         ],
         [
           "2026-01-01",
-          2.1,
+          2.5,
           "A191RL1Q225SBEA",
-          2.1,
+          2.5,
           null
         ],
         [
           "2026-04-01",
-          1.5,
+          2.2,
           "A191RL1Q225SBEA",
-          1.5,
+          2.2,
           null
         ]
       ],
@@ -12932,7 +12932,7 @@
       "rawEnd": "2026-04-01",
       "provider": "FRED",
       "seriesId": "A191RL1Q225SBEA",
-      "retrievedAt": "2026-09-28T06:42:16+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-04-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=A191RL1Q225SBEA",
@@ -19560,7 +19560,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "CPIAUCSL",
-      "retrievedAt": "2026-09-28T06:42:16+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL",
@@ -25348,7 +25348,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "CPILFESL",
-      "retrievedAt": "2026-09-28T06:42:17+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPILFESL",
@@ -31960,7 +31960,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "WPSFD49207",
-      "retrievedAt": "2026-09-28T06:42:17+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WPSFD49207",
@@ -36325,7 +36325,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "WPSFD4131",
-      "retrievedAt": "2026-09-28T06:42:17+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WPSFD4131",
@@ -43714,7 +43714,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "PAYEMS",
-      "retrievedAt": "2026-09-28T06:42:17+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS",
@@ -51096,7 +51096,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "PAYEMS",
-      "retrievedAt": "2026-09-28T06:42:17+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS",
@@ -56721,7 +56721,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "M2SL",
-      "retrievedAt": "2026-09-28T06:42:18+00:00",
+      "retrievedAt": "2026-10-01T07:34:42+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=M2SL",
@@ -62808,7 +62808,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "FEDFUNDS",
-      "retrievedAt": "2026-09-28T06:42:17+00:00",
+      "retrievedAt": "2026-10-01T07:34:43+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
@@ -69000,7 +69000,7 @@
       "rawEnd": "2026-08-01",
       "provider": "FRED",
       "seriesId": "GS10",
-      "retrievedAt": "2026-09-28T06:42:18+00:00",
+      "retrievedAt": "2026-10-01T07:34:43+00:00",
       "status": "downloaded",
       "sourceObservationDate": "2026-08-01",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=GS10",
@@ -71011,23 +71011,30 @@
           "WALCL",
           6730912.0,
           null
+        ],
+        [
+          "2026-09-01",
+          6.747704,
+          "WALCL",
+          6747704.0,
+          null
         ]
       ],
       "step": 1,
       "skipped": 0,
       "gaps": [],
       "rawStart": "2002-12-01",
-      "rawEnd": "2026-08-01",
+      "rawEnd": "2026-09-01",
       "provider": "FRED",
       "seriesId": "WALCL",
-      "retrievedAt": "2026-09-28T06:42:18+00:00",
+      "retrievedAt": "2026-10-01T07:34:43+00:00",
       "status": "downloaded",
-      "sourceObservationDate": "2026-08-26",
+      "sourceObservationDate": "2026-09-23",
       "downloadUrl": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WALCL",
       "frequency": "Monthly"
     }
   ],
-  "latest": "2026-08-01",
+  "latest": "2026-09-01",
   "earliest": "1939-01-01",
-  "fingerprint": "c85e868642140ea2c5c11fe0476f5816b5707d901de5f7e1b2965d3badba2952"
+  "fingerprint": "57a97dd6f4a5faa40dfd42889875c44c303cfbab2a4f5da5054a0c63dfcf0557"
 }
