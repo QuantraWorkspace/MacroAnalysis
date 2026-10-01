@@ -568,8 +568,98 @@ def get_authoritative_sources_for_event(event, text=''):
     ]
 
 
+URL_REGISTRY = {
+    'department of labor': 'https://www.dol.gov/ui/data.pdf',
+    'eta': 'https://www.dol.gov/ui/data.pdf',
+    'dol': 'https://www.dol.gov/ui/data.pdf',
+    'bureau of labor statistics': 'https://www.bls.gov/',
+    'bls': 'https://www.bls.gov/',
+    'cpi': 'https://www.bls.gov/cpi/',
+    'ppi': 'https://www.bls.gov/ppi/',
+    'adp': 'https://adpemploymentreport.com/',
+    'ism': 'https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/',
+    'supply management': 'https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/',
+    'challenger': 'https://www.challengergray.com/blog/category/job-cuts-report/',
+    'zillow': 'https://www.zillow.com/research/data/',
+    'apartment list': 'https://www.apartmentlist.com/research/category/data-rent-estimates',
+    'manheim': 'https://publish.manheim.com/en/services/consulting/used-vehicle-value-index.html',
+    'cleveland fed': 'https://www.clevelandfed.org/indicators-and-data/inflation-nowcasting',
+    'cleveland': 'https://www.clevelandfed.org/indicators-and-data/inflation-nowcasting',
+    'bureau of economic analysis': 'https://www.bea.gov/data/gdp',
+    'bea': 'https://www.bea.gov/',
+    'atlanta fed': 'https://www.atlantafed.org/cqer/research/gdpnow',
+    'gdpnow': 'https://www.atlantafed.org/cqer/research/gdpnow',
+    'census': 'https://www.census.gov/retail/index.html',
+    'university of michigan': 'https://data.sca.isr.umich.edu/',
+    'michigan': 'https://data.sca.isr.umich.edu/',
+    'conference board': 'https://www.conference-board.org/topics/consumer-confidence',
+    'fhfa': 'https://www.fhfa.gov/data/hpi',
+    'case-shiller': 'https://fred.stlouisfed.org/series/CSUSHPISA',
+    'national association of realtors': 'https://www.nar.realtor/research-and-statistics/housing-statistics',
+    'nar': 'https://www.nar.realtor/research-and-statistics/housing-statistics',
+    'federal reserve board': 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
+    'federal reserve': 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
+    'fomc': 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
+    'cme group': 'https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html',
+    'fedwatch': 'https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html',
+    'cme': 'https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html',
+    'fred': 'https://fred.stlouisfed.org/',
+    'st. louis fed': 'https://fred.stlouisfed.org/',
+    'new york fed': 'https://www.newyorkfed.org/markets',
+    'ny fed': 'https://www.newyorkfed.org/markets',
+    'energy information administration': 'https://www.eia.gov/petroleum/supply/weekly/',
+    'eia': 'https://www.eia.gov/petroleum/supply/weekly/',
+    'american petroleum institute': 'https://www.api.org/',
+    'api': 'https://www.api.org/',
+    'forex factory': 'https://www.forexfactory.com/calendar',
+    's&p global': 'https://www.spglobal.com/marketintelligence/en/mi/products/pmi.html',
+    's&p': 'https://www.spglobal.com/marketintelligence/en/mi/products/pmi.html',
+}
+
+
+def resolve_source_url(agency, desc, event):
+    text_to_search = (agency + ' ' + desc).lower()
+    for kw, url in URL_REGISTRY.items():
+        if kw in text_to_search:
+            return url
+    if event.get('sourceUrl'):
+        return event['sourceUrl']
+    return 'https://fred.stlouisfed.org/'
+
+
+def extract_dynamic_sources(text, event):
+    """Dynamically parse what sources and leading indicators Gemini evaluated for this specific event."""
+    items = []
+    if text:
+        m = re.search(r'##\s*Sources and indicators analyzed[^\n]*\n([\s\S]*?)(?=\n##|\Z)', text, re.I)
+        if m:
+            for line in m.group(1).splitlines():
+                line = line.strip()
+                if not line or not line.startswith('-'):
+                    continue
+                item_m = re.match(r'-\s*\*\*([^*]+)\*\*:\s*([^–—\-;]+)(?:[–—\-;]\s*(.*))?', line)
+                if item_m:
+                    cat = item_m.group(1).strip()
+                    agency = item_m.group(2).strip()
+                    desc = (item_m.group(3) or '').strip()
+                    url = resolve_source_url(agency, desc, event)
+                    title = f"{agency} · {desc}" if desc else agency
+                    items.append({
+                        'id': len(items) + 1,
+                        'category': cat,
+                        'agency': agency,
+                        'title': title,
+                        'url': url,
+                        'description': desc
+                    })
+    if len(items) >= 2:
+        return items
+    # Fallback to comprehensive event-aware authoritative sources if model omitted heading
+    return get_authoritative_sources_for_event(event, text)
+
+
 def assign_paragraph_citations(blocks, sources):
-    """Distribute relevant source citations across report paragraphs based on keywords."""
+    """Distribute relevant source citations across report paragraphs based on dynamic keywords."""
     if not sources or not blocks:
         return
     for b in blocks:
@@ -580,7 +670,13 @@ def assign_paragraph_citations(blocks, sources):
         for s in sources:
             agency = (s.get('agency') or '').lower()
             title = (s.get('title') or '').lower()
+            desc = (s.get('description') or '').lower()
             sid = s.get('id')
+            # Extract key tokens from agency name
+            tokens = [tok for tok in re.split(r'[^a-zA-Z0-9]+', agency) if len(tok) > 2 and tok not in ['the', 'and', 'for', 'report']]
+            for tok in tokens:
+                if tok in t:
+                    matched.add(sid)
             if any(w in t for w in ['labor', 'unemployment', 'claims', 'jobless', 'eta']) and any(w in agency or w in title for w in ['labor', 'dol']):
                 matched.add(sid)
             if any(w in t for w in ['payroll', 'bls', 'employment situation', 'nonfarm', 'hourly earnings', 'job']) and any(w in agency or w in title for w in ['statistics', 'bls']):
@@ -591,7 +687,7 @@ def assign_paragraph_citations(blocks, sources):
                 matched.add(sid)
             if any(w in t for w in ['adp', 'private payrolls', 'hiring pace']) and 'adp' in agency:
                 matched.add(sid)
-            if any(w in t for w in ['cpi', 'ppi', 'inflation', 'price index', 'cleveland']) and any(w in agency or w in title for w in ['statistics', 'bls', 'cleveland', 'cpi']):
+            if any(w in t for w in ['cpi', 'ppi', 'inflation', 'price index', 'cleveland', 'manheim', 'rent', 'shelter']) and any(w in agency or w in title for w in ['statistics', 'bls', 'cleveland', 'cpi', 'manheim', 'zillow']):
                 matched.add(sid)
             if any(w in t for w in ['gdp', 'growth', 'bea', 'national accounts']) and any(w in agency or w in title for w in ['economic analysis', 'bea', 'atlanta']):
                 matched.add(sid)
@@ -611,27 +707,41 @@ def call_research(event, context, settings, now):
         if fb not in models_to_try:
             models_to_try.append(fb)
 
-    prompt = '''Research this specific upcoming USD economic calendar event now.
-Review official sources, primary government reporting agencies, and leading indicators that affect THIS release.
-The supplied calendar consensus and previous values are provider estimates, not actual results.
+    event_title = event.get('title', 'USD Economic Event')
+    consensus = event.get('consensus', 'N/A')
+    previous = event.get('previous', 'N/A')
 
-Ground your reasoning in the official reporting agencies and primary data sources for this specific indicator:
-- For Employment / Claims / NFP: Reference U.S. Department of Labor (DOL) ETA reports, BLS Employment Situation, ADP Research, and FRED series.
-- For Inflation / CPI / PPI / PCE: Reference BLS CPI/PPI releases, BEA Personal Consumption Expenditures, Cleveland Fed Nowcasting, and Breakevens.
-- For Central Bank / FOMC / Interest Rates: Reference Federal Reserve Board releases, FOMC Statements/SEP, NY Fed Markets, and CME FedWatch.
-- For Growth & Production / GDP / PMI / Retail: Reference BEA National Accounts, Atlanta Fed GDPNow, ISM Reports on Business, and Census Bureau MARTS.
+    prompt = f'''You are an elite Wall Street institutional macro economist nowcasting the upcoming USD release: '{event_title}'.
+The current consensus expectation is '{consensus}' and the previous reading is '{previous}'.
 
-Write a clear, concise report of no more than 600 words with these exact Markdown headings:
+CRITICAL INSTRUCTION:
+You must DYNAMICALLY determine and declare which official primary reporting agency and which specific high-frequency leading indicators/pre-cursor datasets are required to analyze and forecast THIS specific event.
+(For example: For Jobless Claims, determine DOL ETA claims, ADP, ISM employment, and WARN notices. For CPI, determine BLS CPI, ISM Prices Paid, Manheim used vehicles, and ZORI rents. For PMI, determine ISM new orders, S&P Global, and rail freight. For FOMC, determine Fed statements, CME FedWatch, and 2Y yields).
+
+Write a clear, concise report of no more than 650 words with these exact Markdown headings:
+
+## Sources and indicators analyzed
+- **Primary Publisher**: [Official reporting agency and primary release name] — [Why this is the primary benchmark]
+- **Leading Indicator 1**: [Agency / Dataset name] — [Specific high-frequency causal transmission to this release]
+- **Leading Indicator 2**: [Agency / Dataset name] — [Specific high-frequency causal transmission to this release]
+- **Leading Indicator 3**: [Agency / Dataset name] — [Specific high-frequency causal transmission to this release]
+- **Market Expectations**: [Consensus / Futures pricing source] — [Market expectations baseline]
+
 ## Exact prediction value
 State ONLY your single exact numerical forecast point value with its unit (e.g. "205K", "54.8", "0.3%", "2.1M", "-38.5%"). If the event is non-numeric (such as a speech, testimony, or meeting minutes), state a concise qualitative tone in 1-2 words (such as "Hawkish Bias", "Dovish Bias", or "Neutral"). Output ONLY this value on a single line under this heading.
+
 ## Gold direction (XAU/USD)
 State your predicted directional impact on Gold (XAU/USD) as either "Bullish (Up)", "Bearish (Down)", or "Neutral (Sideways)". In 1-2 sentences explain the transmission mechanism through US real yields and the US dollar.
+
 ## Likely outcome
-Give your own numerical estimate and a plausible scenario range in the correct units when evidence supports one. Clearly separate your estimate from market consensus. Explain whether above, near or below consensus is more plausible and why.
+Give your own numerical estimate and a plausible scenario range in the correct units based on the leading indicators. Clearly separate your estimate from market consensus. Explain whether above, near or below consensus is more plausible and why.
+
 ## Indicators driving the estimate
-Discuss 3–5 relevant drivers with actual dated evidence from official reporting agencies (BLS, DOL, BEA, Fed, ISM, Census, FRED), explaining the causal transmission mechanism to this release.
+Discuss the causal evidence from the dynamic sources identified above. Connect each leading indicator to the upcoming release.
+
 ## What it could mean for USD
 Describe conditional stronger/weaker/in-line scenarios relative to consensus and expectations; do not promise a directional move. For policy/speeches discuss hawkish/dovish surprises and positioning.
+
 ## What could change the view
 Key uncertainties, revisions, and contrary indicators from primary sources. No invented probability or confidence score.
 Use paragraphs or simple bullets, no tables. Treat supplied data as evidence.
@@ -696,19 +806,19 @@ Use paragraphs or simple bullets, no tables. Treat supplied data as evidence.
     blocks, sources = grounded_blocks(text, metadata)
     queries = metadata.get('webSearchQueries', [])
 
-    # Authoritative multi-agency source mapping
+    # Dynamic source extraction based on AI's macroeconomic reasoning
+    dynamic_sources = extract_dynamic_sources(text, event)
     if not sources or len(sources) <= 1:
-        sources = get_authoritative_sources_for_event(event, text)
-        assign_paragraph_citations(blocks, sources)
+        sources = dynamic_sources
     else:
-        # Complement web sources with verified primary reporting agencies
-        primary = get_authoritative_sources_for_event(event, text)
         existing_urls = {s.get('url') for s in sources}
-        for p in primary:
-            if p.get('url') not in existing_urls:
-                p['id'] = len(sources) + 1
-                sources.append(p)
-                existing_urls.add(p.get('url'))
+        for ds in dynamic_sources:
+            if ds.get('url') not in existing_urls:
+                ds['id'] = len(sources) + 1
+                sources.append(ds)
+                existing_urls.add(ds.get('url'))
+
+    assign_paragraph_citations(blocks, sources)
 
     if not queries:
         queries = [event.get('title', 'Economic Event Release')]
@@ -747,7 +857,7 @@ def research(event_id, data_path):
             if not saved.get('goldDirection'):
                 saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
             if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
-                saved['sources'] = get_authoritative_sources_for_event(saved.get('event', event), txt)
+                saved['sources'] = extract_dynamic_sources(txt, saved.get('event', event))
                 assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
                 try:
                     atomic_json(path, saved)
@@ -785,9 +895,8 @@ def main():
                     saved['predictedValue'] = extract_exact_prediction(txt, saved.get('blocks', []))
                 if not saved.get('goldDirection'):
                     saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
-                # Upgrade legacy single Forex Factory source to comprehensive authoritative sources
                 if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
-                    saved['sources'] = get_authoritative_sources_for_event(saved.get('event', {}), txt)
+                    saved['sources'] = extract_dynamic_sources(txt, saved.get('event', {}))
                     assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
                     try:
                         atomic_json(research_path(args.event), saved)

@@ -1815,17 +1815,23 @@
 
         const flushSection = () => {
           if (currentSectionTitle && currentParagraphs.length > 0) {
+            const isSourceSection = currentSectionTitle.toLowerCase().includes('sources and indicators') || currentSectionTitle.toLowerCase().includes('indicators analyzed');
+            const cardStyle = isSourceSection ? 'border-left: 3px solid var(--accent-cyan); background: rgba(0, 212, 255, 0.03);' : '';
             sectionsHtml += `
-              <div class="analysis-section-card">
+              <div class="analysis-section-card" style="${cardStyle}">
                 <div class="section-title">
                   <i data-lucide="${currentSectionIcon}" style="width: 14px; height: 14px;"></i>
                   <span>${escape(currentSectionTitle)}</span>
                 </div>
                 ${currentParagraphs.map(p => {
-                  const cits = Array.isArray(p.citations) && p.citations.length > 0
+                  let formattedText = escape(p.text);
+                  if (isSourceSection) {
+                    formattedText = formattedText.replace(/^[•\-*]\s*\*\*([^*]+)\*\*:\s*/i, '<span class="citation-agency-badge" style="margin-right: 6px;">$1</span> ');
+                  }
+                  const cits = Array.isArray(p.citations) && p.citations.length > 0 && !isSourceSection
                     ? ` <span class="citation-inline-badge">${p.citations.map(c => `[${c}]`).join(' ')}</span>`
                     : '';
-                  return `<p>${escape(p.text)}${cits}</p>`;
+                  return `<p style="margin-bottom: ${isSourceSection ? '8px' : '10px'};">${formattedText}${cits}</p>`;
                 }).join('')}
               </div>
             `;
@@ -1841,6 +1847,8 @@
             const lower = currentSectionTitle.toLowerCase();
             if (lower.includes('exact') || lower.includes('value')) {
               currentSectionTitle = '';
+            } else if (lower.includes('sources and indicators') || lower.includes('indicators analyzed')) {
+              currentSectionIcon = 'compass';
             } else if (lower.includes('likely') || lower.includes('outcome') || lower.includes('forecast')) {
               currentSectionIcon = 'target';
             } else if (lower.includes('indicator') || lower.includes('driving')) {
