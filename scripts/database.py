@@ -140,6 +140,12 @@ def init_db(db_path=None):
             value TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS macro_snapshots (
+            id TEXT PRIMARY KEY,
+            payload_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         """)
         conn.commit()
 
@@ -483,6 +489,81 @@ def sync_macro_series_to_db(data_payload, db_path=None):
     return total_obs
 
 
+def save_macro_snapshot(snapshot_id, payload, db_path=None):
+    """Store complete macro dataset snapshot and sync observations into SQLite."""
+    if not payload:
+        return
+    now_iso = datetime.now(timezone.utc).isoformat()
+    payload_str = json.dumps(payload, separators=(',', ':')) if not isinstance(payload, str) else payload
+    with get_connection(db_path) as conn:
+        conn.execute("""
+        INSERT INTO macro_snapshots (id, payload_json, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            payload_json=excluded.payload_json,
+            updated_at=excluded.updated_at
+        """, (snapshot_id, payload_str, now_iso))
+        conn.commit()
+
+    if isinstance(payload, dict) and 'series' in payload:
+        try:
+            sync_macro_series_to_db(payload, db_path=db_path)
+        except Exception:
+            pass
+
+
+def get_macro_snapshot(snapshot_id='current', db_path=None):
+    """Retrieve full macro dataset snapshot directly from SQLite."""
+    with get_connection(db_path) as conn:
+        row = conn.execute("SELECT payload_json FROM macro_snapshots WHERE id = ?", (snapshot_id,)).fetchone()
+        if row:
+            try:
+                return json.loads(row['payload_json'])
+            except Exception:
+                return None
+    return None
+
+
+def get_user_setting(key, db_path=None):
+    """Retrieve user setting from SQLite."""
+    with get_connection(db_path) as conn:
+        row = conn.execute("SELECT value FROM user_settings WHERE key = ?", (key,)).fetchone()
+        if row:
+            try:
+                return json.loads(row['value'])
+            except Exception:
+                return row['value']
+    return None
+
+
+def save_user_setting(key, value, db_path=None):
+    """Save user setting in SQLite."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    val_str = json.dumps(value) if not isinstance(value, str) else value
+    with get_connection(db_path) as conn:
+        conn.execute("""
+        INSERT INTO user_settings (key, value, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET
+            value=excluded.value,
+            updated_at=excluded.updated_at
+        """, (key, val_str, now_iso))
+        conn.commit()
+
+
+def get_all_user_settings(db_path=None):
+    """Retrieve all user settings from SQLite."""
+    with get_connection(db_path) as conn:
+        rows = conn.execute("SELECT key, value FROM user_settings").fetchall()
+        settings = {}
+        for r in rows:
+            try:
+                settings[r['key']] = json.loads(r['value'])
+            except Exception:
+                settings[r['key']] = r['value']
+        return settings
+
+
 def checkpoint_db(db_path=None):
     """Flush WAL write buffer into the main SQLite database file."""
     with get_connection(db_path) as conn:
@@ -500,14 +581,18 @@ def migrate_existing_data(db_path=None):
     count_forecasts = 0
     count_observations = 0
 
-    # 1. Migrate Macro Series & Observations
-    data_file = ROOT / 'electron' / 'ui' / 'data.json'
-    if data_file.exists():
-        try:
-            data_json = json.loads(data_file.read_text(encoding='utf-8'))
-            count_observations = sync_macro_series_to_db(data_json, db_path=db_path)
-        except Exception as e:
-            print(f"[Migration] Note: data.json series migration skipped: {e}")
+    # 1. Migrate Macro Series & Snapshots
+    for sid, rel_path in [('current', ROOT / 'electron' / 'ui' / 'current.json'),
+                         ('current_data', ROOT / 'electron' / 'ui' / 'data.json'),
+                         ('archive', ROOT / 'electron' / 'ui' / 'archive.json')]:
+        if rel_path.exists():
+            try:
+                data_json = json.loads(rel_path.read_text(encoding='utf-8'))
+                save_macro_snapshot(sid, data_json, db_path=db_path)
+                if sid == 'current':
+                    count_observations = sync_macro_series_to_db(data_json, db_path=db_path)
+            except Exception as e:
+                print(f"[Migration] Note: {rel_path.name} migration skipped: {e}")
 
     # 2. Migrate Calendar
     cal_file = ROOT / '.local' / 'calendar' / 'calendar.json'
@@ -565,6 +650,51 @@ def migrate_existing_data(db_path=None):
 
 
 if __name__ == '__main__':
+    import sys
+    if len(sys.argv) > 1:
+        cmd = sys.argv[1]
+        if cmd == 'get-macro-snapshot':
+            sid = sys.argv[2] if len(sys.argv) > 2 else 'current'
+            res = get_macro_snapshot(sid)
+            print(json.dumps(res) if res else '{}')
+            sys.exit(0)
+        elif cmd == 'save-macro-snapshot':
+            sid = sys.argv[2] if len(sys.argv) > 2 else 'current'
+            raw = sys.stdin.read()
+            if raw:
+                try:
+                    payload = json.loads(raw)
+                    save_macro_snapshot(sid, payload)
+                    checkpoint_db()
+                    print(json.dumps({"success": True}))
+                except Exception as e:
+                    print(json.dumps({"success": False, "error": str(e)}))
+            sys.exit(0)
+        elif cmd == 'get-forecast':
+            res = get_latest_forecast_run()
+            print(json.dumps(res) if res else '{}')
+            sys.exit(0)
+        elif cmd == 'get-setting':
+            key = sys.argv[2] if len(sys.argv) > 2 else ''
+            res = get_user_setting(key)
+            print(json.dumps(res))
+            sys.exit(0)
+        elif cmd == 'save-setting':
+            key = sys.argv[2] if len(sys.argv) > 2 else ''
+            val = sys.argv[3] if len(sys.argv) > 3 else ''
+            save_user_setting(key, val)
+            checkpoint_db()
+            print(json.dumps({"success": True}))
+            sys.exit(0)
+        elif cmd == 'get-all-settings':
+            res = get_all_user_settings()
+            print(json.dumps(res))
+            sys.exit(0)
+        elif cmd == 'migrate':
+            stats = migrate_existing_data()
+            print(json.dumps(stats))
+            sys.exit(0)
+
     print(f"Initializing Quantra SQLite Database at: {DB_PATH}")
     stats = migrate_existing_data()
     print(f"Migration completed successfully! Ingested into {DB_PATH}:")

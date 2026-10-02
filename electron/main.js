@@ -7,6 +7,18 @@ const { exec, execFile } = require('child_process');
 const { promisify } = require('util');
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
+async function dbCommand(action, ...args) {
+    try {
+        const scriptPath = path.join(__dirname, '..', 'scripts', 'database.py');
+        const fullArgs = [scriptPath, action, ...args];
+        const { stdout } = await execFileAsync('python3', fullArgs, { timeout: 30000, maxBuffer: 10000000 });
+        return JSON.parse(stdout);
+    }
+    catch (err) {
+        console.error(`[DB Command ${action} Error]:`, err);
+        return null;
+    }
+}
 async function calendarCommand(action, eventId) {
     if (action !== 'calendar' && (typeof eventId !== 'string' || !/^[a-f0-9]{24}$/.test(eventId)))
         return { error: 'Invalid calendar event.' };
@@ -203,8 +215,17 @@ function createWindow() {
 }
 // Setup IPC handlers
 function registerIpcHandlers() {
-    // Read macro data from local disk
+    // Read macro data (prioritizing SQLite quantra.db)
     ipcMain.handle('macro:get-data', async () => {
+        try {
+            const dbData = await dbCommand('get-macro-snapshot', 'current');
+            if (dbData && dbData.series && dbData.series.length > 0) {
+                return dbData;
+            }
+        }
+        catch (e) {
+            console.warn('[IPC] SQLite snapshot query error, falling back:', e);
+        }
         ensureDataFile();
         const filePath = getDataFilePath();
         try {
@@ -213,7 +234,6 @@ function registerIpcHandlers() {
         }
         catch (err) {
             console.error('[IPC] Failed to read macro data:', err);
-            // Fallback
             const fallback = path.join(__dirname, 'ui', 'current.json');
             if (fs.existsSync(fallback)) {
                 return JSON.parse(fs.readFileSync(fallback, 'utf-8'));
@@ -221,8 +241,19 @@ function registerIpcHandlers() {
             throw err;
         }
     });
-    // Save macro data to local disk
+    // Save macro data to SQLite and local disk
     ipcMain.handle('macro:save-data', async (_event, payload) => {
+        try {
+            const scriptPath = path.join(__dirname, '..', 'scripts', 'database.py');
+            const child = exec(`python3 "${scriptPath}" save-macro-snapshot current`);
+            if (child.stdin) {
+                child.stdin.write(JSON.stringify(payload));
+                child.stdin.end();
+            }
+        }
+        catch (e) {
+            console.warn('[IPC] Note saving macro snapshot to SQLite:', e);
+        }
         try {
             const filePath = getDataFilePath();
             fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
@@ -237,14 +268,30 @@ function registerIpcHandlers() {
         try {
             console.log('[FRED] Refreshing benchmark series directly...');
             const foreign = await refreshForeignBenchmarks();
-            // Merge into local current_macro_data.json
-            ensureDataFile();
-            const filePath = getDataFilePath();
-            const raw = fs.readFileSync(filePath, 'utf-8');
-            const data = JSON.parse(raw);
+            // Merge into SQLite and local storage
+            let data = await dbCommand('get-macro-snapshot', 'current');
+            if (!data || !data.series) {
+                ensureDataFile();
+                const filePath = getDataFilePath();
+                const raw = fs.readFileSync(filePath, 'utf-8');
+                data = JSON.parse(raw);
+            }
             data.foreignBenchmarks = foreign;
             data.refreshedAt = new Date().toISOString();
-            fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+            try {
+                const scriptPath = path.join(__dirname, '..', 'scripts', 'database.py');
+                const child = exec(`python3 "${scriptPath}" save-macro-snapshot current`);
+                if (child.stdin) {
+                    child.stdin.write(JSON.stringify(data));
+                    child.stdin.end();
+                }
+            }
+            catch { }
+            try {
+                const filePath = getDataFilePath();
+                fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+            }
+            catch { }
             // Also trigger python refresh if available and python script exists
             const pyScript = path.join(__dirname, '..', 'scripts', 'live_data.py');
             if (fs.existsSync(pyScript)) {
@@ -266,8 +313,17 @@ function registerIpcHandlers() {
     ipcMain.handle('macro:get-calendar', () => calendarCommand('calendar'));
     ipcMain.handle('macro:get-event-research', (_event, eventId) => calendarCommand('saved', eventId));
     ipcMain.handle('macro:research-event', (_event, eventId) => calendarCommand('research', eventId));
-    // Get forecast
+    // Get forecast from SQLite quantra.db
     ipcMain.handle('macro:get-forecast', async () => {
+        try {
+            const dbForecast = await dbCommand('get-forecast');
+            if (dbForecast && dbForecast.predictions) {
+                return dbForecast;
+            }
+        }
+        catch (e) {
+            console.warn('[IPC] SQLite forecast query error:', e);
+        }
         const fPath = getForecastFilePath();
         if (fs.existsSync(fPath)) {
             try {
@@ -280,17 +336,18 @@ function registerIpcHandlers() {
         }
         return null;
     });
-    // Generate forecast using python script or Intelligent Engine API
+    // Generate forecast using python script with SQLite source
     ipcMain.handle('macro:generate-forecast', async () => {
         try {
-            const scriptPath = path.join(__dirname, '..', 'scripts', 'forecast.py');
-            const dataPath = getDataFilePath();
             const { stdout, stderr } = await execAsync(`python3 -c "
-import json, sys
+import json, sys, os
 sys.path.append('${path.join(__dirname, '..', 'scripts')}')
+from database import get_macro_snapshot
 from forecast import generate
-with open('${dataPath}') as f:
-    data = json.load(f)
+data = get_macro_snapshot('current')
+if not data:
+    with open('${getDataFilePath()}') as f:
+        data = json.load(f)
 res = generate(data)
 print(json.dumps(res))
 "`);
@@ -299,8 +356,10 @@ print(json.dumps(res))
             }
             const lines = stdout.trim().split('\n');
             const result = JSON.parse(lines[lines.length - 1]);
-            // Save to local forecast file
-            fs.writeFileSync(getForecastFilePath(), JSON.stringify(result, null, 2), 'utf-8');
+            try {
+                fs.writeFileSync(getForecastFilePath(), JSON.stringify(result, null, 2), 'utf-8');
+            }
+            catch { }
             return { success: true, forecast: result };
         }
         catch (err) {

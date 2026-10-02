@@ -13,6 +13,13 @@ TOKEN=secrets.token_urlsafe(32)
 LOCK=threading.Lock()
 
 def current():
+    try:
+        from database import get_macro_snapshot
+        data = get_macro_snapshot('current')
+        if data:
+            return data
+    except Exception:
+        pass
     path=OUT/'current.json'
     return json.loads(path.read_text()) if path.exists() else json.loads((OUT/'data.json').read_text())
 
@@ -54,8 +61,15 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/data':
             return self.reply(current())
         if path=='/api/forecast':
-            f=OUT/'forecast.json'
-            result=json.loads(f.read_text()) if f.exists() else None
+            result = None
+            try:
+                from database import get_latest_forecast_run
+                result = get_latest_forecast_run()
+            except Exception:
+                pass
+            if not result:
+                f=OUT/'forecast.json'
+                result=json.loads(f.read_text()) if f.exists() else None
             # Prompt inputs are public macro data, but the browser only needs results.
             if result:
                 result.pop('input',None)

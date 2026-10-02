@@ -57,15 +57,14 @@ def build_archive():
 
 def render(payload):
     OUT.mkdir(exist_ok=True)
-    (OUT / "data.json").write_text(json.dumps(payload, indent=2))
     html = (OUT / "template.html").read_text().replace("/*__DATA__*/", json.dumps(payload, separators=(",", ":")).replace("<", "\\u003c"))
     html = html.replace("/*__STYLE__*/", (OUT / "style.css").read_text()).replace("/*__SCRIPT__*/", (OUT / "app.js").read_text())
     temp = OUT / "index.html.tmp"
     temp.write_text(html)
     temp.replace(OUT / "index.html")
     try:
-        from database import sync_macro_series_to_db, checkpoint_db
-        sync_macro_series_to_db(payload)
+        from database import save_macro_snapshot, checkpoint_db
+        save_macro_snapshot('current', payload)
         checkpoint_db()
     except Exception:
         pass
@@ -73,7 +72,27 @@ def render(payload):
 
 if __name__ == "__main__":
     import sys
+    try:
+        from database import get_macro_snapshot, save_macro_snapshot, checkpoint_db
+        db_current = get_macro_snapshot('current')
+    except Exception:
+        db_current = None
+
     archive = build_archive()
-    (OUT / "archive.json").write_text(json.dumps(archive))
-    current = OUT / "current.json"
-    render(json.loads(current.read_text()) if current.exists() and "--archive" not in sys.argv else archive)
+    try:
+        from database import save_macro_snapshot, checkpoint_db
+        save_macro_snapshot('archive', archive)
+        checkpoint_db()
+    except Exception:
+        pass
+
+    if "--archive" in sys.argv or not db_current:
+        current_file = OUT / "current.json"
+        if "--archive" not in sys.argv and current_file.exists():
+            payload = json.loads(current_file.read_text())
+        else:
+            payload = archive
+    else:
+        payload = db_current
+
+    render(payload)

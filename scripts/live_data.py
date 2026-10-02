@@ -127,8 +127,12 @@ def transformed(old, source, series_id, transform):
 
 def refresh():
     archive = build_archive()
-    atomic_json(OUT/'archive.json', archive)
-    prior = json.loads((OUT/'current.json').read_text()) if (OUT/'current.json').exists() else archive
+    try:
+        from database import get_macro_snapshot, save_macro_snapshot, checkpoint_db
+        save_macro_snapshot('archive', archive)
+        prior = get_macro_snapshot('current') or (json.loads((OUT/'current.json').read_text()) if (OUT/'current.json').exists() else archive)
+    except Exception:
+        prior = json.loads((OUT/'current.json').read_text()) if (OUT/'current.json').exists() else archive
     old = {s['id']:s for s in prior['series']}
     archive_by_id = {s['id']:s for s in archive['series']}
     downloads, errors = {}, {}
@@ -171,7 +175,12 @@ def refresh():
                  refreshedAt=stamp(), errors=errors, series=result,
                  latest=max(s['points'][-1][0] for s in result), earliest=min(s['points'][0][0] for s in result))
     payload['fingerprint']=fingerprint(payload)
-    atomic_json(OUT/'current.json',payload)
+    try:
+        from database import save_macro_snapshot, checkpoint_db
+        save_macro_snapshot('current', payload)
+        checkpoint_db()
+    except Exception:
+        pass
     render(payload)
     return payload
 
