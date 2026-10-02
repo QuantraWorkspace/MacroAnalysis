@@ -228,37 +228,31 @@ a:hover {
 .brand-section {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.brand-logo-wrap {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  text-decoration: none;
 }
 
 .brand-glyph {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-sm);
   background: linear-gradient(135deg, #00d2ff 0%, #3b82f6 50%, #8b5cf6 100%);
   display: grid;
   place-items: center;
-  box-shadow: 0 0 14px var(--accent-cyan-glow);
+  box-shadow: 0 0 12px var(--accent-cyan-glow);
   position: relative;
   flex-shrink: 0;
 }
 
 .brand-glyph svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   fill: #ffffff;
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
+  line-height: 1.15;
 }
 
 .brand-title {
@@ -267,13 +261,10 @@ a:hover {
   letter-spacing: 1.2px;
   color: var(--text-highlight);
   text-transform: uppercase;
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .brand-tag {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.8px;
   color: var(--accent-cyan);
@@ -284,26 +275,28 @@ a:hover {
 /* Nav Tabs Segmented Control */
 .nav-tabs {
   display: flex;
-  gap: 2px;
+  gap: 3px;
   background: var(--bg-inset);
   padding: 3px;
-  border-radius: var(--radius-md);
+  border-radius: 9px;
   border: 1px solid var(--border);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .nav-tab-btn {
   background: transparent;
-  border: 0;
+  border: 1px solid transparent;
   color: var(--text-secondary);
   padding: 6px 14px;
   font-size: 12px;
-  font-weight: 600;
-  border-radius: var(--radius-sm);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border-radius: 6px;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   position: relative;
+  transition: all 0.15s ease;
 }
 
 .nav-tab-btn .tab-hotkey {
@@ -325,8 +318,21 @@ a:hover {
 .nav-tab-btn.active {
   background: var(--bg-card-solid);
   color: var(--text-highlight);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+  border: 1px solid var(--border-hover);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.nav-tab-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 20%;
+  right: 20%;
+  height: 2px;
+  background: var(--accent-cyan);
+  border-radius: 2px;
+  box-shadow: 0 0 6px var(--accent-cyan-glow);
 }
 
 .nav-tab-btn.active .tab-hotkey {
@@ -344,29 +350,39 @@ a:hover {
 .world-clocks {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: var(--text-muted);
-  padding: 4px 10px;
+  padding: 5px 12px;
   background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
 
 .clock-item {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+}
+
+.clock-item:not(:last-child)::after {
+  content: '·';
+  color: var(--border-hover);
+  margin-left: 6px;
 }
 
 .clock-item strong {
-  color: var(--text-secondary);
-  font-weight: 600;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .clock-item .time-val {
   color: var(--text-main);
+  font-weight: 600;
 }
 
 .status-beacon {
@@ -564,6 +580,14 @@ main {
 
 .panel-body {
   padding: 20px;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  position: relative;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* --------------------------------------------------------------------------
@@ -1153,196 +1177,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   gap: 6px;
 }
 
-/* --------------------------------------------------------------------------
-   VIEW 3: KELLY RISK SIZER & POSITION CALCULATOR
-   -------------------------------------------------------------------------- */
-.kelly-grid {
-  display: grid;
-  grid-template-columns: 380px 1fr;
-  gap: 22px;
-  align-items: start;
-}
 
-.kelly-form {
-  background: var(--bg-card);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-shadow: var(--shadow-md);
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.form-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.form-label-row label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-highlight);
-}
-
-.form-val-display {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--accent-cyan);
-}
-
-.form-input-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.form-input-wrap input[type="number"] {
-  background: var(--bg-inset);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-highlight);
-  width: 110px;
-  flex-shrink: 0;
-}
-
-.form-input-wrap input[type="range"] {
-  flex: 1;
-}
-
-.kelly-form select {
-  background: var(--bg-inset);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-main);
-  cursor: pointer;
-}
-
-.form-help {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.kelly-results {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.kelly-metric-strip {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.kelly-box {
-  background: var(--bg-card);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  box-shadow: var(--shadow-sm);
-}
-
-.kelly-box.highlight {
-  border-color: var(--accent-cyan-border);
-  background: linear-gradient(180deg, var(--accent-cyan-bg) 0%, var(--bg-card) 100%);
-}
-
-.kelly-box-title {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--text-muted);
-}
-
-.kelly-box-num {
-  font-family: var(--font-mono);
-  font-size: 24px;
-  font-weight: 800;
-  color: var(--text-highlight);
-  margin: 4px 0;
-}
-
-.kelly-box-desc {
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-/* Dynamic Monte Carlo Simulation Canvas */
-.kelly-simulation-panel {
-  background: var(--bg-card);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  padding: 20px;
-  box-shadow: var(--shadow-md);
-}
-
-.kelly-sim-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.kelly-sim-chart-wrap {
-  width: 100%;
-  height: 200px;
-  background: var(--bg-inset);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  position: relative;
-}
-
-.kelly-explanation {
-  background: var(--bg-card);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border-card);
-  border-radius: var(--radius-lg);
-  padding: 20px;
-  box-shadow: var(--shadow-sm);
-}
-
-.kelly-explanation h4 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-highlight);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.kelly-explanation p {
-  font-size: 12px;
-  color: var(--text-secondary);
-  line-height: 1.6;
-  margin-bottom: 8px;
-}
 
 /* --------------------------------------------------------------------------
    VIEW 4: INDICATOR MONITOR & OBSERVATORY
@@ -1620,7 +1455,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 /* --------------------------------------------------------------------------
-   VIEW 5: GLOBAL ECONOMIC CALENDAR
+   VIEW 5: GLOBAL ECONOMIC CALENDAR WORKSTATION
    -------------------------------------------------------------------------- */
 .calendar-toolbar {
   display: flex;
@@ -1640,18 +1475,173 @@ input[type="range"]::-webkit-slider-thumb:hover {
   flex-wrap: wrap;
 }
 
+/* Dedicated Calendar Workstation Table */
+.cal-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.cal-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.cal-table th {
+  padding: 10px 14px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-inset);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+
+.cal-row {
+  transition: background 0.12s ease;
+}
+
+.cal-row:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+[data-theme="light"] .cal-row:hover {
+  background: rgba(15, 23, 42, 0.02);
+}
+
+.cal-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+  font-size: 12.5px;
+}
+
+/* Cell Specifics */
+.cal-cell-datetime {
+  white-space: nowrap;
+}
+
+.cal-date-label {
+  font-weight: 600;
+  color: var(--text-highlight);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.cal-time-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.cal-countdown-soon {
+  font-size: 9.5px;
+  color: var(--accent-cyan);
+  font-weight: 700;
+  font-family: var(--font-mono);
+  background: var(--accent-cyan-bg);
+  border: 1px solid var(--accent-cyan-border);
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+  animation: pulseBeacon 2s infinite;
+}
+
+.cal-countdown-later {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.cal-countdown-released {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  font-style: italic;
+  font-family: var(--font-mono);
+}
+
+.cal-cell-event {
+  min-width: 220px;
+}
+
+.cal-event-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-highlight);
+  text-decoration: none;
+  line-height: 1.35;
+  display: inline-block;
+  transition: color 0.15s ease;
+}
+
+.cal-event-title:hover {
+  color: var(--accent-cyan);
+  text-decoration: none;
+}
+
+.cal-event-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.cal-currency-tag {
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 5px;
+  border-radius: 3px;
+  letter-spacing: 0.03em;
+}
+
+[data-theme="light"] .cal-currency-tag {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+.cal-event-id {
+  opacity: 0.8;
+}
+
+/* Impact Badges */
 .impact-badge-high {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--bearish);
   background: var(--bearish-bg);
   border: 1px solid var(--bearish-border);
-  font-weight: 800;
+  font-weight: 700;
   padding: 2px 7px;
   border-radius: 4px;
   font-size: 10px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .impact-badge-med {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--neutral);
   background: var(--neutral-bg);
   border: 1px solid var(--neutral-border);
@@ -1659,57 +1649,62 @@ input[type="range"]::-webkit-slider-thumb:hover {
   padding: 2px 7px;
   border-radius: 4px;
   font-size: 10px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .impact-badge-low {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 4px;
   font-size: 10px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-/* AI Research Card Drawer */
-.ai-research-box {
-  background: var(--accent-cyan-bg);
-  border: 1px solid var(--accent-cyan-border);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--text-main);
-  max-width: 380px;
-  max-height: 110px;
-  overflow-y: auto;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+/* Numeric & Monospace Cells */
+.cal-cell-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
 }
 
-/* AI Prediction Exact Value Display */
-.ai-pred-value-box {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+.cal-cell-prev {
+  color: var(--text-secondary);
 }
 
+.cal-cell-forecast {
+  font-weight: 700;
+  color: var(--text-highlight);
+}
+
+.cal-empty-dash {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Prediction Badges */
 .ai-pred-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: rgba(0, 212, 255, 0.1);
-  border: 1px solid rgba(0, 212, 255, 0.35);
-  border-radius: var(--radius-sm);
-  padding: 4px 8px;
+  background: var(--accent-cyan-bg);
+  border: 1px solid var(--accent-cyan-border);
+  border-radius: 5px;
+  padding: 3px 8px;
   font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--accent-cyan);
-  box-shadow: 0 0 10px rgba(0, 212, 255, 0.12);
-  letter-spacing: 0.3px;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
@@ -1717,66 +1712,394 @@ input[type="range"]::-webkit-slider-thumb:hover {
   background: var(--bullish-bg);
   border-color: var(--bullish-border);
   color: var(--bullish);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.15);
 }
 
 .ai-pred-badge.tone-dovish {
   background: var(--bearish-bg);
   border-color: var(--bearish-border);
   color: var(--bearish);
-  box-shadow: 0 0 10px rgba(244, 63, 94, 0.15);
 }
 
-.ai-pred-delta {
-  font-size: 9px;
+.cal-pred-combo {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+}
+
+.cal-act-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
-  padding: 1px 4px;
+  padding: 1px 6px;
   border-radius: 3px;
-  letter-spacing: 0.2px;
-}
-.ai-pred-delta.higher {
-  color: var(--bullish);
-  background: var(--bullish-bg);
-}
-.ai-pred-delta.lower {
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(244, 63, 94, 0.25);
   color: var(--bearish);
-  background: var(--bearish-bg);
 }
-.ai-pred-delta.neutral {
+
+.cal-act-label {
+  font-size: 9px;
+  font-weight: 700;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.05);
+  letter-spacing: 0.03em;
+}
+
+.cal-act-value {
+  color: var(--text-highlight);
 }
 
 /* Gold Direction Badges */
 .gold-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 3px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: 5px;
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
+
 .gold-badge.bullish {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: var(--bullish-bg);
+  border: 1px solid var(--bullish-border);
   color: var(--bullish);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.15);
 }
+
 .gold-badge.bearish {
-  background: rgba(244, 63, 94, 0.12);
-  border: 1px solid rgba(244, 63, 94, 0.35);
+  background: var(--bearish-bg);
+  border: 1px solid var(--bearish-border);
   color: var(--bearish);
-  box-shadow: 0 0 8px rgba(244, 63, 94, 0.15);
 }
+
 .gold-badge.neutral {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-subtle);
   color: var(--text-muted);
+}
+
+/* Workstation Action Buttons */
+.cal-action-btn {
+  height: 27px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  user-select: none;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.cal-action-btn:hover {
+  transform: translateY(-1px);
+}
+
+.cal-action-btn svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.cal-action-predict {
+  background: rgba(0, 210, 255, 0.08);
+  border-color: rgba(0, 210, 255, 0.3);
+  color: var(--accent-cyan);
+}
+.cal-action-predict:hover {
+  background: rgba(0, 210, 255, 0.16);
+  border-color: var(--accent-cyan);
+  color: #ffffff;
+  box-shadow: 0 2px 8px var(--accent-cyan-glow);
+}
+
+.cal-action-why {
+  background: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--neutral);
+}
+.cal-action-why:hover {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: var(--neutral);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
+}
+
+.cal-action-view {
+  background: rgba(0, 210, 255, 0.08);
+  border-color: rgba(0, 210, 255, 0.3);
+  color: var(--accent-cyan);
+}
+.cal-action-view:hover {
+  background: rgba(0, 210, 255, 0.16);
+  border-color: var(--accent-cyan);
+  color: #ffffff;
+}
+
+.cal-action-postmortem {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.1), rgba(245, 158, 11, 0.1));
+  border-color: rgba(244, 63, 94, 0.35);
+  color: #ff5a5f;
+}
+.cal-action-postmortem:hover {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(245, 158, 11, 0.2));
+  border-color: #ff5a5f;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.25);
+}
+
+/* Modal Card Analysis Specifics */
+.modal-card-analysis {
+  max-width: 760px;
+  width: 94%;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-card-solid);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modal-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--accent-cyan-bg);
+  border: 1px solid var(--accent-cyan-border);
+  display: grid;
+  place-items: center;
+  color: var(--accent-cyan);
+  flex-shrink: 0;
+}
+
+.modal-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-highlight);
+  letter-spacing: -0.01em;
+}
+
+.modal-meta-line {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.modal-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+}
+
+/* Modal Metrics Grid */
+.modal-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  padding: 12px 22px;
+  background: rgba(255, 255, 255, 0.015);
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-metrics-grid.is-post-release {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.modal-metric-box {
+  background: var(--bg-card);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.modal-metric-box.highlight-cyan {
+  background: var(--accent-cyan-bg);
+  border-color: var(--accent-cyan-border);
+}
+
+.modal-metric-box.highlight-act {
+  background: var(--bearish-bg);
+  border-color: var(--bearish-border);
+}
+
+.modal-metric-box.highlight-gold {
+  background: rgba(234, 179, 8, 0.08);
+  border-color: rgba(234, 179, 8, 0.3);
+}
+
+.modal-metric-box .metric-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.modal-metric-box .metric-val {
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-highlight);
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.modal-analysis-scroll {
+  padding: 20px 22px;
+  overflow-y: auto;
+  flex: 1;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-main);
+}
+
+/* Modal Hero Banners */
+.modal-postmortem-banner {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.08) 0%, rgba(245, 158, 11, 0.06) 100%);
+  border: 1px solid rgba(244, 63, 94, 0.3);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  margin-bottom: 18px;
+}
+
+.banner-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 10px;
+}
+
+.banner-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ff5a5f;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.banner-outcome-badge {
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: #ff5a5f;
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px solid rgba(244, 63, 94, 0.3);
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.banner-heading {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-highlight);
+  margin-bottom: 5px;
+}
+
+.banner-text {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+
+.modal-notice-banner {
+  background: rgba(245, 158, 11, 0.07);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notice-title {
+  font-weight: 700;
+  color: var(--neutral);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notice-desc {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+/* Modal Footer */
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.modal-engine-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 /* AI Event Analysis Modal Cards & Citations */
@@ -1808,7 +2131,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 .analysis-section-card p {
   margin: 0 0 10px 0;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--text-main);
   font-size: 12px;
 }
@@ -2107,14 +2430,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .playbook-grid { grid-template-columns: repeat(2, 1fr); }
   .exo-grid { grid-template-columns: 1fr; }
-  .kelly-metric-strip { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 1100px) {
   .cockpit-grid { grid-template-columns: 1fr; }
   .workspace-split { grid-template-columns: 1fr; }
   .detail-panel { position: static; }
-  .kelly-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 840px) {
@@ -2133,7 +2454,16 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
   <!-- Masthead Navigation & Desktop Control Bar -->
   <header class="masthead">
-
+    <!-- Brand Identity & Terminal Beacon -->
+    <div class="brand-section">
+      <div class="brand-glyph" title="Quantra Macro Terminal">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">QUANTRA</span>
+        <span class="brand-tag">Macro Workstation</span>
+      </div>
+    </div>
 
     <!-- Segmented Navigation Tabs -->
     <nav class="nav-tabs" aria-label="Terminal Views">
@@ -2145,9 +2475,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
       </button>
       <button class="nav-tab-btn" data-view="exogenous" id="tab-exogenous" title="Exogenous FX">
         <span>Exogenous FX</span>
-      </button>
-      <button class="nav-tab-btn" data-view="kelly" id="tab-kelly" title="Kelly Risk Sizer">
-        <span>Kelly Risk Sizer</span>
       </button>
       <button class="nav-tab-btn" data-view="observatory" id="tab-observatory" title="Indicator Monitor">
         <span>Indicator Monitor</span>
@@ -2397,138 +2724,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
     </section>
 
     <!-- ====================================================================
-         VIEW 3: KELLY RISK SIZER & POSITION CALCULATOR
-         ==================================================================== -->
-    <section id="view-kelly" class="view-section" aria-label="Kelly Risk Sizer">
-      <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
-          <i data-lucide="ruler" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-          Institutional Kelly Criterion & Position Sizing Engine
-        </h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Calculates mathematically optimal position sizing, breakeven probabilities, and reverse causality risk management.</p>
-      </div>
-
-      <div class="kelly-grid">
-        <!-- Form Inputs with Synchronized Sliders -->
-        <div class="kelly-form">
-          <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
-            <h3 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--text-highlight);">Parameters</h3>
-            <button id="kelly-reset-defaults" class="btn-secondary" style="font-size: 10px; padding: 2px 6px;">Reset</button>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label-row">
-              <label for="kelly-account">Account Equity ($)</label>
-              <span class="form-val-display" id="val-account">$100,000</span>
-            </div>
-            <div class="form-input-wrap">
-              <input id="kelly-account" type="number" value="100000" step="5000">
-              <input id="kelly-account-range" type="range" min="10000" max="1000000" step="10000" value="100000">
-            </div>
-            <span class="form-help">Total trading margin / capital allocated.</span>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label-row">
-              <label for="kelly-winrate">Expected Win Rate (%)</label>
-              <span class="form-val-display" id="val-winrate">40%</span>
-            </div>
-            <div class="form-input-wrap">
-              <input id="kelly-winrate" type="number" value="40" min="5" max="90" step="1">
-              <input id="kelly-winrate-range" type="range" min="10" max="85" step="1" value="40">
-            </div>
-            <span class="form-help">Historical win rate (typically 35%-45% for trend/macro traders).</span>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label-row">
-              <label for="kelly-r">Reward-to-Risk Ratio (R)</label>
-              <span class="form-val-display" id="val-r">3.0 R</span>
-            </div>
-            <div class="form-input-wrap">
-              <input id="kelly-r" type="number" value="3.0" min="0.5" max="10" step="0.1">
-              <input id="kelly-r-range" type="range" min="1.0" max="8.0" step="0.1" value="3.0">
-            </div>
-            <span class="form-help">Ratio of average winning trade to stop loss (e.g. 3.0 = 1:3 rule).</span>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label-row">
-              <label for="kelly-stop">Stop Loss Distance (Pips)</label>
-              <span class="form-val-display" id="val-stop">50 pips</span>
-            </div>
-            <div class="form-input-wrap">
-              <input id="kelly-stop" type="number" value="50" min="5" max="500" step="5">
-              <input id="kelly-stop-range" type="range" min="10" max="250" step="5" value="50">
-            </div>
-            <span class="form-help">Distance to technical trade invalidation in pips.</span>
-          </div>
-
-          <div class="form-group">
-            <label for="kelly-fraction">Risk Sizing Profile</label>
-            <select id="kelly-fraction">
-              <option value="half" selected>Half-Kelly (Institutional Standard - Recommended)</option>
-              <option value="quarter">Quarter-Kelly (Ultra-Conservative Preservation)</option>
-              <option value="full">Full Kelly (Aggressive - High Drawdown Volatility)</option>
-            </select>
-            <span class="form-help">Half-Kelly reduces volatility by 50% while capturing 75% of compound alpha.</span>
-          </div>
-        </div>
-
-        <!-- Calculated Results & Simulation Chart -->
-        <div class="kelly-results">
-          <div class="kelly-metric-strip">
-            <div class="kelly-box highlight">
-              <div class="kelly-box-title">Risk per Trade</div>
-              <div class="kelly-box-num text-cyan" id="kelly-risk-pct">10.0%</div>
-              <div class="kelly-box-desc" id="kelly-risk-dollars">$10,000 Risk Capital</div>
-            </div>
-
-            <div class="kelly-box highlight">
-              <div class="kelly-box-title">Recommended Size</div>
-              <div class="kelly-box-num text-cyan" id="kelly-lots">20.0 Lots</div>
-              <div class="kelly-box-desc" id="kelly-units">2,000,000 Units ($200/pip)</div>
-            </div>
-
-            <div class="kelly-box">
-              <div class="kelly-box-title">Breakeven Win Rate</div>
-              <div class="kelly-box-num" id="kelly-breakeven">25.0%</div>
-              <div class="kelly-box-desc" id="kelly-breakeven-desc">With R = 3.0, you can lose 75% of trades and break even!</div>
-            </div>
-
-            <div class="kelly-box">
-              <div class="kelly-box-title">Expected Trade Value (EV)</div>
-              <div class="kelly-box-num text-bullish" id="kelly-ev">+0.60 R</div>
-              <div class="kelly-box-desc">Net profit expectancy per dollar risked over large sample.</div>
-            </div>
-          </div>
-
-          <!-- Dynamic Monte Carlo 50-Trade Equity Curve Simulation -->
-          <div class="kelly-simulation-panel">
-            <div class="kelly-sim-header">
-              <div>
-                <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: var(--text-highlight); display: flex; align-items: center; gap: 6px;">
-                  <i data-lucide="line-chart" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i>
-                  Monte Carlo Equity Curve Projection (50 Trades)
-                </h4>
-                <div style="font-size: 11px; color: var(--text-muted);">Comparing Half-Kelly (Cyan) vs Full-Kelly (Purple) vs Fixed 1% Risk (Emerald) based on your parameters.</div>
-              </div>
-              <button id="kelly-resimulate-btn" class="btn-secondary" style="font-size: 10px; padding: 3px 8px;">Re-run Simulation</button>
-            </div>
-            <div class="kelly-sim-chart-wrap" id="kelly-sim-chart"></div>
-          </div>
-
-          <!-- Principles Explanation -->
-          <div class="kelly-explanation">
-            <h4><i data-lucide="lightbulb" style="width: 15px; height: 15px; color: var(--neutral);"></i> The Reverse Causality Trading Principle</h4>
-            <p>Instead of relying on lucky winning streaks, institutional macro traders reverse causality: by strictly enforcing an asymmetric reward-to-risk ratio (e.g. 1:3 or 1:4), you establish a positive mathematical edge that allows you to be wrong on the majority of trades and still compound portfolio alpha.</p>
-            <p style="margin-bottom: 0;"><strong>Max Concurrent Uncorrelated Positions:</strong> <span id="kelly-max-trades" class="text-cyan" style="font-weight: 700;">10 positions</span> before systemic risk of ruin.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
          VIEW 4: MACRO OBSERVATORY (ENHANCED)
          ==================================================================== -->
     <section id="view-observatory" class="view-section" aria-label="Indicator Monitor">
@@ -2690,21 +2885,21 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
         <div class="panel-body" style="padding: 0;">
           <div class="table-scroll">
-            <table class="scorecard-table">
+            <table class="cal-table">
               <thead>
                 <tr>
-                  <th style="min-width: 140px;">Date & Time</th>
-                  <th style="min-width: 180px;">Event Name</th>
-                  <th style="min-width: 85px;">Impact</th>
-                  <th style="min-width: 85px;">Previous</th>
-                  <th style="min-width: 90px;">Forecast</th>
-                  <th style="min-width: 105px;">Intelligent Prediction</th>
-                  <th style="min-width: 110px;">Gold (XAU)</th>
-                  <th style="min-width: 125px;">Intelligent Engine</th>
+                  <th style="width: 140px;">Date & Time</th>
+                  <th style="min-width: 220px;">Event Name</th>
+                  <th style="width: 85px;">Impact</th>
+                  <th style="width: 85px;">Previous</th>
+                  <th style="width: 85px;">Forecast</th>
+                  <th style="width: 130px;">Intelligent Prediction</th>
+                  <th style="width: 110px;">Gold (XAU)</th>
+                  <th style="width: 120px; text-align: right;">Intelligent Engine</th>
                 </tr>
               </thead>
               <tbody id="calendar-rows">
-                <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 30px;">Loading live economic events...</td></tr>
+                <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 36px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Loading live economic events...</td></tr>
               </tbody>
             </table>
           </div>
@@ -2718,7 +2913,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
         <strong>QUANTRA MACRO OBSERVATORY & TRADING TERMINAL</strong> · Institutional Multi-Asset Analysis Workstation
       </div>
       <div>
-        15 FRED Indicators · Cross-Border Relative Valuations · Kelly Risk Management Engine · Intelligent Engine Nowcasting
+        15 FRED Indicators · Cross-Border Relative Valuations · Intelligent Engine Nowcasting
       </div>
     </footer>
   </main>
@@ -2736,8 +2931,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
       <div class="shortcut-row"><span>Economic Calendar</span><span class="kbd">1</span></div>
       <div class="shortcut-row"><span>Trader Cockpit</span><span class="kbd">2</span></div>
       <div class="shortcut-row"><span>Exogenous FX Matrix</span><span class="kbd">3</span></div>
-      <div class="shortcut-row"><span>Kelly Risk Sizer</span><span class="kbd">4</span></div>
-      <div class="shortcut-row"><span>Indicator Monitor</span><span class="kbd">5</span></div>
+      <div class="shortcut-row"><span>Indicator Monitor</span><span class="kbd">4</span></div>
       <div class="shortcut-row"><span>Refresh Live FRED Data</span><span class="kbd">R</span></div>
 
       <div class="shortcut-row"><span>Toggle Dark / Light Theme</span><span class="kbd">T</span></div>
@@ -2748,39 +2942,39 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
   <!-- Intelligent Engine Event Analysis Detail Modal -->
   <div class="modal-backdrop" id="analysis-detail-modal">
-    <div class="modal-card" style="max-width: 720px; width: 94%; max-height: 88vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--bg-card-solid); border: 1px solid var(--border-hover); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+    <div class="modal-card modal-card-analysis">
       <!-- Modal Header -->
-      <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); background: var(--bg-surface);">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(0, 212, 255, 0.1); border: 1px solid rgba(0, 212, 255, 0.3); display: flex; align-items: center; justify-content: center; color: var(--accent-cyan); flex-shrink: 0;">
-            <i data-lucide="sparkles" style="width: 18px; height: 18px;"></i>
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-badge">
+            <i data-lucide="sparkles" style="width: 17px; height: 17px;"></i>
           </div>
           <div>
-            <h3 id="modal-event-title" style="margin: 0; font-size: 16px; font-weight: 800; color: var(--text-highlight);">Event Analysis</h3>
-            <div id="modal-event-meta" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 3px;">USD Release</div>
+            <h3 id="modal-event-title" class="modal-heading">Event Analysis</h3>
+            <div id="modal-event-meta" class="modal-meta-line">USD Release</div>
           </div>
         </div>
-        <button id="close-analysis-modal" class="btn-icon" style="width: 28px; height: 28px; font-size: 14px;">✕</button>
+        <button id="close-analysis-modal" class="btn-icon modal-close-btn" title="Close (ESC)">✕</button>
       </div>
 
       <!-- Quick Metrics Bar -->
-      <div id="modal-metrics-bar" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 14px 24px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid var(--border);">
+      <div id="modal-metrics-bar" class="modal-metrics-grid">
         <!-- Populated dynamically -->
       </div>
 
       <!-- Scrollable Content Body -->
-      <div id="modal-analysis-body" style="padding: 20px 24px; overflow-y: auto; flex: 1; font-size: 12px; line-height: 1.6; color: var(--text-main);">
+      <div id="modal-analysis-body" class="modal-analysis-scroll">
         <!-- Formatted research blocks populated dynamically -->
       </div>
 
       <!-- Modal Footer -->
-      <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-top: 1px solid var(--border); background: var(--bg-surface); font-size: 11px; color: var(--text-muted);">
-        <div id="modal-footer-model" style="display: flex; align-items: center; gap: 6px; font-family: var(--font-mono);">
+      <div class="modal-footer">
+        <div id="modal-footer-model" class="modal-engine-info">
           <i data-lucide="cpu" style="width: 13px; height: 13px; color: var(--accent-cyan);"></i>
           <span id="modal-model-name">Engine: Intelligent Engine</span>
         </div>
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <button id="modal-reanalyze-btn" class="btn-secondary" style="font-size: 11px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 4px;">
+        <div class="modal-actions">
+          <button id="modal-reanalyze-btn" class="btn-secondary" style="font-size: 11px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 5px;">
             <i data-lucide="refresh-cw" style="width: 11px; height: 11px;"></i> Re-run Analysis
           </button>
           <button id="modal-close-btn" class="btn-primary" style="font-size: 11px; padding: 6px 16px;">Close</button>
@@ -3012,7 +3206,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
         // Redraw charts that depend on theme colors
         renderQuadrantChart(state.simActive ? state.simGrowth : undefined, state.simActive ? state.simInfl : undefined);
         renderDetail();
-        renderKelly();
         if (notify) {
             showToast(`Switched to ${theme === 'dark' ? 'Obsidian Pro Dark' : 'Platinum Executive Light'}`, theme === 'dark' ? 'moon' : 'sun');
         }
@@ -3064,8 +3257,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
             renderCockpit();
         if (targetView === 'exogenous')
             renderExogenous();
-        if (targetView === 'kelly')
-            renderKelly();
         if (targetView === 'observatory') {
             renderRows();
             renderDetail();
@@ -3083,7 +3274,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
         document.querySelectorAll('.nav-tab-btn').forEach(btn => {
             btn.addEventListener('click', () => switchView(btn.dataset.view));
         });
-        // Keyboard Shortcuts (1-5 for tabs, R for refresh, E for export, T for theme)
+        // Keyboard Shortcuts (1-4 for tabs, R for refresh, E for export, T for theme)
         document.addEventListener('keydown', e => {
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')
                 return;
@@ -3100,10 +3291,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 switchView('exogenous');
             }
             if (e.key === '4') {
-                e.preventDefault();
-                switchView('kelly');
-            }
-            if (e.key === '5') {
                 e.preventDefault();
                 switchView('observatory');
             }
@@ -3728,117 +3915,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
     `).join('');
     }
     // -------------------------------------------------------------------------
-    // VIEW 3: KELLY RISK SIZER & MONTE CARLO PROJECTION
-    // -------------------------------------------------------------------------
-    function renderKelly() {
-        const balance = parseFloat($('kelly-account').value) || 100000;
-        const winRate = (parseFloat($('kelly-winrate').value) || 40) / 100;
-        const r = parseFloat($('kelly-r').value) || 3.0;
-        const stopPips = parseFloat($('kelly-stop').value) || 50;
-        const profile = $('kelly-fraction').value;
-        // Kelly Formulas
-        const fullKelly = winRate - ((1.0 - winRate) / r);
-        const halfKelly = fullKelly * 0.5;
-        const quarterKelly = fullKelly * 0.25;
-        const chosenKelly = profile === 'full' ? fullKelly : profile === 'quarter' ? quarterKelly : halfKelly;
-        const safeKelly = Math.max(0, chosenKelly);
-        const riskDollars = balance * safeKelly;
-        const breakevenWinRate = 1.0 / (1.0 + r);
-        const ev = (winRate * r) - (1.0 - winRate);
-        // Standard Lot ($10 per pip for 1.0 lot)
-        const pipDollarRisk = riskDollars / Math.max(1, stopPips);
-        const recommendedLots = pipDollarRisk / 10.0;
-        const units = recommendedLots * 100000;
-        const maxTrades = safeKelly > 0.005 ? Math.min(25, Math.floor(1.0 / safeKelly)) : 1;
-        // Update displays
-        $('val-account').textContent = `$${number(balance, 0)}`;
-        $('val-winrate').textContent = `${number(winRate * 100, 0)}%`;
-        $('val-r').textContent = `${number(r, 1)} R`;
-        $('val-stop').textContent = `${number(stopPips, 0)} pips`;
-        $('kelly-risk-pct').textContent = (safeKelly * 100).toFixed(1) + '%';
-        $('kelly-risk-dollars').textContent = `$${number(riskDollars, 0)} Risk Capital`;
-        $('kelly-lots').textContent = `${number(recommendedLots, 1)} Lots`;
-        $('kelly-units').textContent = `${number(units, 0)} Units ($${number(pipDollarRisk, 1)}/pip)`;
-        $('kelly-breakeven').textContent = `${(breakevenWinRate * 100).toFixed(1)}%`;
-        $('kelly-breakeven-desc').textContent = `With R = ${number(r, 1)}, you can lose ${(100 - breakevenWinRate * 100).toFixed(0)}% of trades and break even!`;
-        $('kelly-ev').textContent = `${ev >= 0 ? '+' : ''}${ev.toFixed(2)} R`;
-        $('kelly-max-trades').textContent = `${maxTrades} positions`;
-        // Render Monte Carlo Projection Chart
-        renderKellySimulation(balance, winRate, r, halfKelly, fullKelly);
-    }
-    function renderKellySimulation(balance, winRate, r, halfK, fullK) {
-        const root = $('kelly-sim-chart');
-        if (!root)
-            return;
-        const w = root.clientWidth || 600;
-        const h = 200;
-        const pad = 36;
-        const numTrades = 50;
-        // Deterministic pseudo-random seed sequence for consistent comparative visualization
-        let curveHalf = [balance];
-        let curveFull = [balance];
-        let curveFixed = [balance];
-        const safeHalf = Math.max(0.01, Math.min(0.25, halfK));
-        const safeFull = Math.max(0.02, Math.min(0.50, fullK));
-        const fixedRisk = 0.01; // 1% fixed
-        let curH = balance;
-        let curF = balance;
-        let curFix = balance;
-        // Generate simulation points
-        for (let i = 1; i <= numTrades; i++) {
-            // Deterministic pseudo win based on expected winRate distribution
-            const isWin = ((i * 17 + 23) % 100) < (winRate * 100);
-            // Half-Kelly
-            if (isWin)
-                curH += curH * safeHalf * r;
-            else
-                curH -= curH * safeHalf;
-            // Full Kelly (Aggressive volatility)
-            if (isWin)
-                curF += curF * safeFull * r;
-            else
-                curF -= curF * safeFull;
-            // Fixed 1% Risk
-            if (isWin)
-                curFix += curFix * fixedRisk * r;
-            else
-                curFix -= curFix * fixedRisk;
-            curveHalf.push(Math.max(100, curH));
-            curveFull.push(Math.max(100, curF));
-            curveFixed.push(Math.max(100, curFix));
-        }
-        const allVals = [...curveHalf, ...curveFull, ...curveFixed];
-        const minVal = Math.min(...allVals);
-        const maxVal = Math.max(...allVals);
-        const x = idx => pad + (idx / numTrades) * (w - pad * 2);
-        const y = val => h - pad - ((Math.log10(val) - Math.log10(minVal)) / (Math.log10(maxVal) - Math.log10(minVal) || 1)) * (h - pad * 2);
-        const makePath = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'} ${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-        const pathHalf = makePath(curveHalf);
-        const pathFull = makePath(curveFull);
-        const pathFixed = makePath(curveFixed);
-        root.innerHTML = `
-      <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">
-        <!-- Gridlines -->
-        <line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="var(--chart-grid)" stroke-width="1"/>
-        <line x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}" stroke="var(--chart-grid)" stroke-width="1"/>
-        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="var(--chart-grid)" stroke-width="1"/>
-
-        <!-- Curves -->
-        <!-- Fixed 1% (Emerald) -->
-        <path d="${pathFixed}" fill="none" stroke="#10b981" stroke-width="1.8" opacity="0.8"/>
-        <!-- Full Kelly (Purple) -->
-        <path d="${pathFull}" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-dasharray="4 2" opacity="0.7"/>
-        <!-- Half-Kelly (Cyan) - Prime Hero Line -->
-        <path d="${pathHalf}" fill="none" stroke="#00d2ff" stroke-width="2.5"/>
-
-        <!-- Axis Labels -->
-        <text x="${pad}" y="${h - 10}" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">Trade 1</text>
-        <text x="${w - pad}" y="${h - 10}" text-anchor="end" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">Trade 50</text>
-        <text x="${w - pad - 6}" y="${y(curveHalf[curveHalf.length - 1]) - 6}" text-anchor="end" fill="#00d2ff" font-size="11" font-weight="700" font-family="var(--font-mono)">Half-Kelly: $${number(curveHalf[curveHalf.length - 1], 0)}</text>
-      </svg>
-    `;
-    }
-    // -------------------------------------------------------------------------
     // VIEW 4: INDICATOR OBSERVATORY & TIME SERIES CHART
     // -------------------------------------------------------------------------
     function summary(s) {
@@ -4191,44 +4267,48 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 if (diffMs > 0) {
                     const diffMins = Math.floor(diffMs / 60000);
                     if (diffMins < 60) {
-                        countdown = `<span style="font-size: 10px; color: var(--accent-cyan); font-weight: 700; margin-left: 6px; background: var(--accent-cyan-bg); padding: 1px 5px; border-radius: 3px;">in ${diffMins}m</span>`;
+                        countdown = `<span class="cal-countdown-soon">in ${diffMins}m</span>`;
                     }
                     else if (diffMins < 1440) {
                         const diffHours = Math.floor(diffMins / 60);
-                        countdown = `<span style="font-size: 10px; color: var(--text-muted); margin-left: 6px;">in ${diffHours}h</span>`;
+                        countdown = `<span class="cal-countdown-later">in ${diffHours}h</span>`;
                     }
                 }
                 else {
-                    countdown = `<span style="font-size: 10px; color: var(--text-muted); margin-left: 6px; font-style: italic;">Released</span>`;
+                    countdown = `<span class="cal-countdown-released">Released</span>`;
                 }
             }
             const impactClass = ev.impact === 'High' ? 'impact-badge-high' : ev.impact === 'Medium' ? 'impact-badge-med' : 'impact-badge-low';
             const isPast = ev.timeKnown ? (d.getTime() <= nowMs) : (ev.dateET ? ev.dateET < todayET : false);
             return `
-        <tr>
-          <td>
-            <div style="font-weight: 700; color: var(--text-highlight);">${day}</div>
-            <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); display: flex; align-items: center; margin-top: 1px;">
+        <tr class="cal-row">
+          <td class="cal-cell-datetime">
+            <div class="cal-date-label">${day}</div>
+            <div class="cal-time-sub">
               <span>${timeLocal}</span>
               ${countdown}
             </div>
           </td>
-          <td>
-            <a href="${escape(ev.sourceUrl)}" target="_blank" style="font-weight: 700; color: var(--text-highlight);">${escape(ev.title)}</a>
-            <div style="font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 2px;">USD · ID: ${escape(ev.id.slice(0, 8))}</div>
+          <td class="cal-cell-event">
+            <a href="${escape(ev.sourceUrl)}" target="_blank" class="cal-event-title">${escape(ev.title)}</a>
+            <div class="cal-event-meta">
+              <span class="cal-currency-tag">${escape(ev.currency || 'USD')}</span>
+              <span class="cal-event-id">ID: ${escape(ev.id.slice(0, 8))}</span>
+            </div>
           </td>
-          <td><span class="${impactClass}">${escape(ev.impact)}</span></td>
-          <td style="font-family: var(--font-mono); color: var(--text-muted);">${escape(ev.previous || '—')}</td>
-          <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-highlight);">${escape(ev.consensus || '—')}</td>
-          <td id="pred-cell-${ev.id}">
-            <span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>
+          <td class="cal-cell-impact"><span class="${impactClass}">${escape(ev.impact)}</span></td>
+          <td class="cal-cell-mono cal-cell-prev">${escape(ev.previous || '—')}</td>
+          <td class="cal-cell-mono cal-cell-forecast">${escape(ev.consensus || '—')}</td>
+          <td id="pred-cell-${ev.id}" class="cal-cell-pred">
+            <span class="cal-empty-dash">—</span>
           </td>
-          <td id="gold-cell-${ev.id}">
-            <span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>
+          <td id="gold-cell-${ev.id}" class="cal-cell-gold">
+            <span class="cal-empty-dash">—</span>
           </td>
-          <td id="research-cell-${ev.id}">
-            <button class="btn-secondary" onclick="window.analyzeEvent('${ev.id}')" style="font-size: 10px; padding: 4px 8px; border-color: ${isPast ? 'rgba(255, 140, 0, 0.4)' : 'var(--border)'}; color: ${isPast ? '#ff9f43' : 'var(--text-secondary)'};" title="${isPast ? 'Run post-release analysis on actual number and why prediction was wrong/right' : 'Analyze release with Intelligent Engine'}">
-              <i data-lucide="${isPast ? 'help-circle' : 'sparkles'}" style="width: 11px; height: 11px; color: ${isPast ? '#ff9f43' : 'var(--accent-cyan)'}; vertical-align: middle;"></i> ${isPast ? 'Why Wrong?' : 'Predict'}
+          <td id="research-cell-${ev.id}" class="cal-cell-action" style="text-align: right;">
+            <button class="cal-action-btn ${isPast ? 'cal-action-why' : 'cal-action-predict'}" onclick="window.analyzeEvent('${ev.id}')" title="${isPast ? 'Run post-release analysis on actual number and why prediction was wrong/right' : 'Analyze release with Intelligent Engine'}">
+              <i data-lucide="${isPast ? 'help-circle' : 'sparkles'}"></i>
+              <span>${isPast ? 'Why Wrong?' : 'Predict'}</span>
             </button>
           </td>
         </tr>
@@ -4515,13 +4595,14 @@ input[type="range"]::-webkit-slider-thumb:hover {
         if (predCell) {
             if (actualVal) {
                 predCell.innerHTML = `
-          <div class="ai-pred-value-box">
+          <div class="cal-pred-combo">
             <div class="ai-pred-badge">
               <i data-lucide="sparkles" style="width: 10px; height: 10px;"></i>
-              <span>Pred: ${escape(predValue || '—')}</span>
+              <span>${escape(predValue || '—')}</span>
             </div>
-            <div style="font-size: 10px; font-weight: 700; color: #ff5a5f; margin-top: 3px; font-family: var(--font-mono); display: flex; align-items: center; justify-content: center; gap: 4px;">
-              <span style="color: var(--text-muted); font-size: 9px;">ACT:</span> <span style="color: var(--text-highlight);">${escape(actualVal)}</span>
+            <div class="cal-act-badge">
+              <span class="cal-act-label">ACT</span>
+              <span class="cal-act-value">${escape(actualVal)}</span>
             </div>
           </div>
         `;
@@ -4537,11 +4618,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 const isDovish = /dovish/i.test(predValue);
                 const toneClass = isHawkish ? 'tone-hawkish' : isDovish ? 'tone-dovish' : '';
                 predCell.innerHTML = `
-          <div class="ai-pred-value-box">
-            <div class="ai-pred-badge ${toneClass}">
-              <i data-lucide="sparkles" style="width: 11px; height: 11px; vertical-align: middle;"></i>
-              <span>${escape(predValue)}</span>
-            </div>
+          <div class="ai-pred-badge ${toneClass}">
+            <i data-lucide="sparkles" style="width: 11px; height: 11px;"></i>
+            <span>${escape(predValue)}</span>
           </div>
         `;
                 if (typeof lucide !== 'undefined') {
@@ -4552,7 +4631,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 }
             }
             else {
-                predCell.innerHTML = '<span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>';
+                predCell.innerHTML = '<span class="cal-empty-dash">—</span>';
             }
         }
         // 2. Update Gold (XAU) Direction column
@@ -4576,22 +4655,24 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 }
             }
             else {
-                goldCell.innerHTML = '<span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>';
+                goldCell.innerHTML = '<span class="cal-empty-dash">—</span>';
             }
         }
-        // 3. Update AI Analysis column
+        // 3. Update Action button column
         if (cell) {
             if (isPostRelease) {
                 cell.innerHTML = `
-          <button class="btn-primary" onclick="window.viewEventAnalysis('${eventId}')" style="font-size: 10px; padding: 4px 8px; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; background: linear-gradient(135deg, rgba(255, 90, 95, 0.16), rgba(255, 140, 0, 0.16)); border: 1px solid rgba(255, 90, 95, 0.6); color: #ff5a5f; border-radius: var(--radius-sm); cursor: pointer;" title="View post-mortem on why prediction succeeded or failed">
-            <i data-lucide="file-text" style="width: 11px; height: 11px;"></i> Post-Mortem
+          <button class="cal-action-btn cal-action-postmortem" onclick="window.viewEventAnalysis('${eventId}')" title="View post-mortem on why prediction succeeded or failed">
+            <i data-lucide="alert-triangle"></i>
+            <span>Post-Mortem</span>
           </button>
         `;
             }
             else {
                 cell.innerHTML = `
-          <button class="btn-primary" onclick="window.viewEventAnalysis('${eventId}')" style="font-size: 10px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 5px; font-weight: 700; background: linear-gradient(135deg, rgba(0, 212, 255, 0.16), rgba(0, 102, 255, 0.16)); border: 1px solid var(--accent-cyan); color: var(--accent-cyan); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.2s ease;">
-            <i data-lucide="file-text" style="width: 11px; height: 11px;"></i> View Details
+          <button class="cal-action-btn cal-action-view" onclick="window.viewEventAnalysis('${eventId}')" title="View Intelligent Engine analysis details">
+            <i data-lucide="file-text"></i>
+            <span>View Details</span>
           </button>
         `;
             }
@@ -4649,31 +4730,31 @@ input[type="range"]::-webkit-slider-thumb:hover {
         if (metricsEl) {
             const impactClass = ev ? (ev.impact === 'High' ? 'impact-badge-high' : ev.impact === 'Medium' ? 'impact-badge-med' : 'impact-badge-low') : 'impact-badge-low';
             if (isPostRelease) {
-                metricsEl.style.gridTemplateColumns = 'repeat(auto-fit, minmax(110px, 1fr))';
+                metricsEl.className = 'modal-metrics-grid is-post-release';
                 metricsEl.innerHTML = `
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Market Impact</div>
-            <div style="margin-top: 5px;"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Market Impact</div>
+            <div class="metric-val"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
           </div>
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Previous</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: var(--text-muted); margin-top: 4px;">${escape(ev ? ev.previous || '—' : '—')}</div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Previous</div>
+            <div class="metric-val text-muted">${escape(ev ? ev.previous || '—' : '—')}</div>
           </div>
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Forecast (Consensus)</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: var(--text-highlight); margin-top: 4px;">${escape(ev ? ev.consensus || '—' : '—')}</div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Consensus</div>
+            <div class="metric-val text-highlight">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
-          <div style="background: rgba(0, 212, 255, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(0, 212, 255, 0.35);">
-            <div style="font-size: 10px; color: var(--accent-cyan); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Intelligent Prediction</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: var(--accent-cyan); margin-top: 4px;">${escape(predValue || '—')}</div>
+          <div class="modal-metric-box highlight-cyan">
+            <div class="metric-label text-cyan">Intelligent Pred</div>
+            <div class="metric-val text-cyan">${escape(predValue || '—')}</div>
           </div>
-          <div style="background: rgba(255, 90, 95, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 90, 95, 0.4);">
-            <div style="font-size: 10px; color: #ff5a5f; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Official Actual</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: #ff5a5f; margin-top: 4px;">${escape(actualVal || 'Released')}</div>
+          <div class="modal-metric-box highlight-act">
+            <div class="metric-label text-act">Official Actual</div>
+            <div class="metric-val text-act">${escape(actualVal || 'Released')}</div>
           </div>
-          <div style="background: rgba(255, 215, 0, 0.06); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 215, 0, 0.28);">
-            <div style="font-size: 10px; color: #ffd700; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Gold (XAU) Bias</div>
-            <div style="font-size: 13px; font-weight: 800; font-family: var(--font-mono); color: ${goldColor}; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
+          <div class="modal-metric-box highlight-gold">
+            <div class="metric-label text-gold">Gold (XAU) Bias</div>
+            <div class="metric-val text-gold">
               <i data-lucide="${goldIcon}" style="width: 12px; height: 12px;"></i>
               <span>${escape(goldDir || 'Neutral')}</span>
             </div>
@@ -4681,31 +4762,31 @@ input[type="range"]::-webkit-slider-thumb:hover {
         `;
             }
             else {
-                metricsEl.style.gridTemplateColumns = 'repeat(5, 1fr)';
+                metricsEl.className = 'modal-metrics-grid';
                 metricsEl.innerHTML = `
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Market Impact</div>
-            <div style="margin-top: 5px;"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Market Impact</div>
+            <div class="metric-val"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
           </div>
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Previous</div>
-            <div style="font-size: 15px; font-weight: 800; font-family: var(--font-mono); color: var(--text-muted); margin-top: 4px;">${escape(ev ? ev.previous || '—' : '—')}</div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Previous</div>
+            <div class="metric-val text-muted">${escape(ev ? ev.previous || '—' : '—')}</div>
           </div>
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Forecast (Consensus)</div>
-            <div style="font-size: 15px; font-weight: 800; font-family: var(--font-mono); color: var(--text-highlight); margin-top: 4px;">${escape(ev ? ev.consensus || '—' : '—')}</div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Consensus</div>
+            <div class="metric-val text-highlight">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
-          <div style="background: rgba(0, 212, 255, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(0, 212, 255, 0.35);">
-            <div style="font-size: 10px; color: var(--accent-cyan); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Intelligent Prediction</div>
-            <div style="font-size: 15px; font-weight: 800; font-family: var(--font-mono); color: var(--accent-cyan); margin-top: 3px; display: flex; align-items: center; gap: 5px;">
+          <div class="modal-metric-box highlight-cyan">
+            <div class="metric-label text-cyan">Intelligent Pred</div>
+            <div class="metric-val text-cyan">
               <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
               <span>${escape(predValue || 'Pending')}</span>
             </div>
           </div>
-          <div style="background: rgba(255, 215, 0, 0.06); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 215, 0, 0.28);">
-            <div style="font-size: 10px; color: #ffd700; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Gold (XAU) Bias</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: ${goldColor}; margin-top: 3px; display: flex; align-items: center; gap: 5px;">
-              <i data-lucide="${goldIcon}" style="width: 13px; height: 13px;"></i>
+          <div class="modal-metric-box highlight-gold">
+            <div class="metric-label text-gold">Gold (XAU) Bias</div>
+            <div class="metric-val text-gold">
+              <i data-lucide="${goldIcon}" style="width: 12px; height: 12px;"></i>
               <span>${escape(goldDir || 'Neutral')}</span>
             </div>
           </div>
@@ -4717,29 +4798,30 @@ input[type="range"]::-webkit-slider-thumb:hover {
             let topHeroBanner = '';
             if (isPostRelease) {
                 topHeroBanner = `
-          <div style="background: rgba(255, 90, 95, 0.08); border: 1px solid rgba(255, 90, 95, 0.35); border-radius: var(--radius-md); padding: 14px 18px; margin-bottom: 20px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-              <span style="font-size: 11px; font-weight: 800; color: #ff5a5f; text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 6px;">
+          <div class="modal-postmortem-banner">
+            <div class="banner-top-row">
+              <span class="banner-title">
                 <i data-lucide="alert-triangle" style="width: 13px; height: 13px;"></i> Post-Release Forensic Error Analysis
               </span>
-              ${outcome ? `<span style="font-size: 10px; font-weight: 700; font-family: var(--font-mono); color: #ff5a5f; background: rgba(255, 90, 95, 0.15); border: 1px solid rgba(255, 90, 95, 0.3); padding: 2px 7px; border-radius: 4px;">${escape(outcome)}</span>` : ''}
+              ${outcome ? `<span class="banner-outcome-badge">${escape(outcome)}</span>` : ''}
             </div>
-            <div style="font-size: 13px; font-weight: 700; color: var(--text-highlight); margin-bottom: 6px;">Why The Prediction Was Wrong (or Right):</div>
-            <div style="font-size: 12px; line-height: 1.6; color: var(--text-main);">${escape(whyWrong || 'Forensic breakdown of surprise components and leading indicator divergence below.')}</div>
+            <div class="banner-heading">Why The Prediction Was Wrong (or Right):</div>
+            <div class="banner-text">${escape(whyWrong || 'Forensic breakdown of surprise components and leading indicator divergence below.')}</div>
           </div>
         `;
             }
             else if (isPast) {
                 topHeroBanner = `
-          <div style="background: rgba(255, 140, 0, 0.08); border: 1px solid rgba(255, 140, 0, 0.4); border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+          <div class="modal-notice-banner">
             <div>
-              <div style="font-weight: 700; color: #ff9f43; font-size: 12px; display: flex; align-items: center; gap: 6px;">
+              <div class="notice-title">
                 <i data-lucide="info" style="width: 14px; height: 14px;"></i> This economic release has already come out!
               </div>
-              <div style="color: var(--text-muted); font-size: 11px; margin-top: 3px;">Run forensic post-mortem to discover the official actual released number and analyze why the prediction was wrong or right.</div>
+              <div class="notice-desc">Run forensic post-mortem to discover the official actual released number and analyze why the prediction was wrong or right.</div>
             </div>
-            <button class="btn-primary" onclick="window.runPostMortem('${eventId}')" style="font-size: 11px; padding: 6px 14px; font-weight: 700; background: linear-gradient(135deg, rgba(255, 90, 95, 0.2), rgba(255, 140, 0, 0.2)); border: 1px solid #ff5a5f; color: #ff5a5f; flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;">
-              <i data-lucide="zap" style="width: 12px; height: 12px;"></i> Analyze Why Wrong
+            <button class="cal-action-btn cal-action-postmortem" onclick="window.runPostMortem('${eventId}')">
+              <i data-lucide="zap" style="width: 12px; height: 12px;"></i>
+              <span>Analyze Why Wrong</span>
             </button>
           </div>
         `;
@@ -4833,8 +4915,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 // If goldDir was extracted or inferred and not yet in a section header, add transmission card
                 if (goldDir && !sectionsHtml.toLowerCase().includes('gold direction')) {
                     sectionsHtml += `
-            <div class="analysis-section-card" style="border-left: 3px solid #ffd700;">
-              <div class="section-title" style="color: #ffd700;">
+            <div class="analysis-section-card" style="border-left: 3px solid var(--neutral);">
+              <div class="section-title" style="color: var(--neutral);">
                 <i data-lucide="coins" style="width: 14px; height: 14px;"></i>
                 <span>Gold Direction (XAU/USD) Transmission</span>
               </div>
@@ -4980,43 +5062,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 showToast('Spread shift reset to baseline', 'refresh-cw');
             });
         }
-        // Kelly Criterion Synchronized Form Inputs
-        const syncKelly = (numId, rangeId) => {
-            const num = $(numId);
-            const range = $(rangeId);
-            if (!num || !range)
-                return;
-            num.addEventListener('input', () => {
-                range.value = num.value;
-                renderKelly();
-            });
-            range.addEventListener('input', () => {
-                num.value = range.value;
-                renderKelly();
-            });
-        };
-        syncKelly('kelly-account', 'kelly-account-range');
-        syncKelly('kelly-winrate', 'kelly-winrate-range');
-        syncKelly('kelly-r', 'kelly-r-range');
-        syncKelly('kelly-stop', 'kelly-stop-range');
-        $('kelly-fraction').addEventListener('change', renderKelly);
-        $('kelly-reset-defaults').addEventListener('click', () => {
-            $('kelly-account').value = 100000;
-            $('kelly-account-range').value = 100000;
-            $('kelly-winrate').value = 40;
-            $('kelly-winrate-range').value = 40;
-            $('kelly-r').value = 3.0;
-            $('kelly-r-range').value = 3.0;
-            $('kelly-stop').value = 50;
-            $('kelly-stop-range').value = 50;
-            $('kelly-fraction').value = 'half';
-            renderKelly();
-            showToast('Kelly parameters reset to standard', 'refresh-cw');
-        });
-        $('kelly-resimulate-btn').addEventListener('click', () => {
-            renderKelly();
-            showToast('Monte Carlo curve re-simulated', 'sparkles');
-        });
         // Observatory Filters & Search
         $('filters').innerHTML = ['All indicators', ...groups].map(g => `<button class="filter-btn ${g === state.group ? 'active' : ''}" data-group="${g}">${g}</button>`).join('');
         $('filters').addEventListener('click', e => {
@@ -5193,7 +5238,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
     renderCalendar();
     renderCockpit();
     renderExogenous();
-    renderKelly();
     renderRows();
     renderDetail();
     connectService();

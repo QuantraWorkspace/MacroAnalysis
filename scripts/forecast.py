@@ -220,7 +220,7 @@ def generate(data):
             baseline=base+job['baseline']/1000,baseline_mae=job['baseline_mae']/1000,
             baseline_count=job['baseline_count'],reason='Derived from the Intelligent Engine monthly payroll-change estimate plus the latest observed payroll level.',
             risk='Assumes the current payroll level is not revised.',derived=True))
-    result.update(generatedAt=stamp(),model=settings['model'],dataFingerprint=fingerprint(data),
+    result.update(generatedAt=stamp(),model='Intelligent Engine',dataFingerprint=fingerprint(data),
                   kind='Intelligent Engine estimates',rangeLabel='Uncalibrated scenario range')
     run_id=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'-'+secrets.token_hex(3)
     try:

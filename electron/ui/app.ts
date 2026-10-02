@@ -226,7 +226,6 @@
     // Redraw charts that depend on theme colors
     renderQuadrantChart(state.simActive ? state.simGrowth : undefined, state.simActive ? state.simInfl : undefined);
     renderDetail();
-    renderKelly();
 
     if (notify) {
       showToast(`Switched to ${theme === 'dark' ? 'Obsidian Pro Dark' : 'Platinum Executive Light'}`, theme === 'dark' ? 'moon' : 'sun');
@@ -277,7 +276,6 @@
 
     if (targetView === 'cockpit') renderCockpit();
     if (targetView === 'exogenous') renderExogenous();
-    if (targetView === 'kelly') renderKelly();
     if (targetView === 'observatory') {
       renderRows();
       renderDetail();
@@ -294,15 +292,14 @@
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
-    // Keyboard Shortcuts (1-5 for tabs, R for refresh, E for export, T for theme)
+    // Keyboard Shortcuts (1-4 for tabs, R for refresh, E for export, T for theme)
     document.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
 
       if (e.key === '1') { e.preventDefault(); switchView('calendar'); }
       if (e.key === '2') { e.preventDefault(); switchView('cockpit'); }
       if (e.key === '3') { e.preventDefault(); switchView('exogenous'); }
-      if (e.key === '4') { e.preventDefault(); switchView('kelly'); }
-      if (e.key === '5') { e.preventDefault(); switchView('observatory'); }
+      if (e.key === '4') { e.preventDefault(); switchView('observatory'); }
       if (e.key === 'r' || e.key === 'R') {
         if (!e.metaKey && !e.ctrlKey) {
           e.preventDefault();
@@ -964,135 +961,7 @@
     `).join('');
   }
 
-  // -------------------------------------------------------------------------
-  // VIEW 3: KELLY RISK SIZER & MONTE CARLO PROJECTION
-  // -------------------------------------------------------------------------
-  function renderKelly() {
-    const balance = parseFloat($('kelly-account').value) || 100000;
-    const winRate = (parseFloat($('kelly-winrate').value) || 40) / 100;
-    const r = parseFloat($('kelly-r').value) || 3.0;
-    const stopPips = parseFloat($('kelly-stop').value) || 50;
-    const profile = $('kelly-fraction').value;
 
-    // Kelly Formulas
-    const fullKelly = winRate - ((1.0 - winRate) / r);
-    const halfKelly = fullKelly * 0.5;
-    const quarterKelly = fullKelly * 0.25;
-
-    const chosenKelly = profile === 'full' ? fullKelly : profile === 'quarter' ? quarterKelly : halfKelly;
-    const safeKelly = Math.max(0, chosenKelly);
-
-    const riskDollars = balance * safeKelly;
-    const breakevenWinRate = 1.0 / (1.0 + r);
-    const ev = (winRate * r) - (1.0 - winRate);
-
-    // Standard Lot ($10 per pip for 1.0 lot)
-    const pipDollarRisk = riskDollars / Math.max(1, stopPips);
-    const recommendedLots = pipDollarRisk / 10.0;
-    const units = recommendedLots * 100000;
-    const maxTrades = safeKelly > 0.005 ? Math.min(25, Math.floor(1.0 / safeKelly)) : 1;
-
-    // Update displays
-    $('val-account').textContent = `$${number(balance, 0)}`;
-    $('val-winrate').textContent = `${number(winRate * 100, 0)}%`;
-    $('val-r').textContent = `${number(r, 1)} R`;
-    $('val-stop').textContent = `${number(stopPips, 0)} pips`;
-
-    $('kelly-risk-pct').textContent = (safeKelly * 100).toFixed(1) + '%';
-    $('kelly-risk-dollars').textContent = `$${number(riskDollars, 0)} Risk Capital`;
-
-    $('kelly-lots').textContent = `${number(recommendedLots, 1)} Lots`;
-    $('kelly-units').textContent = `${number(units, 0)} Units ($${number(pipDollarRisk, 1)}/pip)`;
-
-    $('kelly-breakeven').textContent = `${(breakevenWinRate * 100).toFixed(1)}%`;
-    $('kelly-breakeven-desc').textContent = `With R = ${number(r, 1)}, you can lose ${(100 - breakevenWinRate * 100).toFixed(0)}% of trades and break even!`;
-
-    $('kelly-ev').textContent = `${ev >= 0 ? '+' : ''}${ev.toFixed(2)} R`;
-    $('kelly-max-trades').textContent = `${maxTrades} positions`;
-
-    // Render Monte Carlo Projection Chart
-    renderKellySimulation(balance, winRate, r, halfKelly, fullKelly);
-  }
-
-  function renderKellySimulation(balance, winRate, r, halfK, fullK) {
-    const root = $('kelly-sim-chart');
-    if (!root) return;
-
-    const w = root.clientWidth || 600;
-    const h = 200;
-    const pad = 36;
-    const numTrades = 50;
-
-    // Deterministic pseudo-random seed sequence for consistent comparative visualization
-    let curveHalf = [balance];
-    let curveFull = [balance];
-    let curveFixed = [balance];
-
-    const safeHalf = Math.max(0.01, Math.min(0.25, halfK));
-    const safeFull = Math.max(0.02, Math.min(0.50, fullK));
-    const fixedRisk = 0.01; // 1% fixed
-
-    let curH = balance;
-    let curF = balance;
-    let curFix = balance;
-
-    // Generate simulation points
-    for (let i = 1; i <= numTrades; i++) {
-      // Deterministic pseudo win based on expected winRate distribution
-      const isWin = ((i * 17 + 23) % 100) < (winRate * 100);
-
-      // Half-Kelly
-      if (isWin) curH += curH * safeHalf * r;
-      else curH -= curH * safeHalf;
-
-      // Full Kelly (Aggressive volatility)
-      if (isWin) curF += curF * safeFull * r;
-      else curF -= curF * safeFull;
-
-      // Fixed 1% Risk
-      if (isWin) curFix += curFix * fixedRisk * r;
-      else curFix -= curFix * fixedRisk;
-
-      curveHalf.push(Math.max(100, curH));
-      curveFull.push(Math.max(100, curF));
-      curveFixed.push(Math.max(100, curFix));
-    }
-
-    const allVals = [...curveHalf, ...curveFull, ...curveFixed];
-    const minVal = Math.min(...allVals);
-    const maxVal = Math.max(...allVals);
-
-    const x = idx => pad + (idx / numTrades) * (w - pad * 2);
-    const y = val => h - pad - ((Math.log10(val) - Math.log10(minVal)) / (Math.log10(maxVal) - Math.log10(minVal) || 1)) * (h - pad * 2);
-
-    const makePath = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'} ${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-
-    const pathHalf = makePath(curveHalf);
-    const pathFull = makePath(curveFull);
-    const pathFixed = makePath(curveFixed);
-
-    root.innerHTML = `
-      <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">
-        <!-- Gridlines -->
-        <line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="var(--chart-grid)" stroke-width="1"/>
-        <line x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}" stroke="var(--chart-grid)" stroke-width="1"/>
-        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="var(--chart-grid)" stroke-width="1"/>
-
-        <!-- Curves -->
-        <!-- Fixed 1% (Emerald) -->
-        <path d="${pathFixed}" fill="none" stroke="#10b981" stroke-width="1.8" opacity="0.8"/>
-        <!-- Full Kelly (Purple) -->
-        <path d="${pathFull}" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-dasharray="4 2" opacity="0.7"/>
-        <!-- Half-Kelly (Cyan) - Prime Hero Line -->
-        <path d="${pathHalf}" fill="none" stroke="#00d2ff" stroke-width="2.5"/>
-
-        <!-- Axis Labels -->
-        <text x="${pad}" y="${h - 10}" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">Trade 1</text>
-        <text x="${w - pad}" y="${h - 10}" text-anchor="end" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">Trade 50</text>
-        <text x="${w - pad - 6}" y="${y(curveHalf[curveHalf.length - 1]) - 6}" text-anchor="end" fill="#00d2ff" font-size="11" font-weight="700" font-family="var(--font-mono)">Half-Kelly: $${number(curveHalf[curveHalf.length - 1], 0)}</text>
-      </svg>
-    `;
-  }
 
   // -------------------------------------------------------------------------
   // VIEW 4: INDICATOR OBSERVATORY & TIME SERIES CHART
@@ -1465,43 +1334,47 @@
         if (diffMs > 0) {
           const diffMins = Math.floor(diffMs / 60000);
           if (diffMins < 60) {
-            countdown = `<span style="font-size: 10px; color: var(--accent-cyan); font-weight: 700; margin-left: 6px; background: var(--accent-cyan-bg); padding: 1px 5px; border-radius: 3px;">in ${diffMins}m</span>`;
+            countdown = `<span class="cal-countdown-soon">in ${diffMins}m</span>`;
           } else if (diffMins < 1440) {
             const diffHours = Math.floor(diffMins / 60);
-            countdown = `<span style="font-size: 10px; color: var(--text-muted); margin-left: 6px;">in ${diffHours}h</span>`;
+            countdown = `<span class="cal-countdown-later">in ${diffHours}h</span>`;
           }
         } else {
-          countdown = `<span style="font-size: 10px; color: var(--text-muted); margin-left: 6px; font-style: italic;">Released</span>`;
+          countdown = `<span class="cal-countdown-released">Released</span>`;
         }
       }
       const impactClass = ev.impact === 'High' ? 'impact-badge-high' : ev.impact === 'Medium' ? 'impact-badge-med' : 'impact-badge-low';
       const isPast = ev.timeKnown ? (d.getTime() <= nowMs) : (ev.dateET ? ev.dateET < todayET : false);
 
       return `
-        <tr>
-          <td>
-            <div style="font-weight: 700; color: var(--text-highlight);">${day}</div>
-            <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); display: flex; align-items: center; margin-top: 1px;">
+        <tr class="cal-row">
+          <td class="cal-cell-datetime">
+            <div class="cal-date-label">${day}</div>
+            <div class="cal-time-sub">
               <span>${timeLocal}</span>
               ${countdown}
             </div>
           </td>
-          <td>
-            <a href="${escape(ev.sourceUrl)}" target="_blank" style="font-weight: 700; color: var(--text-highlight);">${escape(ev.title)}</a>
-            <div style="font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 2px;">USD · ID: ${escape(ev.id.slice(0, 8))}</div>
+          <td class="cal-cell-event">
+            <a href="${escape(ev.sourceUrl)}" target="_blank" class="cal-event-title">${escape(ev.title)}</a>
+            <div class="cal-event-meta">
+              <span class="cal-currency-tag">${escape(ev.currency || 'USD')}</span>
+              <span class="cal-event-id">ID: ${escape(ev.id.slice(0, 8))}</span>
+            </div>
           </td>
-          <td><span class="${impactClass}">${escape(ev.impact)}</span></td>
-          <td style="font-family: var(--font-mono); color: var(--text-muted);">${escape(ev.previous || '—')}</td>
-          <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-highlight);">${escape(ev.consensus || '—')}</td>
-          <td id="pred-cell-${ev.id}">
-            <span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>
+          <td class="cal-cell-impact"><span class="${impactClass}">${escape(ev.impact)}</span></td>
+          <td class="cal-cell-mono cal-cell-prev">${escape(ev.previous || '—')}</td>
+          <td class="cal-cell-mono cal-cell-forecast">${escape(ev.consensus || '—')}</td>
+          <td id="pred-cell-${ev.id}" class="cal-cell-pred">
+            <span class="cal-empty-dash">—</span>
           </td>
-          <td id="gold-cell-${ev.id}">
-            <span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>
+          <td id="gold-cell-${ev.id}" class="cal-cell-gold">
+            <span class="cal-empty-dash">—</span>
           </td>
-          <td id="research-cell-${ev.id}">
-            <button class="btn-secondary" onclick="window.analyzeEvent('${ev.id}')" style="font-size: 10px; padding: 4px 8px; border-color: ${isPast ? 'rgba(255, 140, 0, 0.4)' : 'var(--border)'}; color: ${isPast ? '#ff9f43' : 'var(--text-secondary)'};" title="${isPast ? 'Run post-release analysis on actual number and why prediction was wrong/right' : 'Analyze release with Intelligent Engine'}">
-              <i data-lucide="${isPast ? 'help-circle' : 'sparkles'}" style="width: 11px; height: 11px; color: ${isPast ? '#ff9f43' : 'var(--accent-cyan)'}; vertical-align: middle;"></i> ${isPast ? 'Why Wrong?' : 'Predict'}
+          <td id="research-cell-${ev.id}" class="cal-cell-action" style="text-align: right;">
+            <button class="cal-action-btn ${isPast ? 'cal-action-why' : 'cal-action-predict'}" onclick="window.analyzeEvent('${ev.id}')" title="${isPast ? 'Run post-release analysis on actual number and why prediction was wrong/right' : 'Analyze release with Intelligent Engine'}">
+              <i data-lucide="${isPast ? 'help-circle' : 'sparkles'}"></i>
+              <span>${isPast ? 'Why Wrong?' : 'Predict'}</span>
             </button>
           </td>
         </tr>
@@ -1763,13 +1636,14 @@
     if (predCell) {
       if (actualVal) {
         predCell.innerHTML = `
-          <div class="ai-pred-value-box">
+          <div class="cal-pred-combo">
             <div class="ai-pred-badge">
               <i data-lucide="sparkles" style="width: 10px; height: 10px;"></i>
-              <span>Pred: ${escape(predValue || '—')}</span>
+              <span>${escape(predValue || '—')}</span>
             </div>
-            <div style="font-size: 10px; font-weight: 700; color: #ff5a5f; margin-top: 3px; font-family: var(--font-mono); display: flex; align-items: center; justify-content: center; gap: 4px;">
-              <span style="color: var(--text-muted); font-size: 9px;">ACT:</span> <span style="color: var(--text-highlight);">${escape(actualVal)}</span>
+            <div class="cal-act-badge">
+              <span class="cal-act-label">ACT</span>
+              <span class="cal-act-value">${escape(actualVal)}</span>
             </div>
           </div>
         `;
@@ -1781,18 +1655,16 @@
         const isDovish = /dovish/i.test(predValue);
         const toneClass = isHawkish ? 'tone-hawkish' : isDovish ? 'tone-dovish' : '';
         predCell.innerHTML = `
-          <div class="ai-pred-value-box">
-            <div class="ai-pred-badge ${toneClass}">
-              <i data-lucide="sparkles" style="width: 11px; height: 11px; vertical-align: middle;"></i>
-              <span>${escape(predValue)}</span>
-            </div>
+          <div class="ai-pred-badge ${toneClass}">
+            <i data-lucide="sparkles" style="width: 11px; height: 11px;"></i>
+            <span>${escape(predValue)}</span>
           </div>
         `;
         if (typeof lucide !== 'undefined') {
           try { lucide.createIcons({ root: predCell }); } catch(e) {}
         }
       } else {
-        predCell.innerHTML = '<span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>';
+        predCell.innerHTML = '<span class="cal-empty-dash">—</span>';
       }
     }
 
@@ -1813,22 +1685,24 @@
           try { lucide.createIcons({ root: goldCell }); } catch(e) {}
         }
       } else {
-        goldCell.innerHTML = '<span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 11px;">—</span>';
+        goldCell.innerHTML = '<span class="cal-empty-dash">—</span>';
       }
     }
 
-    // 3. Update AI Analysis column
+    // 3. Update Action button column
     if (cell) {
       if (isPostRelease) {
         cell.innerHTML = `
-          <button class="btn-primary" onclick="window.viewEventAnalysis('${eventId}')" style="font-size: 10px; padding: 4px 8px; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; background: linear-gradient(135deg, rgba(255, 90, 95, 0.16), rgba(255, 140, 0, 0.16)); border: 1px solid rgba(255, 90, 95, 0.6); color: #ff5a5f; border-radius: var(--radius-sm); cursor: pointer;" title="View post-mortem on why prediction succeeded or failed">
-            <i data-lucide="file-text" style="width: 11px; height: 11px;"></i> Post-Mortem
+          <button class="cal-action-btn cal-action-postmortem" onclick="window.viewEventAnalysis('${eventId}')" title="View post-mortem on why prediction succeeded or failed">
+            <i data-lucide="alert-triangle"></i>
+            <span>Post-Mortem</span>
           </button>
         `;
       } else {
         cell.innerHTML = `
-          <button class="btn-primary" onclick="window.viewEventAnalysis('${eventId}')" style="font-size: 10px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 5px; font-weight: 700; background: linear-gradient(135deg, rgba(0, 212, 255, 0.16), rgba(0, 102, 255, 0.16)); border: 1px solid var(--accent-cyan); color: var(--accent-cyan); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.2s ease;">
-            <i data-lucide="file-text" style="width: 11px; height: 11px;"></i> View Details
+          <button class="cal-action-btn cal-action-view" onclick="window.viewEventAnalysis('${eventId}')" title="View Intelligent Engine analysis details">
+            <i data-lucide="file-text"></i>
+            <span>View Details</span>
           </button>
         `;
       }
@@ -1888,62 +1762,62 @@
     if (metricsEl) {
       const impactClass = ev ? (ev.impact === 'High' ? 'impact-badge-high' : ev.impact === 'Medium' ? 'impact-badge-med' : 'impact-badge-low') : 'impact-badge-low';
       if (isPostRelease) {
-        metricsEl.style.gridTemplateColumns = 'repeat(auto-fit, minmax(110px, 1fr))';
+        metricsEl.className = 'modal-metrics-grid is-post-release';
         metricsEl.innerHTML = `
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Market Impact</div>
-            <div style="margin-top: 5px;"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Market Impact</div>
+            <div class="metric-val"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
           </div>
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Previous</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: var(--text-muted); margin-top: 4px;">${escape(ev ? ev.previous || '—' : '—')}</div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Previous</div>
+            <div class="metric-val text-muted">${escape(ev ? ev.previous || '—' : '—')}</div>
           </div>
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Forecast (Consensus)</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: var(--text-highlight); margin-top: 4px;">${escape(ev ? ev.consensus || '—' : '—')}</div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Consensus</div>
+            <div class="metric-val text-highlight">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
-          <div style="background: rgba(0, 212, 255, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(0, 212, 255, 0.35);">
-            <div style="font-size: 10px; color: var(--accent-cyan); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Intelligent Prediction</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: var(--accent-cyan); margin-top: 4px;">${escape(predValue || '—')}</div>
+          <div class="modal-metric-box highlight-cyan">
+            <div class="metric-label text-cyan">Intelligent Pred</div>
+            <div class="metric-val text-cyan">${escape(predValue || '—')}</div>
           </div>
-          <div style="background: rgba(255, 90, 95, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 90, 95, 0.4);">
-            <div style="font-size: 10px; color: #ff5a5f; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Official Actual</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: #ff5a5f; margin-top: 4px;">${escape(actualVal || 'Released')}</div>
+          <div class="modal-metric-box highlight-act">
+            <div class="metric-label text-act">Official Actual</div>
+            <div class="metric-val text-act">${escape(actualVal || 'Released')}</div>
           </div>
-          <div style="background: rgba(255, 215, 0, 0.06); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 215, 0, 0.28);">
-            <div style="font-size: 10px; color: #ffd700; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Gold (XAU) Bias</div>
-            <div style="font-size: 13px; font-weight: 800; font-family: var(--font-mono); color: ${goldColor}; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
+          <div class="modal-metric-box highlight-gold">
+            <div class="metric-label text-gold">Gold (XAU) Bias</div>
+            <div class="metric-val text-gold">
               <i data-lucide="${goldIcon}" style="width: 12px; height: 12px;"></i>
               <span>${escape(goldDir || 'Neutral')}</span>
             </div>
           </div>
         `;
       } else {
-        metricsEl.style.gridTemplateColumns = 'repeat(5, 1fr)';
+        metricsEl.className = 'modal-metrics-grid';
         metricsEl.innerHTML = `
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Market Impact</div>
-            <div style="margin-top: 5px;"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Market Impact</div>
+            <div class="metric-val"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
           </div>
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Previous</div>
-            <div style="font-size: 15px; font-weight: 800; font-family: var(--font-mono); color: var(--text-muted); margin-top: 4px;">${escape(ev ? ev.previous || '—' : '—')}</div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Previous</div>
+            <div class="metric-val text-muted">${escape(ev ? ev.previous || '—' : '—')}</div>
           </div>
-          <div style="background: var(--bg-card); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-            <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Forecast (Consensus)</div>
-            <div style="font-size: 15px; font-weight: 800; font-family: var(--font-mono); color: var(--text-highlight); margin-top: 4px;">${escape(ev ? ev.consensus || '—' : '—')}</div>
+          <div class="modal-metric-box">
+            <div class="metric-label">Consensus</div>
+            <div class="metric-val text-highlight">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
-          <div style="background: rgba(0, 212, 255, 0.08); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(0, 212, 255, 0.35);">
-            <div style="font-size: 10px; color: var(--accent-cyan); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Intelligent Prediction</div>
-            <div style="font-size: 15px; font-weight: 800; font-family: var(--font-mono); color: var(--accent-cyan); margin-top: 3px; display: flex; align-items: center; gap: 5px;">
+          <div class="modal-metric-box highlight-cyan">
+            <div class="metric-label text-cyan">Intelligent Pred</div>
+            <div class="metric-val text-cyan">
               <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
               <span>${escape(predValue || 'Pending')}</span>
             </div>
           </div>
-          <div style="background: rgba(255, 215, 0, 0.06); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 215, 0, 0.28);">
-            <div style="font-size: 10px; color: #ffd700; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Gold (XAU) Bias</div>
-            <div style="font-size: 14px; font-weight: 800; font-family: var(--font-mono); color: ${goldColor}; margin-top: 3px; display: flex; align-items: center; gap: 5px;">
-              <i data-lucide="${goldIcon}" style="width: 13px; height: 13px;"></i>
+          <div class="modal-metric-box highlight-gold">
+            <div class="metric-label text-gold">Gold (XAU) Bias</div>
+            <div class="metric-val text-gold">
+              <i data-lucide="${goldIcon}" style="width: 12px; height: 12px;"></i>
               <span>${escape(goldDir || 'Neutral')}</span>
             </div>
           </div>
@@ -1956,28 +1830,29 @@
       let topHeroBanner = '';
       if (isPostRelease) {
         topHeroBanner = `
-          <div style="background: rgba(255, 90, 95, 0.08); border: 1px solid rgba(255, 90, 95, 0.35); border-radius: var(--radius-md); padding: 14px 18px; margin-bottom: 20px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-              <span style="font-size: 11px; font-weight: 800; color: #ff5a5f; text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 6px;">
+          <div class="modal-postmortem-banner">
+            <div class="banner-top-row">
+              <span class="banner-title">
                 <i data-lucide="alert-triangle" style="width: 13px; height: 13px;"></i> Post-Release Forensic Error Analysis
               </span>
-              ${outcome ? `<span style="font-size: 10px; font-weight: 700; font-family: var(--font-mono); color: #ff5a5f; background: rgba(255, 90, 95, 0.15); border: 1px solid rgba(255, 90, 95, 0.3); padding: 2px 7px; border-radius: 4px;">${escape(outcome)}</span>` : ''}
+              ${outcome ? `<span class="banner-outcome-badge">${escape(outcome)}</span>` : ''}
             </div>
-            <div style="font-size: 13px; font-weight: 700; color: var(--text-highlight); margin-bottom: 6px;">Why The Prediction Was Wrong (or Right):</div>
-            <div style="font-size: 12px; line-height: 1.6; color: var(--text-main);">${escape(whyWrong || 'Forensic breakdown of surprise components and leading indicator divergence below.')}</div>
+            <div class="banner-heading">Why The Prediction Was Wrong (or Right):</div>
+            <div class="banner-text">${escape(whyWrong || 'Forensic breakdown of surprise components and leading indicator divergence below.')}</div>
           </div>
         `;
       } else if (isPast) {
         topHeroBanner = `
-          <div style="background: rgba(255, 140, 0, 0.08); border: 1px solid rgba(255, 140, 0, 0.4); border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+          <div class="modal-notice-banner">
             <div>
-              <div style="font-weight: 700; color: #ff9f43; font-size: 12px; display: flex; align-items: center; gap: 6px;">
+              <div class="notice-title">
                 <i data-lucide="info" style="width: 14px; height: 14px;"></i> This economic release has already come out!
               </div>
-              <div style="color: var(--text-muted); font-size: 11px; margin-top: 3px;">Run forensic post-mortem to discover the official actual released number and analyze why the prediction was wrong or right.</div>
+              <div class="notice-desc">Run forensic post-mortem to discover the official actual released number and analyze why the prediction was wrong or right.</div>
             </div>
-            <button class="btn-primary" onclick="window.runPostMortem('${eventId}')" style="font-size: 11px; padding: 6px 14px; font-weight: 700; background: linear-gradient(135deg, rgba(255, 90, 95, 0.2), rgba(255, 140, 0, 0.2)); border: 1px solid #ff5a5f; color: #ff5a5f; flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;">
-              <i data-lucide="zap" style="width: 12px; height: 12px;"></i> Analyze Why Wrong
+            <button class="cal-action-btn cal-action-postmortem" onclick="window.runPostMortem('${eventId}')">
+              <i data-lucide="zap" style="width: 12px; height: 12px;"></i>
+              <span>Analyze Why Wrong</span>
             </button>
           </div>
         `;
@@ -2062,8 +1937,8 @@
         // If goldDir was extracted or inferred and not yet in a section header, add transmission card
         if (goldDir && !sectionsHtml.toLowerCase().includes('gold direction')) {
           sectionsHtml += `
-            <div class="analysis-section-card" style="border-left: 3px solid #ffd700;">
-              <div class="section-title" style="color: #ffd700;">
+            <div class="analysis-section-card" style="border-left: 3px solid var(--neutral);">
+              <div class="section-title" style="color: var(--neutral);">
                 <i data-lucide="coins" style="width: 14px; height: 14px;"></i>
                 <span>Gold Direction (XAU/USD) Transmission</span>
               </div>
@@ -2220,47 +2095,7 @@
       });
     }
 
-    // Kelly Criterion Synchronized Form Inputs
-    const syncKelly = (numId, rangeId) => {
-      const num = $(numId);
-      const range = $(rangeId);
-      if (!num || !range) return;
 
-      num.addEventListener('input', () => {
-        range.value = num.value;
-        renderKelly();
-      });
-      range.addEventListener('input', () => {
-        num.value = range.value;
-        renderKelly();
-      });
-    };
-
-    syncKelly('kelly-account', 'kelly-account-range');
-    syncKelly('kelly-winrate', 'kelly-winrate-range');
-    syncKelly('kelly-r', 'kelly-r-range');
-    syncKelly('kelly-stop', 'kelly-stop-range');
-
-    $('kelly-fraction').addEventListener('change', renderKelly);
-
-    $('kelly-reset-defaults').addEventListener('click', () => {
-      $('kelly-account').value = 100000;
-      $('kelly-account-range').value = 100000;
-      $('kelly-winrate').value = 40;
-      $('kelly-winrate-range').value = 40;
-      $('kelly-r').value = 3.0;
-      $('kelly-r-range').value = 3.0;
-      $('kelly-stop').value = 50;
-      $('kelly-stop-range').value = 50;
-      $('kelly-fraction').value = 'half';
-      renderKelly();
-      showToast('Kelly parameters reset to standard', 'refresh-cw');
-    });
-
-    $('kelly-resimulate-btn').addEventListener('click', () => {
-      renderKelly();
-      showToast('Monte Carlo curve re-simulated', 'sparkles');
-    });
 
     // Observatory Filters & Search
     $('filters').innerHTML = ['All indicators', ...groups].map(g => `<button class="filter-btn ${g === state.group ? 'active' : ''}" data-group="${g}">${g}</button>`).join('');
@@ -2439,7 +2274,6 @@
   renderCalendar();
   renderCockpit();
   renderExogenous();
-  renderKelly();
   renderRows();
   renderDetail();
   connectService();

@@ -13,7 +13,16 @@
 
   <!-- Masthead Navigation & Desktop Control Bar -->
   <header class="masthead">
-
+    <!-- Brand Identity & Terminal Beacon -->
+    <div class="brand-section">
+      <div class="brand-glyph" title="Quantra Macro Terminal">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">QUANTRA</span>
+        <span class="brand-tag">Macro Workstation</span>
+      </div>
+    </div>
 
     <!-- Segmented Navigation Tabs -->
     <nav class="nav-tabs" aria-label="Terminal Views">
@@ -25,9 +34,6 @@
       </button>
       <button class="nav-tab-btn" data-view="exogenous" id="tab-exogenous" title="Exogenous FX">
         <span>Exogenous FX</span>
-      </button>
-      <button class="nav-tab-btn" data-view="kelly" id="tab-kelly" title="Kelly Risk Sizer">
-        <span>Kelly Risk Sizer</span>
       </button>
       <button class="nav-tab-btn" data-view="observatory" id="tab-observatory" title="Indicator Monitor">
         <span>Indicator Monitor</span>
@@ -277,138 +283,6 @@
     </section>
 
     <!-- ====================================================================
-         VIEW 3: KELLY RISK SIZER & POSITION CALCULATOR
-         ==================================================================== -->
-    <section id="view-kelly" class="view-section" aria-label="Kelly Risk Sizer">
-      <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
-          <i data-lucide="ruler" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-          Institutional Kelly Criterion & Position Sizing Engine
-        </h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Calculates mathematically optimal position sizing, breakeven probabilities, and reverse causality risk management.</p>
-      </div>
-
-      <div class="kelly-grid">
-        <!-- Form Inputs with Synchronized Sliders -->
-        <div class="kelly-form">
-          <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
-            <h3 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--text-highlight);">Parameters</h3>
-            <button id="kelly-reset-defaults" class="btn-secondary" style="font-size: 10px; padding: 2px 6px;">Reset</button>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label-row">
-              <label for="kelly-account">Account Equity ($)</label>
-              <span class="form-val-display" id="val-account">$100,000</span>
-            </div>
-            <div class="form-input-wrap">
-              <input id="kelly-account" type="number" value="100000" step="5000">
-              <input id="kelly-account-range" type="range" min="10000" max="1000000" step="10000" value="100000">
-            </div>
-            <span class="form-help">Total trading margin / capital allocated.</span>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label-row">
-              <label for="kelly-winrate">Expected Win Rate (%)</label>
-              <span class="form-val-display" id="val-winrate">40%</span>
-            </div>
-            <div class="form-input-wrap">
-              <input id="kelly-winrate" type="number" value="40" min="5" max="90" step="1">
-              <input id="kelly-winrate-range" type="range" min="10" max="85" step="1" value="40">
-            </div>
-            <span class="form-help">Historical win rate (typically 35%-45% for trend/macro traders).</span>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label-row">
-              <label for="kelly-r">Reward-to-Risk Ratio (R)</label>
-              <span class="form-val-display" id="val-r">3.0 R</span>
-            </div>
-            <div class="form-input-wrap">
-              <input id="kelly-r" type="number" value="3.0" min="0.5" max="10" step="0.1">
-              <input id="kelly-r-range" type="range" min="1.0" max="8.0" step="0.1" value="3.0">
-            </div>
-            <span class="form-help">Ratio of average winning trade to stop loss (e.g. 3.0 = 1:3 rule).</span>
-          </div>
-
-          <div class="form-group">
-            <div class="form-label-row">
-              <label for="kelly-stop">Stop Loss Distance (Pips)</label>
-              <span class="form-val-display" id="val-stop">50 pips</span>
-            </div>
-            <div class="form-input-wrap">
-              <input id="kelly-stop" type="number" value="50" min="5" max="500" step="5">
-              <input id="kelly-stop-range" type="range" min="10" max="250" step="5" value="50">
-            </div>
-            <span class="form-help">Distance to technical trade invalidation in pips.</span>
-          </div>
-
-          <div class="form-group">
-            <label for="kelly-fraction">Risk Sizing Profile</label>
-            <select id="kelly-fraction">
-              <option value="half" selected>Half-Kelly (Institutional Standard - Recommended)</option>
-              <option value="quarter">Quarter-Kelly (Ultra-Conservative Preservation)</option>
-              <option value="full">Full Kelly (Aggressive - High Drawdown Volatility)</option>
-            </select>
-            <span class="form-help">Half-Kelly reduces volatility by 50% while capturing 75% of compound alpha.</span>
-          </div>
-        </div>
-
-        <!-- Calculated Results & Simulation Chart -->
-        <div class="kelly-results">
-          <div class="kelly-metric-strip">
-            <div class="kelly-box highlight">
-              <div class="kelly-box-title">Risk per Trade</div>
-              <div class="kelly-box-num text-cyan" id="kelly-risk-pct">10.0%</div>
-              <div class="kelly-box-desc" id="kelly-risk-dollars">$10,000 Risk Capital</div>
-            </div>
-
-            <div class="kelly-box highlight">
-              <div class="kelly-box-title">Recommended Size</div>
-              <div class="kelly-box-num text-cyan" id="kelly-lots">20.0 Lots</div>
-              <div class="kelly-box-desc" id="kelly-units">2,000,000 Units ($200/pip)</div>
-            </div>
-
-            <div class="kelly-box">
-              <div class="kelly-box-title">Breakeven Win Rate</div>
-              <div class="kelly-box-num" id="kelly-breakeven">25.0%</div>
-              <div class="kelly-box-desc" id="kelly-breakeven-desc">With R = 3.0, you can lose 75% of trades and break even!</div>
-            </div>
-
-            <div class="kelly-box">
-              <div class="kelly-box-title">Expected Trade Value (EV)</div>
-              <div class="kelly-box-num text-bullish" id="kelly-ev">+0.60 R</div>
-              <div class="kelly-box-desc">Net profit expectancy per dollar risked over large sample.</div>
-            </div>
-          </div>
-
-          <!-- Dynamic Monte Carlo 50-Trade Equity Curve Simulation -->
-          <div class="kelly-simulation-panel">
-            <div class="kelly-sim-header">
-              <div>
-                <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: var(--text-highlight); display: flex; align-items: center; gap: 6px;">
-                  <i data-lucide="line-chart" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i>
-                  Monte Carlo Equity Curve Projection (50 Trades)
-                </h4>
-                <div style="font-size: 11px; color: var(--text-muted);">Comparing Half-Kelly (Cyan) vs Full-Kelly (Purple) vs Fixed 1% Risk (Emerald) based on your parameters.</div>
-              </div>
-              <button id="kelly-resimulate-btn" class="btn-secondary" style="font-size: 10px; padding: 3px 8px;">Re-run Simulation</button>
-            </div>
-            <div class="kelly-sim-chart-wrap" id="kelly-sim-chart"></div>
-          </div>
-
-          <!-- Principles Explanation -->
-          <div class="kelly-explanation">
-            <h4><i data-lucide="lightbulb" style="width: 15px; height: 15px; color: var(--neutral);"></i> The Reverse Causality Trading Principle</h4>
-            <p>Instead of relying on lucky winning streaks, institutional macro traders reverse causality: by strictly enforcing an asymmetric reward-to-risk ratio (e.g. 1:3 or 1:4), you establish a positive mathematical edge that allows you to be wrong on the majority of trades and still compound portfolio alpha.</p>
-            <p style="margin-bottom: 0;"><strong>Max Concurrent Uncorrelated Positions:</strong> <span id="kelly-max-trades" class="text-cyan" style="font-weight: 700;">10 positions</span> before systemic risk of ruin.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
          VIEW 4: MACRO OBSERVATORY (ENHANCED)
          ==================================================================== -->
     <section id="view-observatory" class="view-section" aria-label="Indicator Monitor">
@@ -570,21 +444,21 @@
 
         <div class="panel-body" style="padding: 0;">
           <div class="table-scroll">
-            <table class="scorecard-table">
+            <table class="cal-table">
               <thead>
                 <tr>
-                  <th style="min-width: 140px;">Date & Time</th>
-                  <th style="min-width: 180px;">Event Name</th>
-                  <th style="min-width: 85px;">Impact</th>
-                  <th style="min-width: 85px;">Previous</th>
-                  <th style="min-width: 90px;">Forecast</th>
-                  <th style="min-width: 105px;">Intelligent Prediction</th>
-                  <th style="min-width: 110px;">Gold (XAU)</th>
-                  <th style="min-width: 125px;">Intelligent Engine</th>
+                  <th style="width: 140px;">Date & Time</th>
+                  <th style="min-width: 220px;">Event Name</th>
+                  <th style="width: 85px;">Impact</th>
+                  <th style="width: 85px;">Previous</th>
+                  <th style="width: 85px;">Forecast</th>
+                  <th style="width: 130px;">Intelligent Prediction</th>
+                  <th style="width: 110px;">Gold (XAU)</th>
+                  <th style="width: 120px; text-align: right;">Intelligent Engine</th>
                 </tr>
               </thead>
               <tbody id="calendar-rows">
-                <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 30px;">Loading live economic events...</td></tr>
+                <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 36px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Loading live economic events...</td></tr>
               </tbody>
             </table>
           </div>
@@ -598,7 +472,7 @@
         <strong>QUANTRA MACRO OBSERVATORY & TRADING TERMINAL</strong> · Institutional Multi-Asset Analysis Workstation
       </div>
       <div>
-        15 FRED Indicators · Cross-Border Relative Valuations · Kelly Risk Management Engine · Intelligent Engine Nowcasting
+        15 FRED Indicators · Cross-Border Relative Valuations · Intelligent Engine Nowcasting
       </div>
     </footer>
   </main>
@@ -616,8 +490,7 @@
       <div class="shortcut-row"><span>Economic Calendar</span><span class="kbd">1</span></div>
       <div class="shortcut-row"><span>Trader Cockpit</span><span class="kbd">2</span></div>
       <div class="shortcut-row"><span>Exogenous FX Matrix</span><span class="kbd">3</span></div>
-      <div class="shortcut-row"><span>Kelly Risk Sizer</span><span class="kbd">4</span></div>
-      <div class="shortcut-row"><span>Indicator Monitor</span><span class="kbd">5</span></div>
+      <div class="shortcut-row"><span>Indicator Monitor</span><span class="kbd">4</span></div>
       <div class="shortcut-row"><span>Refresh Live FRED Data</span><span class="kbd">R</span></div>
 
       <div class="shortcut-row"><span>Toggle Dark / Light Theme</span><span class="kbd">T</span></div>
@@ -628,39 +501,39 @@
 
   <!-- Intelligent Engine Event Analysis Detail Modal -->
   <div class="modal-backdrop" id="analysis-detail-modal">
-    <div class="modal-card" style="max-width: 720px; width: 94%; max-height: 88vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--bg-card-solid); border: 1px solid var(--border-hover); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+    <div class="modal-card modal-card-analysis">
       <!-- Modal Header -->
-      <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); background: var(--bg-surface);">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(0, 212, 255, 0.1); border: 1px solid rgba(0, 212, 255, 0.3); display: flex; align-items: center; justify-content: center; color: var(--accent-cyan); flex-shrink: 0;">
-            <i data-lucide="sparkles" style="width: 18px; height: 18px;"></i>
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-badge">
+            <i data-lucide="sparkles" style="width: 17px; height: 17px;"></i>
           </div>
           <div>
-            <h3 id="modal-event-title" style="margin: 0; font-size: 16px; font-weight: 800; color: var(--text-highlight);">Event Analysis</h3>
-            <div id="modal-event-meta" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 3px;">USD Release</div>
+            <h3 id="modal-event-title" class="modal-heading">Event Analysis</h3>
+            <div id="modal-event-meta" class="modal-meta-line">USD Release</div>
           </div>
         </div>
-        <button id="close-analysis-modal" class="btn-icon" style="width: 28px; height: 28px; font-size: 14px;">✕</button>
+        <button id="close-analysis-modal" class="btn-icon modal-close-btn" title="Close (ESC)">✕</button>
       </div>
 
       <!-- Quick Metrics Bar -->
-      <div id="modal-metrics-bar" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 14px 24px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid var(--border);">
+      <div id="modal-metrics-bar" class="modal-metrics-grid">
         <!-- Populated dynamically -->
       </div>
 
       <!-- Scrollable Content Body -->
-      <div id="modal-analysis-body" style="padding: 20px 24px; overflow-y: auto; flex: 1; font-size: 12px; line-height: 1.6; color: var(--text-main);">
+      <div id="modal-analysis-body" class="modal-analysis-scroll">
         <!-- Formatted research blocks populated dynamically -->
       </div>
 
       <!-- Modal Footer -->
-      <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-top: 1px solid var(--border); background: var(--bg-surface); font-size: 11px; color: var(--text-muted);">
-        <div id="modal-footer-model" style="display: flex; align-items: center; gap: 6px; font-family: var(--font-mono);">
+      <div class="modal-footer">
+        <div id="modal-footer-model" class="modal-engine-info">
           <i data-lucide="cpu" style="width: 13px; height: 13px; color: var(--accent-cyan);"></i>
           <span id="modal-model-name">Engine: Intelligent Engine</span>
         </div>
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <button id="modal-reanalyze-btn" class="btn-secondary" style="font-size: 11px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 4px;">
+        <div class="modal-actions">
+          <button id="modal-reanalyze-btn" class="btn-secondary" style="font-size: 11px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 5px;">
             <i data-lucide="refresh-cw" style="width: 11px; height: 11px;"></i> Re-run Analysis
           </button>
           <button id="modal-close-btn" class="btn-primary" style="font-size: 11px; padding: 6px 16px;">Close</button>

@@ -13,12 +13,8 @@ A high-performance institutional macro trading workstation that bridges live mac
    - Translates `Exogenous_Driver_AUD_USD.xlsx` to evaluate cross-border currency pairs (**AUD/USD**, **EUR/USD**, **USD/JPY**).
    - Models relative GDP growth, 10Y sovereign yield spreads (carry incentives), and commodity terms of trade.
 
-3. **📐 Kelly Position Sizer & Risk Management Engine**:
-   - Translates `Video 18 - Kelly_Criterion.xlsx` and `Video 19 - Portfolio Performance Statistics.xlsx`.
-   - Real-time calculator implementing the reverse causality principle: Half-Kelly, Quarter-Kelly, recommended position sizing in lots/units, breakeven win rate ($1 / (1 + R)$), and expected value ($EV$).
-
-4. **📊 Indicator Monitor & Observatory**:
-   - 15 macroeconomic indicators with sparklines, percentiles, interactive time-series SVG chart, and Google Gemini AI forward nowcasting.
+3. **📊 Indicator Monitor & Observatory**:
+   - 15 macroeconomic indicators with sparklines, percentiles, interactive time-series SVG chart, and Intelligent Engine forward nowcasting.
 
 ## Start
 

@@ -7,6 +7,7 @@
     "build": "tsc && python3 scripts/build_dashboard.py",
     "prestart": "npm run build",
     "start": "electron .",
+    "dev": "npm start",
     "electron": "electron ."
   },
   "devDependencies": {
