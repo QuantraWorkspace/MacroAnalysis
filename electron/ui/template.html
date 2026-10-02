@@ -51,6 +51,13 @@
 
 
 
+      <!-- Global Macro Last Updated Badge -->
+      <div class="last-updated-badge" id="masthead-last-updated" title="Global Macro Observations Last Updated">
+        <span class="pulse-dot"></span>
+        <span class="update-label">Data Synced:</span>
+        <span class="update-val" id="masthead-updated-val">--</span>
+      </div>
+
       <!-- Quick Actions -->
       <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
         <i data-lucide="refresh-cw" id="refresh-icon" style="width: 13px; height: 13px;"></i>
@@ -73,6 +80,22 @@
          VIEW 1: TRADER COCKPIT
          ==================================================================== -->
     <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit">
+      <!-- Cockpit Header & Updated Status -->
+      <div class="section-top-bar">
+        <div class="exo-header" style="margin-bottom: 0;">
+          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="gauge" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+            Trader Cockpit & Endogenous Macro Regime
+          </h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Comprehensive USD fundamental scoring, quadrant regime positioning, and dynamic tactical playbook.</p>
+        </div>
+        <div class="last-updated-badge" id="cockpit-updated-badge" title="Regime & Fundamental Calculations Timestamp">
+          <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
+          <span class="update-label">Regime Updated:</span>
+          <span class="update-val" id="cockpit-updated-val">--</span>
+        </div>
+      </div>
+
       <!-- Top KPI Metric Strip -->
       <div class="kpi-grid">
         <div class="kpi-card bullish" id="kpi-score-card">
@@ -252,12 +275,19 @@
          VIEW 2: EXOGENOUS FX MATRIX
          ==================================================================== -->
     <section id="view-exogenous" class="view-section" aria-label="Exogenous FX Matrix">
-      <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
-          <i data-lucide="arrow-right-left" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-          Exogenous Driver Analysis & Cross-Border Relative Fundamentals
-        </h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Models sovereign bond yield differentials, relative GDP divergence, and commodity terms of trade.</p>
+      <div class="section-top-bar">
+        <div class="exo-header" style="margin-bottom: 0;">
+          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="arrow-right-left" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+            Exogenous Driver Analysis & Cross-Border Relative Fundamentals
+          </h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Models sovereign bond yield differentials, relative GDP divergence, and commodity terms of trade.</p>
+        </div>
+        <div class="last-updated-badge" id="exo-updated-badge" title="Sovereign Spreads & Benchmark Sync Timestamp">
+          <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
+          <span class="update-label">Benchmarks Updated:</span>
+          <span class="update-val" id="exo-updated-val">--</span>
+        </div>
       </div>
 
       <!-- Live Scenario Interactive Rate Shift Bar -->
@@ -294,7 +324,12 @@
             <h3 id="forecast-heading" style="margin: 2px 0; font-size: 18px; font-weight: 800; color: var(--text-highlight);">Intelligent Engine Econometric Projections</h3>
             <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Generates structured econometric predictions for upcoming macroeconomic prints using the Intelligent Engine.</p>
           </div>
-          <div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div class="last-updated-badge" id="forecast-updated-badge" title="Timestamp of Intelligent Engine Nowcast Generation">
+              <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-purple);"></i>
+              <span class="update-label">Nowcast Generated:</span>
+              <span class="update-val" id="forecast-updated-val">--</span>
+            </div>
             <button id="predict" class="btn-primary" disabled>
               <i data-lucide="sparkles" id="predict-icon" style="width: 14px; height: 14px;"></i>
               <span>Generate Forecasts</span>
@@ -311,6 +346,11 @@
       <div class="observatory-toolbar">
         <div class="filters-strip" id="filters"></div>
         <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="last-updated-badge" id="obs-updated-badge" title="FRED Observation Dataset Sync Timestamp">
+            <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
+            <span class="update-label">Data Updated:</span>
+            <span class="update-val" id="obs-updated-val">--</span>
+          </div>
           <div class="search-input-box" style="width: 220px;">
             <i data-lucide="search" style="width: 13px; height: 13px; color: var(--text-muted);"></i>
             <input type="text" id="observatory-search" placeholder="Search 15 indicators...">
@@ -393,12 +433,19 @@
          VIEW 5: ECONOMIC CALENDAR
          ==================================================================== -->
     <section id="view-calendar" class="view-section active" aria-label="Economic Calendar">
-      <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
-          <i data-lucide="calendar" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-          Global Economic Calendar & USD Event Radar
-        </h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Scheduled high-impact macroeconomic releases powered by live Forex Factory feeds and Intelligent Engine pre-release research.</p>
+      <div class="section-top-bar">
+        <div class="exo-header" style="margin-bottom: 0;">
+          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="calendar" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+            Global Economic Calendar & USD Event Radar
+          </h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Scheduled high-impact macroeconomic releases powered by live Forex Factory feeds and Intelligent Engine pre-release research.</p>
+        </div>
+        <div class="last-updated-badge" id="cal-updated-badge" title="Forex Factory Calendar Feed Last Fetched">
+          <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
+          <span class="update-label">Feed Updated:</span>
+          <span class="update-val" id="cal-updated-val">Live Feed</span>
+        </div>
       </div>
 
       <div class="panel">

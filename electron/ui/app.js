@@ -77,6 +77,73 @@
     const changeUnit = s => s.unit.startsWith('%') ? 'pp' : s.unit === 'index' ? 'pts' : s.unit === 'thousand jobs' ? 'k jobs' : s.unit === 'million jobs' ? 'm jobs' : s.unit === '$ trillion' ? 'tn' : 'k units';
     const escape = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const clamp = (v, min = -10, max = 10) => Math.max(min, Math.min(max, v));
+    const formatTimestamp = (isoOrDate) => {
+        if (!isoOrDate)
+            return 'Not yet updated';
+        try {
+            const d = new Date(isoOrDate);
+            if (isNaN(d.getTime()))
+                return String(isoOrDate);
+            return new Intl.DateTimeFormat('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }).format(d);
+        }
+        catch {
+            return String(isoOrDate);
+        }
+    };
+    function updateAllTimestamps() {
+        const latestMacroTime = (typeof DATA !== 'undefined' && (DATA.refreshedAt || DATA.built)) || null;
+        const formattedMacro = formatTimestamp(latestMacroTime);
+        // 1. Masthead
+        const elMast = $('masthead-updated-val');
+        if (elMast)
+            elMast.textContent = formattedMacro;
+        // 2. Cockpit
+        const elCockpit = $('cockpit-updated-val');
+        if (elCockpit)
+            elCockpit.textContent = formattedMacro;
+        // 3. Exogenous FX Matrix
+        const foreignTime = (typeof DATA !== 'undefined' && DATA.foreignBenchmarks && DATA.foreignBenchmarks.fetchedAt) || latestMacroTime;
+        const elExo = $('exo-updated-val');
+        if (elExo)
+            elExo.textContent = formatTimestamp(foreignTime);
+        // 4. Indicator Monitor
+        const elObs = $('obs-updated-val');
+        if (elObs)
+            elObs.textContent = formattedMacro;
+        // 5. Intelligent Forecast
+        const elForecast = $('forecast-updated-val');
+        if (elForecast) {
+            if (service.forecast && service.forecast.generatedAt) {
+                elForecast.textContent = formatTimestamp(service.forecast.generatedAt);
+            }
+            else {
+                elForecast.textContent = 'Awaiting generation';
+            }
+        }
+        // 6. Calendar Feed
+        const elCal = $('cal-updated-val');
+        if (elCal) {
+            if (calendarData && calendarData.fetchedAt) {
+                elCal.textContent = formatTimestamp(calendarData.fetchedAt);
+            }
+            else {
+                elCal.textContent = 'Live Feed Synced';
+            }
+        }
+        if (typeof lucide !== 'undefined') {
+            try {
+                lucide.createIcons();
+            }
+            catch (e) { }
+        }
+    }
     // -------------------------------------------------------------------------
     // TOASTIFY NOTIFICATIONS & SYSTEM ALERTS
     // -------------------------------------------------------------------------
@@ -1113,6 +1180,7 @@
     // -------------------------------------------------------------------------
     function showForecast(result) {
         service.forecast = result;
+        updateAllTimestamps();
         if (!result)
             return;
         const rows = result.predictions.map(p => {
@@ -1208,6 +1276,7 @@
                 tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(err.message)}</td></tr>`;
                 return;
             }
+            updateAllTimestamps();
         }
         if (calendarData.error) {
             tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(calendarData.error)}</td></tr>`;
@@ -2251,6 +2320,7 @@
     renderRows();
     renderDetail();
     connectService();
+    updateAllTimestamps();
     // Expose global for debugging and external integrations
     window.showToast = showToast;
     window.quantraTerminal = {

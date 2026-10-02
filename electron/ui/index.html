@@ -486,6 +486,67 @@ button:disabled {
   gap: 4px;
 }
 
+/* Section Top Bar & Last Updated Badges */
+.section-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.last-updated-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-full);
+  padding: 5px 13px;
+  font-size: 11px;
+  color: var(--text-muted);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.last-updated-badge:hover {
+  border-color: var(--border-hover);
+  background: var(--bg-hover);
+  box-shadow: var(--shadow-md);
+}
+
+.last-updated-badge .update-label {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.last-updated-badge .update-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent-cyan);
+  font-size: 11px;
+}
+
+.last-updated-badge .pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bullish);
+  box-shadow: 0 0 6px var(--bullish);
+  display: inline-block;
+  flex-shrink: 0;
+  animation: pulse-glow 2.5s infinite ease-in-out;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
 /* --------------------------------------------------------------------------
    LAYOUT & CONTAINER
    -------------------------------------------------------------------------- */
@@ -2492,6 +2553,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
 
 
+      <!-- Global Macro Last Updated Badge -->
+      <div class="last-updated-badge" id="masthead-last-updated" title="Global Macro Observations Last Updated">
+        <span class="pulse-dot"></span>
+        <span class="update-label">Data Synced:</span>
+        <span class="update-val" id="masthead-updated-val">--</span>
+      </div>
+
       <!-- Quick Actions -->
       <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
         <i data-lucide="refresh-cw" id="refresh-icon" style="width: 13px; height: 13px;"></i>
@@ -2514,6 +2582,22 @@ input[type="range"]::-webkit-slider-thumb:hover {
          VIEW 1: TRADER COCKPIT
          ==================================================================== -->
     <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit">
+      <!-- Cockpit Header & Updated Status -->
+      <div class="section-top-bar">
+        <div class="exo-header" style="margin-bottom: 0;">
+          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="gauge" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+            Trader Cockpit & Endogenous Macro Regime
+          </h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Comprehensive USD fundamental scoring, quadrant regime positioning, and dynamic tactical playbook.</p>
+        </div>
+        <div class="last-updated-badge" id="cockpit-updated-badge" title="Regime & Fundamental Calculations Timestamp">
+          <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
+          <span class="update-label">Regime Updated:</span>
+          <span class="update-val" id="cockpit-updated-val">--</span>
+        </div>
+      </div>
+
       <!-- Top KPI Metric Strip -->
       <div class="kpi-grid">
         <div class="kpi-card bullish" id="kpi-score-card">
@@ -2693,12 +2777,19 @@ input[type="range"]::-webkit-slider-thumb:hover {
          VIEW 2: EXOGENOUS FX MATRIX
          ==================================================================== -->
     <section id="view-exogenous" class="view-section" aria-label="Exogenous FX Matrix">
-      <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
-          <i data-lucide="arrow-right-left" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-          Exogenous Driver Analysis & Cross-Border Relative Fundamentals
-        </h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Models sovereign bond yield differentials, relative GDP divergence, and commodity terms of trade.</p>
+      <div class="section-top-bar">
+        <div class="exo-header" style="margin-bottom: 0;">
+          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="arrow-right-left" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+            Exogenous Driver Analysis & Cross-Border Relative Fundamentals
+          </h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Models sovereign bond yield differentials, relative GDP divergence, and commodity terms of trade.</p>
+        </div>
+        <div class="last-updated-badge" id="exo-updated-badge" title="Sovereign Spreads & Benchmark Sync Timestamp">
+          <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
+          <span class="update-label">Benchmarks Updated:</span>
+          <span class="update-val" id="exo-updated-val">--</span>
+        </div>
       </div>
 
       <!-- Live Scenario Interactive Rate Shift Bar -->
@@ -2735,7 +2826,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
             <h3 id="forecast-heading" style="margin: 2px 0; font-size: 18px; font-weight: 800; color: var(--text-highlight);">Intelligent Engine Econometric Projections</h3>
             <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Generates structured econometric predictions for upcoming macroeconomic prints using the Intelligent Engine.</p>
           </div>
-          <div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div class="last-updated-badge" id="forecast-updated-badge" title="Timestamp of Intelligent Engine Nowcast Generation">
+              <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-purple);"></i>
+              <span class="update-label">Nowcast Generated:</span>
+              <span class="update-val" id="forecast-updated-val">--</span>
+            </div>
             <button id="predict" class="btn-primary" disabled>
               <i data-lucide="sparkles" id="predict-icon" style="width: 14px; height: 14px;"></i>
               <span>Generate Forecasts</span>
@@ -2752,6 +2848,11 @@ input[type="range"]::-webkit-slider-thumb:hover {
       <div class="observatory-toolbar">
         <div class="filters-strip" id="filters"></div>
         <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="last-updated-badge" id="obs-updated-badge" title="FRED Observation Dataset Sync Timestamp">
+            <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
+            <span class="update-label">Data Updated:</span>
+            <span class="update-val" id="obs-updated-val">--</span>
+          </div>
           <div class="search-input-box" style="width: 220px;">
             <i data-lucide="search" style="width: 13px; height: 13px; color: var(--text-muted);"></i>
             <input type="text" id="observatory-search" placeholder="Search 15 indicators...">
@@ -2834,12 +2935,19 @@ input[type="range"]::-webkit-slider-thumb:hover {
          VIEW 5: ECONOMIC CALENDAR
          ==================================================================== -->
     <section id="view-calendar" class="view-section active" aria-label="Economic Calendar">
-      <div class="exo-header">
-        <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
-          <i data-lucide="calendar" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-          Global Economic Calendar & USD Event Radar
-        </h2>
-        <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Scheduled high-impact macroeconomic releases powered by live Forex Factory feeds and Intelligent Engine pre-release research.</p>
+      <div class="section-top-bar">
+        <div class="exo-header" style="margin-bottom: 0;">
+          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+            <i data-lucide="calendar" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
+            Global Economic Calendar & USD Event Radar
+          </h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Scheduled high-impact macroeconomic releases powered by live Forex Factory feeds and Intelligent Engine pre-release research.</p>
+        </div>
+        <div class="last-updated-badge" id="cal-updated-badge" title="Forex Factory Calendar Feed Last Fetched">
+          <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
+          <span class="update-label">Feed Updated:</span>
+          <span class="update-val" id="cal-updated-val">Live Feed</span>
+        </div>
       </div>
 
       <div class="panel">
@@ -3067,6 +3175,73 @@ input[type="range"]::-webkit-slider-thumb:hover {
     const changeUnit = s => s.unit.startsWith('%') ? 'pp' : s.unit === 'index' ? 'pts' : s.unit === 'thousand jobs' ? 'k jobs' : s.unit === 'million jobs' ? 'm jobs' : s.unit === '$ trillion' ? 'tn' : 'k units';
     const escape = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const clamp = (v, min = -10, max = 10) => Math.max(min, Math.min(max, v));
+    const formatTimestamp = (isoOrDate) => {
+        if (!isoOrDate)
+            return 'Not yet updated';
+        try {
+            const d = new Date(isoOrDate);
+            if (isNaN(d.getTime()))
+                return String(isoOrDate);
+            return new Intl.DateTimeFormat('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }).format(d);
+        }
+        catch {
+            return String(isoOrDate);
+        }
+    };
+    function updateAllTimestamps() {
+        const latestMacroTime = (typeof DATA !== 'undefined' && (DATA.refreshedAt || DATA.built)) || null;
+        const formattedMacro = formatTimestamp(latestMacroTime);
+        // 1. Masthead
+        const elMast = $('masthead-updated-val');
+        if (elMast)
+            elMast.textContent = formattedMacro;
+        // 2. Cockpit
+        const elCockpit = $('cockpit-updated-val');
+        if (elCockpit)
+            elCockpit.textContent = formattedMacro;
+        // 3. Exogenous FX Matrix
+        const foreignTime = (typeof DATA !== 'undefined' && DATA.foreignBenchmarks && DATA.foreignBenchmarks.fetchedAt) || latestMacroTime;
+        const elExo = $('exo-updated-val');
+        if (elExo)
+            elExo.textContent = formatTimestamp(foreignTime);
+        // 4. Indicator Monitor
+        const elObs = $('obs-updated-val');
+        if (elObs)
+            elObs.textContent = formattedMacro;
+        // 5. Intelligent Forecast
+        const elForecast = $('forecast-updated-val');
+        if (elForecast) {
+            if (service.forecast && service.forecast.generatedAt) {
+                elForecast.textContent = formatTimestamp(service.forecast.generatedAt);
+            }
+            else {
+                elForecast.textContent = 'Awaiting generation';
+            }
+        }
+        // 6. Calendar Feed
+        const elCal = $('cal-updated-val');
+        if (elCal) {
+            if (calendarData && calendarData.fetchedAt) {
+                elCal.textContent = formatTimestamp(calendarData.fetchedAt);
+            }
+            else {
+                elCal.textContent = 'Live Feed Synced';
+            }
+        }
+        if (typeof lucide !== 'undefined') {
+            try {
+                lucide.createIcons();
+            }
+            catch (e) { }
+        }
+    }
     // -------------------------------------------------------------------------
     // TOASTIFY NOTIFICATIONS & SYSTEM ALERTS
     // -------------------------------------------------------------------------
@@ -4103,6 +4278,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
     // -------------------------------------------------------------------------
     function showForecast(result) {
         service.forecast = result;
+        updateAllTimestamps();
         if (!result)
             return;
         const rows = result.predictions.map(p => {
@@ -4198,6 +4374,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
                 tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(err.message)}</td></tr>`;
                 return;
             }
+            updateAllTimestamps();
         }
         if (calendarData.error) {
             tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(calendarData.error)}</td></tr>`;
@@ -5241,6 +5418,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
     renderRows();
     renderDetail();
     connectService();
+    updateAllTimestamps();
     // Expose global for debugging and external integrations
     window.showToast = showToast;
     window.quantraTerminal = {
