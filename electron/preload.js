@@ -1,6 +1,21 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const { contextBridge, ipcRenderer, shell } = require('electron');
+// Reloading a renderer can load a new preload while the main process is older.
+// Probe an existing channel before invoking handlers introduced by updates.
+let runtimeCapabilities;
+async function invokeCurrentHandler(capability, channel, payload) {
+    try {
+        runtimeCapabilities ??= ipcRenderer.invoke('macro:get-setting', '__quantra_runtime_capabilities__').catch(() => null);
+        const capabilities = await runtimeCapabilities;
+        if (!capabilities?.[capability])
+            return { error: 'Fully quit the terminal (Cmd+Q), then reopen it to load the updated workspace and accuracy services. Reloading the window is not enough.' };
+        return await ipcRenderer.invoke(channel, ...(payload === undefined ? [] : [payload]));
+    }
+    catch {
+        return { error: 'The desktop service is unavailable. Fully quit and reopen the terminal.' };
+    }
+}
 contextBridge.exposeInMainWorld('electronAPI', {
     isElectron: true,
     platform: process.platform,
@@ -11,7 +26,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Intelligent Engine Forecast
     getForecast: () => ipcRenderer.invoke('macro:get-forecast'),
     generateForecast: () => ipcRenderer.invoke('macro:generate-forecast'),
+    getGoldMarketData: (timeframe) => ipcRenderer.invoke('macro:gold-market-data', timeframe),
+    analyzeTechnical: (payload) => ipcRenderer.invoke('macro:technical-analysis', payload),
     // USD economic calendar
+    getWorkspace: () => invokeCurrentHandler('workspace', 'macro:workspace'),
+    saveWorkspace: (payload) => invokeCurrentHandler('workspace', 'macro:workspace', payload),
+    getAnalytics: () => invokeCurrentHandler('analytics', 'macro:get-analytics'),
+    getAccuracy: () => ipcRenderer.invoke('macro:get-accuracy'),
+    recordActual: (eventId, actual, sourceUrl) => ipcRenderer.invoke('macro:record-actual', eventId, actual, sourceUrl),
     getCalendar: () => ipcRenderer.invoke('macro:get-calendar'),
     getEventResearch: (eventId) => ipcRenderer.invoke('macro:get-event-research', eventId),
     researchEvent: (eventId) => ipcRenderer.invoke('macro:research-event', eventId),

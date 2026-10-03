@@ -14,6 +14,10 @@ class CalendarTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.cache = Path(self.temp.name)
+        for target, kwargs in [('database.get_event_research', {'return_value': None}), ('database.save_event_research', {}), ('database.upsert_calendar_events', {}), ('accuracy.LEDGER', {'new': self.cache / 'accuracy.json'})]:
+            isolated = patch(target, **kwargs)
+            isolated.start()
+            self.addCleanup(isolated.stop)
         self.cache_patch = patch.object(ec, 'CACHE', self.cache)
         self.cache_patch.start()
         self.addCleanup(self.cache_patch.stop)
@@ -65,6 +69,41 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(len(sources), 1)
         self.assertEqual(blocks[0]['kind'], 'heading')
 
+    def test_grounding_ids_are_preserved_with_background_links(self):
+        text = '## Drivers\nPayrolls reported by BLS.\nNo evidence for this claim.\n'
+        start = len('## Drivers\n'.encode())
+        end = start + len('Payrolls reported by BLS.\n'.encode())
+        meta = {'groundingChunks': [{'web': {'uri': 'https://example.com/unused'}}, {'web': {'uri': 'https://www.bls.gov/news.release/empsit.nr0.htm', 'title': 'BLS release'}}],
+                'groundingSupports': [{'segment': {'startIndex': start, 'endIndex': end}, 'groundingChunkIndices': [1]}]}
+        evidence = ec.research_evidence(text, meta, self.event)
+        self.assertEqual(evidence['sources'][0]['id'], 2)
+        self.assertEqual(evidence['blocks'][1]['citations'], [2])
+        self.assertEqual(evidence['blocks'][2]['citations'], [])
+        self.assertEqual(evidence['groundingStatus'], 'grounded')
+
+    def test_legacy_reports_cannot_claim_verified_citations(self):
+        old = {'blocks': [{'kind': 'paragraph', 'text': 'Claim', 'citations': [1]}], 'sources': [{'id': 1, 'url': 'https://www.bls.gov/'}]}
+        safe = ec.safe_saved_report(old)
+        self.assertEqual(safe['blocks'][0]['citations'], [])
+        self.assertEqual(safe['sources'], [])
+        self.assertEqual(safe['backgroundSources'], old['sources'])
+        self.assertEqual(safe['groundingStatus'], 'unverified')
+        self.assertEqual(old['blocks'][0]['citations'], [1])
+
+    def test_only_designated_prediction_field_is_scored(self):
+        for value in ['1,000K', '$24.1B', '0.3%', 'Insufficient evidence']:
+            blocks = [{'kind': 'heading', 'text': 'Exact prediction value'}, {'kind': 'paragraph', 'text': value}]
+            self.assertEqual(ec.extract_exact_prediction('', blocks), value)
+        self.assertIsNone(ec.extract_exact_prediction('Consensus forecast of 150K; range of 100K to 200K', []))
+
+    def test_actual_value_rejects_missing_evidence_and_preserves_units(self):
+        for value in ['Insufficient evidence (Exact post-release value unavailable)', 'N/A', 'Unavailable']:
+            text = f'Official Actual Value: {value}'
+            self.assertIsNone(ec.extract_actual_value(text, []))
+            self.assertIsNone(ec.extract_actual_value('', [{'kind': 'paragraph', 'text': text}]))
+        for value in ['1,000K', '$24.1B', '-0.3%', '99K']:
+            self.assertEqual(ec.extract_actual_value(f'Official Actual Value: {value}', []), value)
+
     def test_invalid_paths_rejected(self):
         with self.assertRaisesRegex(ValueError, 'Invalid'):
             ec.research_path('../../.env')
@@ -76,13 +115,35 @@ class CalendarTests(unittest.TestCase):
             def read(self): return json.dumps({'candidates': [{'finishReason': 'STOP', 'content': {'parts': [{'text': '## Analysis\nNon-Farm Payrolls projection based on BLS establishment survey.'}]}}]}).encode()
         with patch.object(ec, 'urlopen', return_value=Response()):
             res = ec.call_research(self.event, {}, {'key': 'test-only', 'model': 'test-model'}, self.now)
-            self.assertTrue(len(res['sources']) > 0)
+            self.assertEqual(res['sources'], [])
+            self.assertTrue(len(res['backgroundSources']) > 0)
+            self.assertEqual(res['groundingStatus'], 'unverified')
+            self.assertTrue(all(not b['citations'] for b in res['blocks']))
+
+    def test_research_freezes_prediction_but_not_ai_claimed_actual(self):
+        from accuracy import report
+        result = {'blocks': [{'kind': 'paragraph', 'text': 'Test'}], 'predictedValue': '100K', 'actualValue': '999K', 'evidenceVersion': 1, 'groundingStatus': 'unverified'}
+        with patch.object(ec, 'calendar', return_value=self.schedule()), patch.object(ec, 'utcnow', return_value=self.now), patch.object(ec, 'stamp', return_value=self.now.isoformat()), patch.object(ec, 'config', return_value={'key': 'test-only'}), patch.object(ec, 'call_research', return_value=result):
+            ec.research(self.event['id'], self.cache / 'data.json')
+        row = report()['events'][0]
+        self.assertEqual(row['prediction'], '100K')
+        self.assertIsNone(row['actual'])
+        self.assertEqual(report()['scored'], 0)
+
+    def test_request_started_before_release_but_finished_after_is_not_scored(self):
+        from accuracy import report
+        result = {'blocks': [], 'predictedValue': '100K'}
+        with patch.object(ec, 'calendar', return_value=self.schedule()), patch.object(ec, 'utcnow', return_value=self.now), patch.object(ec, 'stamp', return_value='2026-10-02T13:00:00+00:00'), patch.object(ec, 'config', return_value={'key': 'test-only'}), patch.object(ec, 'call_research', return_value=result):
+            ec.research(self.event['id'], self.cache / 'data.json')
+        self.assertEqual(report()['events'], [])
 
     def test_success_is_saved_and_reused_without_another_paid_request(self):
         report = {'blocks': [{'kind': 'paragraph', 'text': 'Evidence', 'citations': [1]}], 'sources': [{'id': 1, 'title': 'BLS', 'url': 'https://www.bls.gov/'}], 'searchQueries': ['payrolls'], 'model': 'test', 'searchSuggestionsHtml': ''}
         with patch.object(ec, 'calendar', return_value=self.schedule()), patch.object(ec, 'utcnow', return_value=self.now), patch.object(ec, 'stamp', return_value=self.now.isoformat()), patch.object(ec, 'config', return_value={'key': 'test-only', 'model': 'test'}), patch.object(ec, 'call_research', return_value=report) as request:
             saved = ec.research(self.event['id'], self.cache / 'data.json')
             self.assertEqual(saved['eventId'], self.event['id'])
+            again = ec.research(self.event['id'], self.cache / 'data.json')
+            self.assertEqual(again['eventId'], saved['eventId'])
             self.assertEqual(request.call_count, 1)
 
 

@@ -71,3 +71,58 @@ Inflation and M2 use `(current / same month last year − 1) × 100`. Payroll ch
 - Gemini models: https://ai.google.dev/gemini-api/docs/models
 - Structured REST output: https://ai.google.dev/gemini-api/docs/generate-content/structured-output
 - API key handling: https://ai.google.dev/gemini-api/docs/api-key
+
+## Research evidence and forecast accuracy
+
+Search-grounded citations retain the provider's claim-to-source mappings. Background links are listed separately and never assigned to claims by keyword. Reports without grounding, including legacy reports, are labeled unverified. Source grounding does not establish forecast accuracy.
+
+Open **Forecast accuracy** in the calendar to inspect new frozen predictions and recorded outcomes. The first numeric prediction completed before a known release time is retained with its consensus, model, data fingerprint, and evidence status. Re-analysis cannot overwrite it. Predictions finishing after the scheduled release, tentative events, and qualitative estimates are excluded. Historical reports are not retroactively scored.
+
+Actuals come from an explicit calendar-provider actual field when available, or from the **Record actual** form after release. Enter the released number, matching units, and an HTTPS release source URL. Manual source entries are user recorded, not independently verified. The first recorded actual is frozen; this is not a guaranteed first-release-vintage evaluation. AI post-mortem values never enter the score ledger.
+
+The tracker shows mean absolute error, bias (prediction minus actual), and matched-release comparison with the frozen consensus. Metrics are grouped by exact release title and unit/scale. Small samples do not establish predictive skill. Outcomes are stored locally in `.local/calendar/accuracy.json` with locked, atomic updates. No paid AI request is needed to view or score outcomes.
+
+## Workspace layout
+
+The navigation separates Calendar, Overview, FX matrix, and Indicators. Data timestamps and market clocks sit in a supporting status row. Forecast accuracy is below the calendar; AI forecasts expand beneath the indicator workspace. Both dark and light themes use neutral surfaces, consistent table spacing, and keyboard focus outlines. Core header controls remain visible without the remote icon library; typography uses local font fallbacks without a blocking font download.
+
+
+### Live gold technical analysis
+
+The gold feed connects automatically and polls every 60 seconds, retrying after errors. XAUS supplies indicative OHLC history via its Yahoo Finance chart proxy; prices may differ from broker XAU/USD quotes. The 4h timeframe aggregates complete hourly bars in UTC.
+
+Drag the chart horizontally and vertically, scroll or use zoom controls, and reset to the latest candles. Technical analysis starts only when **Analyze & mark POI** is clicked. It calculates confirmed 2-left/2-right pivots, support/resistance, three-bar fair value gaps and ATR in Python. The AI selects and explains calculated candidates; zone prices and source candles come from calculations. Closed higher-timeframe bars are cut off at the requested analysis time. Unavailable context is explicitly reported. These rules and qualitative confidence do not establish predictive accuracy.
+
+### Daily briefing and data sources
+
+Overview combines the rule-based macro regime and USD score, largest score contributions and period changes, upcoming scheduled releases from the available calendar feed, and the latest requested gold analysis. It flags conflicting macro and higher-timeframe gold signals. The macro cutoff and active simulations are labeled. Calendar and gold remain current feeds rather than historical reconstructions.
+
+Data-source labels distinguish retrieval/verification time from the reference period. Refresh failures, older observations, missing retrieval metadata, manual snapshots and retrievals older than seven days are identified. Overview contains the complete source table; Indicators and the USD scorecard carry the same status badges.
+
+Relative value now shows XAU/USD only. It displays the current indicative gold quote and observed US Treasury yields, Fed Funds, headline/core CPI and M2 at the macro cutoff. The policy-rate slider changes an explicitly hypothetical rate assumption without generating a gold price target. AUD/USD, EUR/USD and USD/JPY cards have been removed.
+
+### App-wide accuracy dashboard
+
+The **Accuracy** tab (shortcut 6) combines calendar accuracy, indicator forecast outcomes and descriptive technical zone interactions. Reading it does not request AI generation. Calendar outcomes retain the existing frozen pre-release ledger and its provider/user-source limitations.
+
+New indicator forecasts freeze the first estimate and persistence baseline per indicator and target period. Targets already present in input data are excluded. The tracker freezes the first subsequent downloaded observation it sees; this may already contain revisions, so it is not guaranteed first-release data. MAE and bias are grouped by indicator and units; derived payroll levels are labeled. Legacy forecasts are excluded from retrospective scoring. Refresh outcomes after downloading new observations to record newly available targets.
+
+Each requested gold analysis saves an immutable snapshot. Subsequent live feed requests for the same timeframe evaluate closed candles starting after analysis completion. The tracker records zone touches and closes beyond invalidation boundaries without assuming intrabar ordering or trade profitability. Coverage gaps, including periods when the app is offline, are flagged. The latest 50 snapshots and 100 indicator outcomes are displayed; all records remain in `.local/analytics/outcomes.json` under locked atomic writes.
+
+Macro regime, USD scorecard, gold macro context and playbooks remain unscored. There is no combined accuracy percentage. Reload the browser after UI changes; restart Electron after preload or IPC changes.
+
+### Personal workspace and score explanations
+
+**My workspace** (shortcut 7) saves a macro watchlist, a preferred gold-chart timeframe, and optional high-impact release reminders. The watchlist appears in Overview and links directly to each indicator or the preferred gold chart. Reminders are in-app messages, evaluated while the terminal is open; stale schedules are excluded and reminders are deduplicated in local browser storage. No background notification delivery is provided.
+
+The scorecard shows each driver's formula, group weight, reference period, previous-period change, and contribution to the USD total. All individual scores are clamped to −10…+10. Contribution calculations use the full available group even when rows are filtered. Active growth/inflation simulations are labeled because observed row contributions do not reproduce the simulated total. GDP is labeled annualized rather than year-over-year.
+
+Calendar **Actual** and **Surprise** columns use provider values. Surprise is actual minus consensus with compatible units; percentages are expressed as percentage-point differences. Scaled counts such as K and M are normalized. Missing or incompatible inputs remain blank. The feed does not supply verified revisions or post-release market-price reactions.
+
+### Paper-trading journal
+
+Record simulated XAU/USD trades in USD per troy ounce and quantities in troy ounces. **Journal this analysis** links a new entry to a saved technical snapshot. The snapshot must exist and have completed before the recorded entry. Linked metadata is copied into the trade record; future analyses cannot change it. Manual entries without an analysis are also supported.
+
+Record an exit price, exit time, total additional costs, and exit notes. Prices should already include intended spread/slippage; only additional costs belong in the cost field to avoid double counting. Net result is `(exit − entry) × ounces × direction − additional costs`, with direction +1 for long and −1 for short. Closed records are frozen; exit time cannot precede entry. Journal totals describe manually recorded paper trades, not validated live strategy performance or AI accuracy. CSV export includes analysis IDs and protects free-text cells against spreadsheet formula injection.
+
+Preferences and trade records are stored locally in `.local/workspace/journal.json` with locked atomic writes. Browser and Electron share the same workspace. Nothing is sent to a broker or an AI provider by these workspace actions. Restart Electron after updating IPC/preload; reload browser pages after UI changes.

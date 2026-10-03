@@ -65,7 +65,7 @@ def normalize(rows):
         events[event_id] = dict(id=event_id, title=title, currency='USD', date=when,
             dateET=date.astimezone(ET).date().isoformat(), timeKnown=time_known,
             impact=row.get('impact') if row.get('impact') in ('High', 'Medium', 'Low', 'Holiday') else 'Unrated',
-            consensus=str(row.get('forecast') or '')[:100], previous=str(row.get('previous') or '')[:100],
+            consensus=str(row.get('forecast') or '')[:100], previous=str(row.get('previous') or '')[:100], actual=str(row.get('actual') or '')[:100],
             sourceUrl=SOURCE_URL)
     if not dates:
         raise ValueError('The calendar provider did not supply any valid dates.')
@@ -90,6 +90,15 @@ def calendar():
                 raise ValueError('Calendar response is too large.')
             result = {**normalize(json.loads(raw)), 'fetchedAt': stamp(), 'source': 'Forex Factory',
                       'sourceUrl': SOURCE_URL, 'feedUrl': FEED_URL, 'stale': False}
+            from accuracy import LEDGER, report, record_actual
+            if LEDGER.exists():
+                tracked = {r['eventId']: r for r in report()['events']}
+                for event in result['events']:
+                    if event.get('actual') and event['id'] in tracked and tracked[event['id']].get('actual') is None:
+                        try:
+                            record_actual(event['id'], event['actual'], SOURCE_URL, source_kind='calendar provider')
+                        except ValueError:
+                            pass
             atomic_json(CACHE / 'calendar.json', result)
             try:
                 from database import upsert_calendar_events
@@ -160,45 +169,18 @@ def grounded_blocks(text, metadata):
 
 
 def extract_exact_prediction(text, blocks):
-    if not text and not blocks:
-        return None
-    # 1. Search for heading "Exact prediction value"
-    for i, b in enumerate(blocks or []):
-        if b.get('kind') == 'heading' and 'exact' in b.get('text', '').lower() and 'prediction' in b.get('text', '').lower():
-            for next_b in (blocks[i+1:i+3] if i+1 < len(blocks) else []):
-                if next_b.get('kind') == 'paragraph':
-                    val = next_b.get('text', '').strip()
-                    val = re.sub(r'^(?:exact\s*(?:prediction|value|forecast)\s*:?\s*)', '', val, flags=re.I).strip(" *`\"'\t")
-                    token = re.search(r"^([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)", val)
-                    if token and token.group(1):
-                        return token.group(1).strip()
-                    if val and len(val) < 25:
-                        return val
-    # 2. Check raw text for exact prediction heading
-    if text:
-        m = re.search(r'##\s*Exact prediction value\s*\n+([^\n#]+)', text, re.I)
-        if m:
-            val = m.group(1).strip(" *`\"'\t")
-            token = re.search(r"^([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)", val)
-            if token and token.group(1):
-                return token.group(1).strip()
-            if val and len(val) < 25:
-                return val
-        # 3. Check for "estimate centers near X" or "forecast of X"
-        m2 = re.search(r'(?:centers near|estimate of|estimate is|forecast of|forecast is|point estimate of|estimate centers near)\s+([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)', text, re.I)
-        if m2:
-            return m2.group(1).strip()
-        # 4. Check for range center
-        m3 = re.search(r'range of\s+([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)\s+to\s+([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)', text, re.I)
-        if m3:
-            return m3.group(1).strip()
-        # 5. Check qualitative tones
-        if re.search(r'\bhawkish(?:\s+bias)?\b', text, re.I):
-            return 'Hawkish'
-        if re.search(r'\bdovish(?:\s+bias)?\b', text, re.I):
-            return 'Dovish'
-        if re.search(r'\bneutral\b', text, re.I):
-            return 'Neutral'
+    """Only the designated forecast field can become a scored prediction."""
+    from accuracy import numeric
+    for i, block in enumerate(blocks or []):
+        if block.get('kind') != 'heading' or not re.fullmatch(r'exact prediction value', block.get('text', '').strip(), re.I):
+            continue
+        following = blocks[i + 1] if i + 1 < len(blocks) else {}
+        if following.get('kind') != 'paragraph':
+            return None
+        value = following.get('text', '').strip(" *`\"'\t")
+        if numeric(value):
+            return value
+        return value if value and len(value) < 25 else None
     return None
 
 
@@ -244,14 +226,14 @@ def extract_actual_value(text, blocks):
             m = re.search(r'\*?\*?Official Actual Value\*?\*?\s*:\s*([^\n*]+)', t, re.I)
             if m:
                 val = m.group(1).strip(" *`\"'\t")
-                token = re.search(r"^([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)", val)
-                return token.group(1).strip() if token else val[:35]
+                token = re.search(r"^([+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|[KkMmBbTt])?)(?=\s|$|[.,;(])", val)
+                return token.group(1).strip() if token else None
     if text:
         m = re.search(r'(?:Official Actual Value|Actual Released Value|Actual Value|Actual Result)\s*:\s*([^\n*]+)', text, re.I)
         if m:
             val = m.group(1).strip(" *`\"'\t")
-            token = re.search(r"^([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)", val)
-            return token.group(1).strip() if token else val[:35]
+            token = re.search(r"^([+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|[KkMmBbTt])?)(?=\s|$|[.,;(])", val)
+            return token.group(1).strip() if token else None
     return None
 
 
@@ -719,92 +701,49 @@ def extract_dynamic_sources(text, event):
     return get_authoritative_sources_for_event(event, text)
 
 
-def assign_paragraph_citations(blocks, sources):
-    """Distribute relevant source citations across report paragraphs based on dynamic keywords."""
-    if not sources or not blocks:
-        return
-    for b in blocks:
-        if b.get('kind') != 'paragraph':
-            continue
-        t = b.get('text', '').lower()
-        matched = set()
-        for s in sources:
-            agency = (s.get('agency') or '').lower()
-            title = (s.get('title') or '').lower()
-            desc = (s.get('description') or '').lower()
-            sid = s.get('id')
-            # Extract key tokens from agency name
-            tokens = [tok for tok in re.split(r'[^a-zA-Z0-9]+', agency) if len(tok) > 2 and tok not in ['the', 'and', 'for', 'report']]
-            for tok in tokens:
-                if tok in t:
-                    matched.add(sid)
-            if any(w in t for w in ['labor', 'unemployment', 'claims', 'jobless', 'eta']) and any(w in agency or w in title for w in ['labor', 'dol']):
-                matched.add(sid)
-            if any(w in t for w in ['payroll', 'bls', 'employment situation', 'nonfarm', 'hourly earnings', 'job']) and any(w in agency or w in title for w in ['statistics', 'bls']):
-                matched.add(sid)
-            if any(w in t for w in ['fred', 'federal reserve', 'yield', 'treasury', 'central bank', 'fed funds', 'interest rate', 'monetary']) and any(w in agency or w in title for w in ['fed', 'reserve', 'fred']):
-                matched.add(sid)
-            if any(w in t for w in ['ism', 'manufacturing', 'services', 'pmi']) and any(w in agency or w in title for w in ['ism', 'supply', 'pmi', 's&p']):
-                matched.add(sid)
-            if any(w in t for w in ['adp', 'private payrolls', 'hiring pace']) and 'adp' in agency:
-                matched.add(sid)
-            if any(w in t for w in ['cpi', 'ppi', 'inflation', 'price index', 'cleveland', 'manheim', 'rent', 'shelter']) and any(w in agency or w in title for w in ['statistics', 'bls', 'cleveland', 'cpi', 'manheim', 'zillow']):
-                matched.add(sid)
-            if any(w in t for w in ['gdp', 'growth', 'bea', 'national accounts']) and any(w in agency or w in title for w in ['economic analysis', 'bea', 'atlanta']):
-                matched.add(sid)
-            if any(w in t for w in ['retail', 'census', 'consumer spending', 'sentiment']) and any(w in agency or w in title for w in ['census', 'retail', 'michigan']):
-                matched.add(sid)
-            if any(w in t for w in ['consensus', 'market expectation', 'forecast', 'economist', 'baseline']) and any(w in agency or w in title for w in ['forex factory', 'consensus', 'institutional']):
-                matched.add(sid)
-        if not matched:
-            matched = {1, min(2, len(sources))}
-        b['citations'] = sorted(list(matched))
+def research_evidence(text, metadata, event):
+    blocks, sources = grounded_blocks(text, metadata)
+    supported = {sid for b in blocks for sid in b.get('citations', [])}
+    # IDs stay stable: adding background links must never renumber grounding references.
+    sources = [dict(source, evidence='search grounding') for source in sources if source['id'] in supported]
+    urls = {source['url'] for source in sources}
+    background = [source for source in extract_dynamic_sources(text, event) if safe_url(source.get('url')) and source['url'] not in urls]
+    return dict(blocks=blocks, sources=sources, backgroundSources=background,
+                evidenceVersion=1, groundingStatus='grounded' if supported else 'unverified',
+                evidenceWarning=None if supported else 'Live source support is unavailable. Treat this report as unverified analysis.')
+
+
+def safe_saved_report(saved):
+    if not saved:
+        return saved
+    if saved.get('evidenceVersion') != 1:
+        # Older citations were assigned heuristically; their provenance cannot be reconstructed.
+        saved = {**saved, 'sources': [], 'backgroundSources': saved.get('sources', []),
+                 'groundingStatus': 'unverified', 'evidenceVersion': 1,
+                 'evidenceWarning': 'Legacy report: citations were not verified. Re-run research for source-grounded references.',
+                 'blocks': [{**b, 'citations': []} for b in saved.get('blocks', [])]}
+    return saved
+
+
+def saved_report(event_id):
+    saved = read_json(research_path(event_id))
+    if not saved:
+        try:
+            from database import get_event_research
+            saved = get_event_research(event_id)
+        except Exception:
+            pass
+    return safe_saved_report(saved)
 
 
 def get_trailing_post_mortems_for_event(event, limit=3):
-    """Retrieve historical post-mortems and past prediction outcomes for the same event type to enable adaptive calibration."""
-    try:
-        from database import get_trailing_post_mortems_from_db
-        db_matches = get_trailing_post_mortems_from_db(event.get('title'), exclude_event_id=event.get('id'), limit=limit)
-        if db_matches:
-            return db_matches
-    except Exception:
-        pass
-
-    target_title = (event.get('title') or '').lower().strip()
-    target_tokens = set(re.findall(r'\b[a-z]{3,}\b', target_title)) - {'usd', 'the', 'and', 'for', 'release'}
-    history_dir = CACHE / 'research'
-    if not history_dir.exists():
-        return []
-    matches = []
-    for f in history_dir.glob('*.json'):
-        if f.stem == event.get('id'):
-            continue
-        data = read_json(f)
-        if not data or not isinstance(data, dict):
-            continue
-        hist_ev = data.get('event', {})
-        hist_title = (hist_ev.get('title') or '').lower().strip()
-        hist_tokens = set(re.findall(r'\b[a-z]{3,}\b', hist_title))
-        overlap = len(target_tokens & hist_tokens)
-        if overlap >= 2 or (target_title and target_title == hist_title):
-            pred = data.get('predictedValue')
-            act = data.get('actualValue')
-            outcome = data.get('predictionOutcome')
-            why = data.get('whyWrong')
-            date_str = hist_ev.get('dateET') or hist_ev.get('date', '')[:10]
-            if pred or act or outcome:
-                matches.append({
-                    'date': date_str,
-                    'title': hist_ev.get('title'),
-                    'predicted': pred,
-                    'actual': act,
-                    'outcome': outcome,
-                    'why': why,
-                    'timestamp': data.get('generatedAt', '')
-                })
-    matches.sort(key=lambda x: x.get('timestamp', ''), reverse=True)
-    return matches[:limit]
+    """Use frozen, scored ledger entries rather than model-written error narratives."""
+    from accuracy import report
+    matches = [row for row in report()['events'] if row['title'] == event.get('title')
+               and row['eventId'] != event.get('id') and row['error'] is not None]
+    return [dict(date=row['scheduledAt'], predicted=row['prediction'], actual=row['actual'],
+                 outcome=f"Prediction minus actual: {row['error']} {row['errorUnit']}", why='',
+                 sourceKind=row['actualSourceKind']) for row in matches[:limit]]
 
 
 def call_research(event, context, settings, now):
@@ -821,27 +760,26 @@ def call_research(event, context, settings, now):
     trailing_matches = get_trailing_post_mortems_for_event(event, limit=3)
     trailing_history_text = ""
     if trailing_matches:
-        trailing_history_text = "\n### TRAILING HISTORICAL POST-MORTEM & ERROR AUDIT:\n"
+        trailing_history_text = "\n### FROZEN PREDICTIONS AND FIRST-RECORDED OUTCOMES:\n"
         for tm in trailing_matches:
             trailing_history_text += f"- **Release on {tm['date']}**: AI Predicted '{tm['predicted'] or 'N/A'}', Actual Was '{tm['actual'] or 'N/A'}' (Outcome: {tm['outcome'] or 'Recorded'}). "
             if tm.get('why'):
                 trailing_history_text += f"Root Cause: {tm['why'][:180]}...\n"
             else:
                 trailing_history_text += "\n"
-        trailing_history_text += "\nCRITICAL ADAPTIVE CALIBRATION RULE:\nIncorporate the trailing systematic error shown above. If prior predictions systematically under-estimated or over-estimated this release due to persistent seasonal or sub-component factors, adjust your baseline intercept and mathematical build-up to avoid repeating the directional error.\n"
+        trailing_history_text += "\nThese are first-recorded outcomes, not guaranteed first-release vintages. A few observations cannot establish systematic bias. Do not change model weights based on this small sample.\n"
 
     prompt = f'''You are an elite Wall Street institutional quantitative macro economist nowcasting the upcoming USD release: '{event_title}'.
 The current market consensus expectation is '{consensus}' and the previous reading is '{previous}'.
 {trailing_history_text}
 CRITICAL ACCURACY & QUANTITATIVE NOWCAST INSTRUCTION:
-Do NOT guess or estimate based on intuition. You must use a bottom-up **Chain-of-Thought Component Decomposition** to calculate the point forecast mathematically based on official reporting weights and high-frequency leading indicators:
+Do NOT guess or estimate based on intuition. You must use a reproducible component calculation summary to calculate the point forecast mathematically based on official reporting weights and high-frequency leading indicators:
 
 1. **For Inflation (CPI / PPI / PCE)**:
    Decompose by official BLS/BEA sub-component weights:
-   - Food & Beverages (~13.5% weight)
-   - Energy & Transportation Fuels (~6.8% weight — calculate MoM impact from crude/retail gasoline price changes)
-   - Core Services & Shelter (~36.2% weight — calculate transmission from real-time rent indices like Zillow ZORI)
-   - Core Goods (~18.5% weight — calculate wholesale used vehicle Manheim index and import prices)
+   - Retrieve the current official weights for the specific index; CPI, PPI, and PCE use different definitions.
+   - Use verified food, energy, shelter/services, and goods component readings.
+   - Weights must cover the index without overlaps; distinguish measured inputs from proxy assumptions.
    Compute the weighted arithmetic sum: Sum(weight_i * MoM_i) = Net Headline MoM Point Estimate.
 2. **For Employment & Labor (Jobless Claims / NFP / Unemployment Rate)**:
    Decompose:
@@ -851,7 +789,7 @@ Do NOT guess or estimate based on intuition. You must use a bottom-up **Chain-of
    - Net calculated point estimate.
 3. **For PMIs & Surveys (ISM Manufacturing / Services / S&P)**:
    Decompose into core diffusion sub-indices:
-   - New Orders (30% weight) + Production (25%) + Employment (20%) + Supplier Deliveries (15%) + Inventories (10%)
+   - Retrieve the published composition of the particular survey; manufacturing and services use different components and weights.
    - Benchmark against S&P Global Flash PMI precursor reading.
    - Net calculated diffusion point estimate.
 4. **For Consumption (Retail Sales)**:
@@ -859,7 +797,8 @@ Do NOT guess or estimate based on intuition. You must use a bottom-up **Chain-of
 5. **For Central Bank / FOMC**:
    Decompose: Implied rate probabilities (CME FedWatch), Taylor-rule output gap, and statement trajectory.
 
-Write a clear, authoritative report of no more than 650 words with these exact Markdown headings:
+If source-backed inputs or required weights are unavailable, say insufficient evidence rather than inventing numbers.
+Write a clear, evidence-based report of no more than 650 words with these exact Markdown headings:
 
 ## Sources and indicators analyzed
 - **Primary Publisher**: [Official reporting agency and primary release name] — [Why this is the primary benchmark]
@@ -875,7 +814,7 @@ Show your step-by-step mathematical decomposition and arithmetic calculation:
 3. Bias adjustment applied based on trailing historical release error audit
 
 ## Exact prediction value
-State ONLY your single exact numerical forecast point value with its unit resulting from the calculation above (e.g. "208K", "52.4", "0.3%", "2.1M", "-3.5%"). If the event is non-numeric, state a concise qualitative bias in 1-2 words (such as "Hawkish Bias", "Dovish Bias", or "Neutral"). Output ONLY this value on a single line under this heading.
+If verified inputs are insufficient, output 'Insufficient evidence' under this heading. Otherwise state ONLY your single numerical forecast point value with its unit resulting from the calculation above (e.g. "208K", "52.4", "0.3%", "2.1M", "-3.5%"). If the event is non-numeric, state a concise qualitative bias in 1-2 words (such as "Hawkish Bias", "Dovish Bias", or "Neutral"). Output ONLY this value on a single line under this heading.
 
 ## Gold direction (XAU/USD)
 State your predicted directional impact on Gold (XAU/USD) as either "Bullish (Up)", "Bearish (Down)", or "Neutral (Sideways)". In 1-2 sentences explain the transmission mechanism through US real yields and the US dollar.
@@ -949,31 +888,15 @@ Key uncertainties, data revisions, and contrary signals from primary sources.
         raise ValueError('Intelligent Engine did not finish the report. No new research was saved.')
     text = ''.join(p.get('text', '') for p in candidate.get('content', {}).get('parts', []) if not p.get('thought'))
     metadata = candidate.get('groundingMetadata', {})
-    blocks, sources = grounded_blocks(text, metadata)
+    evidence = research_evidence(text, metadata, event)
+    blocks = evidence['blocks']
     queries = metadata.get('webSearchQueries', [])
-
-    # Dynamic source extraction based on AI's macroeconomic reasoning
-    dynamic_sources = extract_dynamic_sources(text, event)
-    if not sources or len(sources) <= 1:
-        sources = dynamic_sources
-    else:
-        existing_urls = {s.get('url') for s in sources}
-        for ds in dynamic_sources:
-            if ds.get('url') not in existing_urls:
-                ds['id'] = len(sources) + 1
-                sources.append(ds)
-                existing_urls.add(ds.get('url'))
-
-    assign_paragraph_citations(blocks, sources)
-
-    if not queries:
-        queries = [event.get('title', 'Economic Event Release')]
 
     if not blocks:
         raise ValueError('Intelligent Engine did not return an analysis. No researched prediction was saved. Try again.')
     pred_val = extract_exact_prediction(text, blocks)
     gold_dir = extract_gold_direction(text, blocks)
-    return {'blocks': blocks, 'sources': sources, 'searchQueries': queries,
+    return {**evidence, 'searchQueries': queries,
             'searchSuggestionsHtml': metadata.get('searchEntryPoint', {}).get('renderedContent', ''),
             'model': used_model, 'predictedValue': pred_val, 'goldDirection': gold_dir}
 
@@ -1003,7 +926,8 @@ CRITICAL MANDATE:
 This news event has ALREADY COME OUT. Search official and reliable sources (BLS, BEA, Census Bureau, Fed, ISM, Reuters, Bloomberg, Forex Factory) to discover the OFFICIAL ACTUAL RELEASED VALUE.
 Conduct a rigorous forensic error analysis explaining exactly WHY the prediction or consensus was wrong (or right).
 
-Write an institutional, high-conviction report of no more than 650 words using these exact Markdown headings:
+If evidence is missing, explicitly say insufficient evidence. Do not invent actuals or observed market moves.
+Write an evidence-based report of no more than 650 words using these exact Markdown headings:
 
 ## Actual released value vs prediction
 - **Official Actual Value**: [Exact numerical released figure with unit, e.g. "218K", "0.4%", "53.2", "$24.1B"]
@@ -1063,30 +987,20 @@ Key lessons for forward-looking macro nowcasts and how quantitative weights shou
         raise ValueError(f'Intelligent Engine could not complete post-release analysis: {last_err or "Unknown error"}')
 
     candidate = raw['candidates'][0]
+    if candidate.get('finishReason') != 'STOP':
+        raise ValueError('Post-release research did not finish. Previous analysis was preserved.')
     content = candidate.get('content', {})
-    text = ''.join(p.get('text', '') for p in content.get('parts', []) if p.get('text'))
+    text = ''.join(p.get('text', '') for p in content.get('parts', []) if p.get('text') and not p.get('thought'))
     metadata = candidate.get('groundingMetadata', {})
-    blocks, sources = grounded_blocks(text, metadata)
-    dynamic_sources = extract_dynamic_sources(text, event)
-    if not sources or len(sources) <= 1:
-        sources = dynamic_sources
-    else:
-        existing_urls = {s.get('url') for s in sources}
-        for ds in dynamic_sources:
-            if ds.get('url') not in existing_urls:
-                ds['id'] = len(sources) + 1
-                sources.append(ds)
-                existing_urls.add(ds.get('url'))
-
-    assign_paragraph_citations(blocks, sources)
+    evidence = research_evidence(text, metadata, event)
+    blocks = evidence['blocks']
 
     actual_val = extract_actual_value(text, blocks)
     outcome = extract_prediction_outcome(text, blocks)
     why_wrong = extract_why_wrong(text, blocks)
 
     return {
-        'blocks': blocks,
-        'sources': sources,
+        **evidence,
         'model': used_model,
         'actualValue': actual_val,
         'predictionOutcome': outcome,
@@ -1113,7 +1027,7 @@ def research(event_id, data_path):
             raise ValueError('This event is no longer in the published calendar. Refresh the calendar.')
         now = utcnow()
         is_past = event_deadline(event) <= now
-        saved = read_json(path)
+        saved = saved_report(event_id)
 
         if not is_past:
             if saved and not saved.get('isPostRelease') and saved.get('eventSignature') == event_signature(event) and (now - datetime.fromisoformat(saved['generatedAt'])).total_seconds() < 300:
@@ -1122,13 +1036,6 @@ def research(event_id, data_path):
                     saved['predictedValue'] = extract_exact_prediction(txt, saved.get('blocks', []))
                 if not saved.get('goldDirection'):
                     saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
-                if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
-                    saved['sources'] = extract_dynamic_sources(txt, saved.get('event', event))
-                    assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
-                    try:
-                        atomic_json(path, saved)
-                    except Exception:
-                        pass
                 return saved
         else:
             if saved and saved.get('isPostRelease') and (now - datetime.fromisoformat(saved['generatedAt'])).total_seconds() < 3600:
@@ -1165,6 +1072,8 @@ def research(event_id, data_path):
                           generatedAt=stamp(), researchStartedAt=now.isoformat(), calendarFetchedAt=schedule['fetchedAt'],
                           dataFingerprint=context.get('fingerprint'), kind='Intelligent Engine web-researched estimate',
                           isPostRelease=False)
+            from accuracy import freeze
+            freeze(event, result, result['generatedAt'])
             atomic_json(path, result)
             try:
                 from database import save_event_research
@@ -1176,42 +1085,23 @@ def research(event_id, data_path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['calendar', 'research', 'saved'])
+    parser.add_argument('action', choices=['calendar', 'research', 'saved', 'accuracy', 'record-actual'])
     parser.add_argument('--event')
     parser.add_argument('--data', default=str(ROOT / 'electron' / 'ui' / 'current.json'))
     args = parser.parse_args()
     try:
-        if args.action == 'calendar':
+        if args.action == 'accuracy':
+            from accuracy import report
+            result = report()
+        elif args.action == 'record-actual':
+            from accuracy import record_actual, report
+            body = json.load(sys.stdin)
+            record_actual(args.event, body.get('actual', ''), body.get('sourceUrl', ''))
+            result = report()
+        elif args.action == 'calendar':
             result = calendar()
         elif args.action == 'saved':
-            saved = None
-            try:
-                from database import get_event_research
-                saved = get_event_research(args.event)
-            except Exception:
-                pass
-            if not saved:
-                saved = read_json(research_path(args.event))
-            if saved:
-                txt = '\n'.join(b.get('text', '') for b in saved.get('blocks', []))
-                if not saved.get('predictedValue'):
-                    saved['predictedValue'] = extract_exact_prediction(txt, saved.get('blocks', []))
-                if not saved.get('goldDirection'):
-                    saved['goldDirection'] = extract_gold_direction(txt, saved.get('blocks', []))
-                if saved.get('isPostRelease'):
-                    if not saved.get('actualValue'):
-                        saved['actualValue'] = extract_actual_value(txt, saved.get('blocks', []))
-                    if not saved.get('predictionOutcome'):
-                        saved['predictionOutcome'] = extract_prediction_outcome(txt, saved.get('blocks', []))
-                    if not saved.get('whyWrong'):
-                        saved['whyWrong'] = extract_why_wrong(txt, saved.get('blocks', []))
-                if not saved.get('sources') or len(saved.get('sources', [])) <= 1:
-                    saved['sources'] = extract_dynamic_sources(txt, saved.get('event', {}))
-                    assign_paragraph_citations(saved.get('blocks', []), saved['sources'])
-                    try:
-                        atomic_json(research_path(args.event), saved)
-                    except Exception:
-                        pass
+            saved = saved_report(args.event)
             result = {'research': saved}
         else:
             result = {'research': research(args.event, args.data)}

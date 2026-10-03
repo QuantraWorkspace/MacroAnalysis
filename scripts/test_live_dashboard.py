@@ -8,6 +8,13 @@ from unittest.mock import patch
 from live_data import parse_fred, transformed, OUT, fingerprint
 from forecast import context, validate, config, generate
 
+def load_current_data():
+    current_file = OUT / 'current.json'
+    if current_file.exists():
+        return json.loads(current_file.read_text())
+    from database import get_macro_snapshot
+    return get_macro_snapshot('current')
+
 class DataTests(unittest.TestCase):
     def test_csv_missing_future_and_duplicates(self):
         rows='observation_date,TEST\n'+''.join(f'2020-{m:02}-01,{m}\n' for m in range(1,13))+'2021-01-01,.\n2030-01-01,99\n'
@@ -26,7 +33,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual(rate['step'],3)
 
     def test_all_current_series_recent_and_valid(self):
-        data=json.loads((OUT/'current.json').read_text())
+        data=load_current_data()
         self.assertEqual(len(data['series']),15)
         self.assertEqual(data['errors'],{})
         self.assertEqual(len({s['seriesId'] for s in data['series'] if s['provider']=='FRED'}),12)
@@ -41,7 +48,7 @@ class DataTests(unittest.TestCase):
 
 class ForecastTests(unittest.TestCase):
     def setUp(self):
-        self.data=json.loads((OUT/'current.json').read_text())
+        self.data=load_current_data()
         self.ctx=context(self.data)
         self.response={'outlook':'Test fixture only','predictions':[dict(id=t['id'],target_date=t['target_date'],estimate=t['last_value'],low=t['last_value'],high=t['last_value'],reason='Test fixture',risk='Test fixture') for t in self.ctx['targets']]}
 
@@ -72,7 +79,7 @@ class ForecastTests(unittest.TestCase):
             local=Path(tmp)/'local';out=Path(tmp)/'out';out.mkdir()
             env=Path(tmp)/'.env'
             env.write_text('GEMINI_API_KEY="test-key-for-unit-test" # local only\nGEMINI_MODEL=gemini-3.8-flash\n')
-            with patch('forecast.LOCAL',local),patch('forecast.ENV_FILE',env),patch('forecast.OUT',out),patch.dict('os.environ',{},clear=True):
+            with patch('app_accuracy.LEDGER',local/'outcomes.json'),patch('forecast.LOCAL',local),patch('forecast.ENV_FILE',env),patch('forecast.OUT',out),patch.dict('os.environ',{},clear=True):
                 self.assertEqual(config()['key'],'test-key-for-unit-test')
                 with patch.dict('os.environ',{'GEMINI_API_KEY':'environment-override'}):
                     self.assertEqual(config()['key'],'environment-override')

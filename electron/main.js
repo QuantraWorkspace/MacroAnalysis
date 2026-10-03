@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { exec, execFile } = require('child_process');
@@ -19,14 +19,17 @@ async function dbCommand(action, ...args) {
         return null;
     }
 }
-async function calendarCommand(action, eventId) {
-    if (action !== 'calendar' && (typeof eventId !== 'string' || !/^[a-f0-9]{24}$/.test(eventId)))
+async function calendarCommand(action, eventId, payload) {
+    if (!['calendar', 'accuracy'].includes(action) && (typeof eventId !== 'string' || !/^[a-f0-9]{24}$/.test(eventId)))
         return { error: 'Invalid calendar event.' };
     try {
         const args = [path.join(__dirname, '..', 'scripts', 'economic_calendar.py'), action, '--data', getDataFilePath()];
         if (eventId)
             args.push('--event', eventId);
-        const { stdout } = await execFileAsync('python3', args, { timeout: 190000, maxBuffer: 2000000 });
+        const command = execFileAsync('python3', args, { timeout: 190000, maxBuffer: 2000000 });
+        if (payload)
+            command.child.stdin.end(JSON.stringify(payload));
+        const { stdout } = await command;
         return JSON.parse(stdout);
     }
     catch {
@@ -124,12 +127,12 @@ const DEFAULT_BENCHMARKS = {
 // Fetch single FRED series via HTTPS
 async function fetchFredSeries(seriesId) {
     const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${seriesId}`;
-    const res = await fetch(url, {
+    const res = await net.fetch(url, {
         headers: {
             'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
             Accept: 'text/csv,text/plain,*/*'
         },
-        signal: AbortSignal.timeout(3500)
+        signal: AbortSignal.timeout(20000)
     });
     if (!res.ok) {
         throw new Error(`FRED fetch failed for ${seriesId}: HTTP ${res.status}`);
@@ -152,41 +155,44 @@ async function fetchFredSeries(seriesId) {
     }
     return rows;
 }
-async function fetchLatestFredPoint(seriesId, defaultFallback) {
-    try {
-        const rows = await fetchFredSeries(seriesId);
-        if (!rows.length)
-            return defaultFallback;
-        const last = rows[rows.length - 1];
-        return { value: last.value, date: last.date };
+async function fetchLatestFredPoint(seriesId, fallback) {
+    let lastError;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const rows = await fetchFredSeries(seriesId);
+            if (!rows.length)
+                throw new Error('No numeric observations returned');
+            const last = rows[rows.length - 1];
+            return { value: last.value, date: last.date, status: 'live', fetchedAt: new Date().toISOString() };
+        }
+        catch (err) {
+            lastError = err;
+        }
     }
-    catch (err) {
-        console.warn(`[FRED] Could not fetch series ${seriesId} (${err.message}), using verified benchmark.`);
-        return defaultFallback;
-    }
+    console.warn(`[FRED] Could not fetch series ${seriesId} after two attempts (${lastError.message}); retaining ${fallback.date} reading.`);
+    return { ...fallback, status: 'stale', error: lastError.message };
 }
-// Refresh international benchmarks concurrently with fast timeout and fallback
-async function refreshForeignBenchmarks() {
-    const [de10y, jp10y, gb10y, au10y, tips10y, ecbRate, bojRate, auRate] = await Promise.all([
-        fetchLatestFredPoint('IRLTLT01DEM156N', DEFAULT_BENCHMARKS.de10y),
-        fetchLatestFredPoint('IRLTLT01JPM156N', DEFAULT_BENCHMARKS.jp10y),
-        fetchLatestFredPoint('IRLTLT01GBM156N', DEFAULT_BENCHMARKS.gb10y),
-        fetchLatestFredPoint('IRLTLT01AUM156N', DEFAULT_BENCHMARKS.au10y),
-        fetchLatestFredPoint('DFII10', DEFAULT_BENCHMARKS.tips10y),
-        fetchLatestFredPoint('ECBDFR', DEFAULT_BENCHMARKS.ecbRate),
-        fetchLatestFredPoint('IRSTCB01JPM156N', DEFAULT_BENCHMARKS.bojRate),
-        fetchLatestFredPoint('IRSTCI01AUM156N', DEFAULT_BENCHMARKS.auRate)
-    ]);
+// Preserve saved observations when the upstream service is unavailable.
+async function refreshForeignBenchmarks(previous = {}) {
+    const series = {
+        de10y: 'IRLTLT01DEM156N', jp10y: 'IRLTLT01JPM156N',
+        gb10y: 'IRLTLT01GBM156N', au10y: 'IRLTLT01AUM156N',
+        tips10y: 'DFII10', ecbRate: 'ECBDFR',
+        bojRate: 'IRSTCB01JPM156N', auRate: 'IRSTCI01AUM156N'
+    };
+    const entries = await Promise.all(Object.entries(series).map(async ([key, id]) => {
+        const saved = previous[key];
+        const fallback = saved && Number.isFinite(saved.value) && saved.date
+            ? saved : { ...DEFAULT_BENCHMARKS[key], source: 'default' };
+        return [key, await fetchLatestFredPoint(id, fallback)];
+    }));
+    const result = Object.fromEntries(entries);
+    const allLive = Object.values(result).every((point) => point.status === 'live');
     return {
-        de10y,
-        jp10y,
-        gb10y,
-        au10y,
-        tips10y,
-        ecbRate,
-        bojRate,
-        auRate,
-        fetchedAt: new Date().toISOString()
+        ...result,
+        fetchedAt: allLive ? new Date().toISOString() : previous.fetchedAt || null,
+        attemptedAt: new Date().toISOString(),
+        stale: !allLive
     };
 }
 // Create the native window
@@ -267,7 +273,6 @@ function registerIpcHandlers() {
     ipcMain.handle('macro:refresh-fred', async () => {
         try {
             console.log('[FRED] Refreshing benchmark series directly...');
-            const foreign = await refreshForeignBenchmarks();
             // Merge into SQLite and local storage
             let data = await dbCommand('get-macro-snapshot', 'current');
             if (!data || !data.series) {
@@ -276,6 +281,7 @@ function registerIpcHandlers() {
                 const raw = fs.readFileSync(filePath, 'utf-8');
                 data = JSON.parse(raw);
             }
+            const foreign = await refreshForeignBenchmarks(data.foreignBenchmarks || {});
             data.foreignBenchmarks = foreign;
             data.refreshedAt = new Date().toISOString();
             try {
@@ -309,7 +315,60 @@ function registerIpcHandlers() {
             return { success: false, error: err.message };
         }
     });
+    ipcMain.handle('macro:gold-market-data', async (_event, timeframe) => {
+        try {
+            const command = execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'gold_market_data.py')], { timeout: 30000, maxBuffer: 1000000 });
+            command.child.stdin.end(JSON.stringify({ timeframe }));
+            return JSON.parse((await command).stdout);
+        }
+        catch {
+            return { error: 'Gold feed is unavailable or timed out.' };
+        }
+    });
+    ipcMain.handle('macro:technical-analysis', async (_event, payload) => {
+        try {
+            const input = JSON.stringify(payload);
+            if (input.length > 200000)
+                return { error: 'Request too large.' };
+            const command = execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'technical_analysis.py')], { timeout: 130000, maxBuffer: 1000000 });
+            command.child.stdin.end(input);
+            const { stdout } = await command;
+            return JSON.parse(stdout);
+        }
+        catch {
+            return { error: 'Technical analysis is unavailable or timed out. Try again.' };
+        }
+    });
     // Shared USD calendar and grounded Intelligent Engine research backend.
+    ipcMain.handle('macro:workspace', async (_event, payload) => {
+        try {
+            const input = payload === undefined ? null : JSON.stringify(payload);
+            if (input && input.length > 20000)
+                return { error: 'Workspace request is too large.' };
+            const command = execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'workspace.py'), ...(input ? ['write'] : [])], { timeout: 30000, maxBuffer: 4000000 });
+            if (input)
+                command.child.stdin.end(input);
+            return JSON.parse((await command).stdout);
+        }
+        catch {
+            return { error: 'Workspace could not be read or saved.' };
+        }
+    });
+    ipcMain.handle('macro:get-analytics', async () => {
+        try {
+            const { stdout } = await execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'app_accuracy.py')], { timeout: 30000, maxBuffer: 2000000 });
+            return JSON.parse(stdout);
+        }
+        catch {
+            return { error: 'Accuracy dashboard is unavailable.' };
+        }
+    });
+    ipcMain.handle('macro:get-accuracy', () => calendarCommand('accuracy'));
+    ipcMain.handle('macro:record-actual', (_event, eventId, actual, sourceUrl) => {
+        if (typeof actual !== 'string' || actual.length > 100 || typeof sourceUrl !== 'string' || sourceUrl.length > 2000)
+            return { error: 'Invalid actual or source URL.' };
+        return calendarCommand('record-actual', eventId, { actual, sourceUrl });
+    });
     ipcMain.handle('macro:get-calendar', () => calendarCommand('calendar'));
     ipcMain.handle('macro:get-event-research', (_event, eventId) => calendarCommand('saved', eventId));
     ipcMain.handle('macro:research-event', (_event, eventId) => calendarCommand('research', eventId));
@@ -369,6 +428,8 @@ print(json.dumps(res))
     });
     // Local settings key-value store
     ipcMain.handle('macro:get-setting', (_event, key) => {
+        if (key === '__quantra_runtime_capabilities__')
+            return { workspace: true, analytics: true };
         const settings = readSettings();
         return settings[key];
     });
@@ -386,7 +447,8 @@ print(json.dumps(res))
 app.whenReady().then(() => {
     ensureDataFile();
     registerIpcHandlers();
-    createWindow();
+    if (process.env.QUANTRA_IPC_SMOKE_TEST !== '1')
+        createWindow();
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0)
             createWindow();

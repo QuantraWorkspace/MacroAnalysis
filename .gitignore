@@ -36,3 +36,5 @@ Thumbs.db
 
 # Artifacts & temp
 dashboard/preview-*.png
+electron/ui/*.json
+electron/ui/preview-*.png

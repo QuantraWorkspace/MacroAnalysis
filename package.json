@@ -8,13 +8,13 @@
     "prestart": "npm run build",
     "start": "electron .",
     "dev": "npm start",
-    "electron": "electron ."
+    "electron": "electron .",
+    "preelectron": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^26.6.3",
     "dotenv": "^18.0.4",
     "electron": "^44.4.5",
-    "ts-node": "^10.9.2",
     "typescript": "^7.0.2"
   },
   "dependencies": {

@@ -231,4 +231,6 @@ def generate(data):
     clean_result = {k: v for k, v in result.items() if k != 'input'}
     atomic_json(LOCAL/'forecasts'/f'{run_id}.json', result)
     atomic_json(OUT/'forecast.json', clean_result)
+    from app_accuracy import freeze_forecast
+    freeze_forecast(clean_result, data)
     return clean_result

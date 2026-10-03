@@ -109,7 +109,7 @@
         if (elCockpit)
             elCockpit.textContent = formattedMacro;
         // 3. Exogenous FX Matrix
-        const foreignTime = (typeof DATA !== 'undefined' && DATA.foreignBenchmarks && DATA.foreignBenchmarks.fetchedAt) || latestMacroTime;
+        const foreignTime = latestMacroTime;
         const elExo = $('exo-updated-val');
         if (elExo)
             elExo.textContent = formatTimestamp(foreignTime);
@@ -134,7 +134,7 @@
                 elCal.textContent = formatTimestamp(calendarData.fetchedAt);
             }
             else {
-                elCal.textContent = 'Live Feed Synced';
+                elCal.textContent = 'Not yet refreshed';
             }
         }
         if (typeof lucide !== 'undefined') {
@@ -260,7 +260,7 @@
         setTheme(savedTheme, false);
         $('theme-toggle').addEventListener('click', () => {
             const nextTheme = state.theme === 'dark' ? 'light' : 'dark';
-            setTheme(nextTheme, true);
+            setTheme(nextTheme, false);
         });
     }
     function setTheme(theme, notify = true) {
@@ -284,26 +284,30 @@
         renderQuadrantChart(state.simActive ? state.simGrowth : undefined, state.simActive ? state.simInfl : undefined);
         renderDetail();
         if (notify) {
-            showToast(`Switched to ${theme === 'dark' ? 'Obsidian Pro Dark' : 'Platinum Executive Light'}`, theme === 'dark' ? 'moon' : 'sun');
+            showToast(`${theme === 'dark' ? 'Dark' : 'Light'} theme enabled`, theme === 'dark' ? 'moon' : 'sun');
         }
     }
     // -------------------------------------------------------------------------
     // LIVE WORLD CLOCKS
     // -------------------------------------------------------------------------
+    const nyClockFormatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    const londonClockFormatter = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/London',
+        hour: '2-digit', minute: '2-digit', hour12: false
+    });
     function updateWorldClocks() {
         const now = new Date();
         const utcHours = String(now.getUTCHours()).padStart(2, '0');
         const utcMinutes = String(now.getUTCMinutes()).padStart(2, '0');
-        const utcSeconds = String(now.getUTCSeconds()).padStart(2, '0');
         const elUtc = $('clock-utc');
         if (elUtc)
-            elUtc.textContent = `${utcHours}:${utcMinutes}:${utcSeconds}`;
+            elUtc.textContent = `${utcHours}:${utcMinutes}`;
         // New York (America/New_York)
         try {
-            const nyTime = new Intl.DateTimeFormat('en-US', {
-                timeZone: 'America/New_York',
-                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-            }).format(now);
+            const nyTime = nyClockFormatter.format(now);
             const elNy = $('clock-ny');
             if (elNy)
                 elNy.textContent = nyTime;
@@ -311,10 +315,7 @@
         catch { }
         // London (Europe/London)
         try {
-            const lonTime = new Intl.DateTimeFormat('en-GB', {
-                timeZone: 'Europe/London',
-                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-            }).format(now);
+            const lonTime = londonClockFormatter.format(now);
             const elLon = $('clock-lon');
             if (elLon)
                 elLon.textContent = lonTime;
@@ -328,7 +329,14 @@
     // -------------------------------------------------------------------------
     function switchView(targetView) {
         state.view = targetView;
-        document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.view === targetView));
+        document.querySelectorAll('.nav-tab-btn').forEach(b => {
+            const active = b.dataset.view === targetView;
+            b.classList.toggle('active', active);
+            if (active)
+                b.setAttribute('aria-current', 'page');
+            else
+                b.removeAttribute('aria-current');
+        });
         document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === `view-${targetView}`));
         if (targetView === 'cockpit')
             renderCockpit();
@@ -340,6 +348,11 @@
         }
         if (targetView === 'calendar')
             renderCalendar();
+        if (targetView === 'accuracy')
+            renderAnalytics();
+        if (targetView === 'workspace')
+            renderWorkspace();
+        renderSourceStatus();
         if (typeof lucide !== 'undefined') {
             try {
                 lucide.createIcons();
@@ -370,6 +383,18 @@
             if (e.key === '4') {
                 e.preventDefault();
                 switchView('observatory');
+            }
+            if (e.key === '5') {
+                e.preventDefault();
+                switchView('technical');
+            }
+            if (e.key === '6') {
+                e.preventDefault();
+                switchView('accuracy');
+            }
+            if (e.key === '7') {
+                e.preventDefault();
+                switchView('workspace');
             }
             if (e.key === 'r' || e.key === 'R') {
                 if (!e.metaKey && !e.ctrlKey) {
@@ -470,7 +495,7 @@
             const score = clamp((gdp.curr - 2.0) * 2.0);
             list.push({
                 id: 'gdp', group: 'Growth', name: 'Real GDP Growth',
-                val: gdp.curr, score, unit: '% YoY',
+                val: gdp.curr, score, unit: '% annualized',
                 state: gdp.curr >= 2.0 ? 'Above Potential' : 'Below Potential',
                 comment: `Headline US GDP annualized at ${number(gdp.curr, 1)}%. Trend potential is ~1.8-2.0%.`
             });
@@ -682,6 +707,285 @@
     // -------------------------------------------------------------------------
     // VIEW 1: TRADER COCKPIT
     // -------------------------------------------------------------------------
+    const terminalInsights = { gold: null, technical: null };
+    let workspaceData = null;
+    let pendingJournalSnapshot = '';
+    let workspaceSnapshots = [];
+    const remindedReleases = new Set();
+    try {
+        JSON.parse(localStorage.getItem('quantra_release_reminders') || '[]').forEach(id => remindedReleases.add(id));
+    }
+    catch { }
+    async function workspaceRequest(payload) {
+        const result = window.electronAPI
+            ? await (payload ? window.electronAPI.saveWorkspace(payload) : window.electronAPI.getWorkspace())
+            : payload ? await (await fetch('/api/workspace', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': (await (await fetch('/api/status')).json()).csrf }, body: JSON.stringify(payload) })).json()
+                : await (await fetch('/api/workspace')).json();
+        if (result.error)
+            throw new Error(result.error);
+        return result;
+    }
+    function renderWatchlist() {
+        const container = $('watchlist-content');
+        if (!container)
+            return;
+        if (!workspaceData) {
+            container.textContent = 'Loading your saved watchlist…';
+            return;
+        }
+        const preferences = workspaceData.preferences;
+        const rows = preferences.indicators.map(id => DATA.series.find(s => s.id === id)).filter(Boolean);
+        const gold = terminalInsights.gold;
+        container.innerHTML = `<div class="watchlist-grid">${rows.map(s => { const r = summary(s); return `<button class="watchlist-card" data-watch-indicator="${escape(s.id)}"><span>${escape(s.name)}</span><strong>${r.last ? escape(fmt(s, r.last[1])) : '—'}</strong><small>${r.last ? escape(dateLabel(r.last[0])) : 'No data at cutoff'} · ${r.delta === null || r.delta === undefined ? 'No comparison' : escape(deltaLabel(s, r.delta))}</small>${sourceBadge(s)}</button>`; }).join('')}<button class="watchlist-card" id="watch-gold"><span>Gold · XAU/USD</span><strong>${gold && gold.timeframe === preferences.goldTimeframe ? number(gold.candles.at(-1)?.close) : 'Open chart'}</strong><small>Saved timeframe ${escape(preferences.goldTimeframe)} · indicative USD / oz</small><span class="source-status">${gold && gold.timeframe === preferences.goldTimeframe ? gold.stale ? 'Stale feed' : 'Latest received candle' : 'Chart opens on saved timeframe'}</span></button></div><p class="accuracy-note">Macro readings follow cutoff ${escape(state.cutoff)}. Gold uses the connected feed. Release reminders: ${preferences.releaseAlertMinutes ? `${preferences.releaseAlertMinutes} minutes before high-impact releases while the app is open` : 'off'}.</p><button id="configure-watchlist" class="btn-secondary">Manage watchlist & journal</button>`;
+        container.querySelectorAll('[data-watch-indicator]').forEach(button => button.addEventListener('click', () => { state.selected = button.dataset.watchIndicator; switchView('observatory'); }));
+        $('watch-gold').addEventListener('click', () => { if ($('ta-timeframe').value !== preferences.goldTimeframe) {
+            $('ta-timeframe').value = preferences.goldTimeframe;
+            $('ta-timeframe').dispatchEvent(new Event('change'));
+        } switchView('technical'); });
+        $('configure-watchlist').addEventListener('click', () => switchView('workspace'));
+    }
+    function checkReleaseReminders() {
+        const minutes = workspaceData?.preferences.releaseAlertMinutes;
+        if (!minutes || !calendarData?.events || calendarData.stale || calendarData.error)
+            return;
+        if (Date.now() - Date.parse(calendarData.fetchedAt) > 60 * 60000)
+            return;
+        for (const event of calendarData.events) {
+            const remaining = Date.parse(event.date) - Date.now();
+            if (!event.timeKnown || event.impact !== 'High' || remaining <= 0 || remaining > minutes * 60000 || remindedReleases.has(event.id))
+                continue;
+            remindedReleases.add(event.id);
+            showToast(`${event.title} · in ${Math.ceil(remaining / 60000)} minutes`, 'info', 'Release reminder');
+            try {
+                localStorage.setItem('quantra_release_reminders', JSON.stringify([...remindedReleases].slice(-200)));
+            }
+            catch { }
+        }
+    }
+    setInterval(checkReleaseReminders, 30000);
+    async function loadWorkspace() {
+        try {
+            workspaceData = await workspaceRequest();
+            renderWatchlist();
+            checkReleaseReminders();
+        }
+        catch (error) {
+            $('watchlist-content').textContent = `Watchlist unavailable: ${error.message}`;
+        }
+    }
+    const datetimeInput = iso => {
+        const date = iso ? new Date(iso) : new Date();
+        return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 23);
+    };
+    async function renderWorkspace() {
+        const container = $('workspace-content');
+        container.textContent = 'Loading saved preferences and paper trades…';
+        try {
+            workspaceData = await workspaceRequest();
+            const analytics = window.electronAPI ? await window.electronAPI.getAnalytics() : await (await fetch('/api/analytics')).json();
+            workspaceSnapshots = analytics.error ? [] : analytics.technical.events;
+            const preferences = workspaceData.preferences;
+            container.innerHTML = `<section class="workspace-section"><h3>Saved watchlist</h3><form id="watchlist-form"><fieldset class="watchlist-picker"><legend>Macro indicators</legend>${DATA.series.map(s => `<label><input type="checkbox" name="watchIndicator" value="${escape(s.id)}" ${preferences.indicators.includes(s.id) ? 'checked' : ''}>${escape(s.name)}</label>`).join('')}</fieldset><div class="workspace-fields"><label>Gold chart timeframe<select id="workspace-gold-timeframe">${['5m', '15m', '1h', '4h', '1d'].map(tf => `<option value="${tf}" ${tf === preferences.goldTimeframe ? 'selected' : ''}>${tf}</option>`).join('')}</select></label><label>High-impact release reminders<select id="workspace-release-alert">${[0, 5, 15, 30, 60].map(minutes => `<option value="${minutes}" ${minutes === preferences.releaseAlertMinutes ? 'selected' : ''}>${minutes ? `${minutes} minutes before` : 'Off'}</option>`).join('')}</select></label></div><p class="accuracy-note">Reminders appear inside the app while it is open, using the available calendar schedule. They pause when the schedule is stale. No background notification service is enabled.</p><button class="btn-secondary" type="submit">Save preferences</button><p id="watchlist-save-status" role="status"></p></form></section>
+      <section class="workspace-section"><h3>New paper trade · XAU/USD</h3><p class="accuracy-note">Record a simulated decision and its outcome. Quantity is in troy ounces; prices are USD per ounce. Enter execution prices including spread/slippage, then add only costs not already reflected in those prices.</p><form id="journal-open-form"><div class="workspace-fields"><label>Direction<select id="journal-side"><option value="long">Long</option><option value="short">Short</option></select></label><label>Entry time<input id="journal-opened" type="datetime-local" step="0.001" value="${datetimeInput()}" required></label><label>Entry · USD / oz<input id="journal-entry" type="number" min="0.000001" step="any" required></label><label>Quantity · oz<input id="journal-quantity" type="number" min="0.000001" step="any" value="1" required></label><label class="workspace-wide">Decision snapshot<select id="journal-snapshot"><option value="">Manual decision · no linked analysis</option>${workspaceSnapshots.map(r => `<option value="${escape(r.id)}" ${pendingJournalSnapshot === r.id ? 'selected' : ''}>${escape(formatTimestamp(r.analyzedAt))} · ${escape(r.timeframe)} · ${escape(r.bias)}</option>`).join('')}</select></label><label class="workspace-wide">Reason for entry<textarea id="journal-notes" maxlength="2000" required placeholder="Setup, evidence, and what would invalidate it"></textarea></label></div>${analytics.error ? '<p class="accuracy-note">Saved analysis snapshots are unavailable. You can record a manual decision.</p>' : ''}<button type="submit" class="btn-secondary">Record paper entry</button><p id="journal-open-status" role="status"></p></form></section>
+      <section class="workspace-section"><div class="workspace-section-heading"><h3>Paper-trading journal</h3><button id="journal-export" class="btn-secondary">Export CSV</button></div><div class="analytics-summary"><article><span>Open paper trades</span><strong>${workspaceData.summary.open}</strong></article><article><span>Closed paper trades</span><strong>${workspaceData.summary.closed}</strong></article><article><span>Recorded net result</span><strong>${number(workspaceData.summary.netPnl)} USD</strong><small>Closed manual entries only</small></article></div><div id="journal-trades"></div></section>`;
+            renderJournalTrades();
+            $('watchlist-form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const button = event.currentTarget.querySelector('button');
+                button.disabled = true;
+                try {
+                    workspaceData = await workspaceRequest({ action: 'preferences', indicators: [...container.querySelectorAll('input[name="watchIndicator"]:checked')].map(input => input.value), goldTimeframe: $('workspace-gold-timeframe').value, releaseAlertMinutes: Number($('workspace-release-alert').value) });
+                    renderWatchlist();
+                    checkReleaseReminders();
+                    $('watchlist-save-status').textContent = 'Preferences saved.';
+                }
+                catch (error) {
+                    $('watchlist-save-status').textContent = error.message;
+                }
+                finally {
+                    button.disabled = false;
+                }
+            });
+            $('journal-open-form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const button = event.currentTarget.querySelector('button');
+                button.disabled = true;
+                try {
+                    workspaceData = await workspaceRequest({ action: 'open', side: $('journal-side').value, openedAt: new Date($('journal-opened').value).toISOString(), entry: Number($('journal-entry').value), quantity: Number($('journal-quantity').value), snapshotId: $('journal-snapshot').value, notes: $('journal-notes').value });
+                    pendingJournalSnapshot = '';
+                    await renderWorkspace();
+                    $('journal-open-status').textContent = 'Paper entry saved.';
+                }
+                catch (error) {
+                    $('journal-open-status').textContent = error.message;
+                }
+                finally {
+                    button.disabled = false;
+                }
+            });
+            $('journal-export').addEventListener('click', exportJournal);
+            renderWatchlist();
+        }
+        catch (error) {
+            container.textContent = `Workspace unavailable: ${error.message}`;
+        }
+    }
+    function renderJournalTrades() {
+        const container = $('journal-trades');
+        if (!workspaceData.trades.length) {
+            container.innerHTML = '<p>No paper trades yet. Record an entry above to begin.</p>';
+            return;
+        }
+        container.innerHTML = workspaceData.trades.map(trade => `<article class="journal-trade"><div class="workspace-section-heading"><h4>${escape(trade.side.toUpperCase())} XAU/USD · ${escape(trade.status)}</h4><strong>${trade.status === 'closed' ? `${number(trade.netPnl)} USD net` : 'Awaiting recorded exit'}</strong></div><p>Entry ${number(trade.entry)} USD / oz · ${number(trade.quantity, 4)} oz · ${escape(formatTimestamp(trade.openedAt))}</p><p>${escape(trade.notes)}</p><p class="accuracy-note">${trade.snapshot ? `Analysis ${escape(formatTimestamp(trade.snapshot.analyzedAt))} · ${escape(trade.snapshot.timeframe)} · ${escape(trade.snapshot.bias)} · candle snapshot through ${escape(trade.snapshot.asOf)}` : 'Manual decision · no linked analysis'}</p>${trade.status === 'closed' ? `<p>Exit ${number(trade.exit)} USD / oz · ${escape(formatTimestamp(trade.closedAt))}<br>Gross ${number(trade.grossPnl)} USD − extra costs ${number(trade.costs)} USD = net ${number(trade.netPnl)} USD</p><p>${escape(trade.closeNotes || '')}</p>` : `<details><summary>Record paper exit</summary><form class="journal-close-form" data-trade-id="${escape(trade.id)}"><div class="workspace-fields"><label>Exit · USD / oz<input name="exit" type="number" min="0.000001" step="any" required></label><label>Exit time<input name="closedAt" type="datetime-local" step="0.001" value="${datetimeInput()}" required></label><label>Total extra costs · USD<input name="costs" type="number" min="0" step="any" value="0" required></label><label class="workspace-wide">Exit notes<textarea name="closeNotes" maxlength="2000"></textarea></label></div><button class="btn-secondary" type="submit">Save paper exit</button><p class="journal-close-status" role="status"></p></form></details>`}</article>`).join('');
+        container.querySelectorAll('.journal-close-form').forEach(form => form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const button = form.querySelector('button');
+            button.disabled = true;
+            try {
+                workspaceData = await workspaceRequest({ action: 'close', tradeId: form.dataset.tradeId, exit: Number(form.elements.exit.value), closedAt: new Date(form.elements.closedAt.value).toISOString(), costs: Number(form.elements.costs.value), closeNotes: form.elements.closeNotes.value });
+                await renderWorkspace();
+            }
+            catch (error) {
+                form.querySelector('.journal-close-status').textContent = error.message;
+            }
+            finally {
+                button.disabled = false;
+            }
+        }));
+    }
+    function exportJournal() {
+        const keys = ['id', 'symbol', 'side', 'status', 'openedAt', 'entry', 'quantity', 'closedAt', 'exit', 'costs', 'grossPnl', 'netPnl', 'notes', 'closeNotes'];
+        const cell = value => {
+            let text = String(value ?? '');
+            if (typeof value === 'string' && /^[\s]*[=+\-@]/.test(text))
+                text = "'" + text;
+            return `"${text.replace(/"/g, '""')}"`;
+        };
+        const rows = [keys.concat('snapshotId'), ...workspaceData.trades.map(trade => keys.map(key => trade[key]).concat(trade.snapshot?.id || ''))];
+        const url = URL.createObjectURL(new Blob([rows.map(row => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'quantra-paper-journal.csv';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function calendarSurprise(actual, consensus) {
+        function parse(value) {
+            const m = String(value || '').trim().match(/^(\$)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*([KMBT%]?)$/i);
+            if (!m || m[1] && m[3] === '%')
+                return null;
+            const suffix = m[3].toUpperCase(), scale = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[suffix] || 1;
+            const numericValue = Number(m[2].replace(/,/g, '')) * scale;
+            return Number.isFinite(numericValue) ? { value: numericValue, scale, suffix, unit: m[1] ? 'USD' : suffix === '%' ? '%' : scale !== 1 ? 'scaled' : 'number' } : null;
+        }
+        const a = parse(actual), c = parse(consensus);
+        if (!a || !c || a.unit !== c.unit)
+            return '—';
+        const delta = (a.value - c.value) / a.scale;
+        return `${delta > 0 ? '+' : ''}${number(delta, 2)}${a.unit === '%' ? ' pp' : a.unit === 'USD' ? ` ${a.suffix} USD` : a.suffix ? ` ${a.suffix}` : ''}`;
+    }
+    const scoreWeights = { Growth: .25, Inflation: .35, Employment: .20, Monetary: .20 };
+    const scoreRules = { ism: '(PMI − 50) ÷ 1.5', services: '(PMI − 50) ÷ 1.5', gdp: '(GDP annualized % − 2) × 2', sentiment: '(Index − 65) ÷ 4', permits: '(Permits in thousands − 1,450) ÷ 40', cpi: '(YoY % − 2) × 3', core_cpi: '(YoY % − 2) × 3', ppi: '(YoY % − 2) × 1.8', core_ppi: '(YoY % − 2) × 2.5', jobs: '(Payroll change in thousands − 110) ÷ 15', m2: '(YoY % − 4.5) × 1.6', fedfunds: '(Rate % − 2.25) × 2.2', treasury: '(Yield % − 2.5) × 2.4', fedassets: '(7.5 − Assets in trillions) × 2.5' };
+    function scoreContribution(calc, item) {
+        return item.score * scoreWeights[item.group] * 10 / calc.indicators.filter(i => i.group === item.group).length;
+    }
+    function sourceHealth(s) {
+        const latest = s.points?.at(-1);
+        const retrieved = Date.parse(s.retrievedAt || '');
+        const age = latest ? (Date.now() - Date.parse(latest[0])) / 86400000 : Infinity;
+        if (!latest)
+            return { label: 'No observations', state: 'warning' };
+        if (s.status === 'refresh_failed')
+            return { label: 'Refresh failed · retained data', state: 'warning' };
+        if (DATA.mode !== 'current')
+            return { label: 'Archive', state: 'warning' };
+        if (age > (s.step === 3 ? 220 : 100))
+            return { label: 'Older observation', state: 'warning' };
+        if (!Number.isFinite(retrieved))
+            return { label: 'Retrieval time unknown', state: 'warning' };
+        if (Date.now() - retrieved > 7 * 86400000)
+            return { label: 'Refresh due', state: 'warning' };
+        if (s.status === 'manual_snapshot')
+            return { label: 'Manually verified snapshot', state: 'manual' };
+        return { label: 'Recently retrieved', state: 'good' };
+    }
+    function sourceBadge(s) {
+        const health = sourceHealth(s);
+        return `<span class="source-status" data-state="${health.state}">${escape(health.label)}</span>`;
+    }
+    function renderSourceStatus() {
+        const flagged = DATA.series.filter(s => sourceHealth(s).state === 'warning');
+        const manual = DATA.series.filter(s => s.status === 'manual_snapshot');
+        const macro = `Macro data · ${DATA.series.length} indicators · ${flagged.length} need attention · ${manual.length} manual snapshots · retrieved ${formatTimestamp(DATA.refreshedAt)}`;
+        for (const id of ['overview-source-status', 'indicators-source-status'])
+            if ($(id))
+                $(id).textContent = macro;
+        if ($('fx-source-status'))
+            $('fx-source-status').textContent = 'XAU/USD only · US macro observations follow the selected cutoff. Gold uses the current XAUS indicative feed; its prices may differ from broker quotes.';
+        if ($('calendar-source-status'))
+            $('calendar-source-status').textContent = calendarData?.error ? `Calendar unavailable · ${calendarData.error}` : calendarData ? `${calendarData.source || 'Calendar provider'} · ${calendarData.stale ? 'Cached / stale' : 'Retrieved'} ${formatTimestamp(calendarData.fetchedAt)} · release times shown in your local timezone` : 'Calendar · waiting for provider';
+        if ($('source-health-content'))
+            $('source-health-content').innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map(s => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || '—')}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || '') ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || 'Source')} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+    function renderDailyBriefing() {
+        const container = $('daily-briefing-content');
+        if (!container)
+            return;
+        const calc = computeMacroCalculations();
+        const now = Date.now();
+        const events = (calendarData?.events || []).filter(e => e.timeKnown && Date.parse(e.date) > now && Date.parse(e.date) <= now + 7 * 86400000).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+        const high = events.filter(e => /high/i.test(e.impact || ''));
+        const upcoming = (high.length ? high : events).slice(0, 3);
+        const contributors = calc.indicators.map(i => ({ ...i, contribution: scoreContribution(calc, i) })).sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution)).slice(0, 3);
+        const health = DATA.series.filter(s => sourceHealth(s).state === 'warning');
+        const gold = terminalInsights.gold;
+        const technical = terminalInsights.technical;
+        const goldAge = gold ? Date.now() - Date.parse(gold.fetchedAt) : Infinity;
+        const goldCurrent = gold && !gold.stale && goldAge >= 0 && goldAge < 2 * 60000;
+        const techCurrent = technical && goldCurrent && technical.timeframe === gold.timeframe && technical.asOf === gold.closedCandles?.at(-1)?.time;
+        const conflicts = [];
+        if (calendarData?.stale)
+            conflicts.push('The calendar schedule is cached after a failed refresh; release times may have changed.');
+        if (calc.growthAvg * calc.inflAvg < 0)
+            conflicts.push('Growth and inflation scores point in opposite directions.');
+        if (technical?.higherTimeframes?.some(c => !c.unavailable && c.bias !== 'neutral' && technical.bias !== 'neutral' && c.bias !== technical.bias))
+            conflicts.push('Gold analysis conflicts with at least one higher-timeframe structure.');
+        if (technical?.higherTimeframes?.some(c => c.unavailable))
+            conflicts.push('Some higher-timeframe gold context was unavailable during analysis.');
+        if (health.length)
+            conflicts.push(`${health.length} macro inputs need attention; inspect Data sources before interpreting the score.`);
+        container.innerHTML = `<div class="briefing-context">${escape(new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'Asia/Phnom_Penh' }).format(new Date()))} · Macro cutoff ${escape(state.cutoff)}${state.simActive ? ' · SIMULATED growth / inflation' : ''} · Calculated from available data</div><div class="briefing-grid">
+      <article><h3>Macro direction</h3><p><strong>${escape(calc.regimeName)}</strong></p><p>${calc.indicators.length ? `${escape(calc.stance)} · USD score ${number(calc.netScore, 1)} / 100` : 'Insufficient macro observations at this cutoff.'}</p><p class="accuracy-note">${calc.indicators.length} scored inputs at this cutoff. Rule-based score; directional market performance has not been measured.</p></article>
+      <article><h3>What changed</h3>${contributors.map(i => { const s = DATA.series.find(s => s.id === i.id); const r = s && summary(s); return `<p><strong>${escape(i.name)}</strong> · ${number(i.contribution, 1)} score points${r?.last ? `<br><span class="accuracy-note">${escape(dateLabel(r.last[0]))} · ${r.delta === null || r.delta === undefined ? 'No prior comparison' : escape(deltaLabel(s, r.delta))}</span>` : ''}</p>`; }).join('') || '<p>No indicator contributions available.</p>'}</article>
+      <article><h3>Upcoming releases · 7 days</h3>${upcoming.map(e => `<p><strong>${escape(e.title)}</strong><br>${escape(formatTimestamp(e.date))} · ${escape(e.impact || 'Impact unspecified')}<br><span class="accuracy-note">Consensus ${escape(e.consensus || 'Unavailable')}</span></p>`).join('') || `<p>${calendarData?.error ? 'Calendar unavailable.' : calendarData ? 'No scheduled releases in the available feed for this window.' : 'Loading calendar…'}</p>`}</article>
+      <article><h3>Gold context</h3><p>${gold ? `${escape(gold.timeframe)} gold feed · ${goldCurrent ? 'recently received' : 'stale / unavailable'}` : 'Gold feed connecting…'}</p><p>${technical ? `${escape(technical.bias.toUpperCase())} gold analysis · ${escape(technical.timeframe)} · ${techCurrent ? 'matches latest closed candle' : 'earlier candle snapshot'}<br><span class="accuracy-note">Analyzed ${escape(formatTimestamp(technical.analyzedAt))}</span>` : 'Gold analysis starts when you click Analyze & mark POI.'}</p><p class="accuracy-note">XAU/USD relative value shows observed US macro drivers. Macro readings and chart analysis can cover different periods.</p></article>
+      </div><div class="briefing-conflicts"><strong>Signals to reconcile</strong><p>${conflicts.length ? conflicts.map(escape).join('<br>') : 'No explicit disagreement detected among the available rule-based signals. This does not establish predictive confidence.'}</p></div><div class="briefing-links"><button class="btn-secondary" data-open-view="calendar">View calendar</button><button class="btn-secondary" data-open-view="technical">Open gold chart</button><button class="btn-secondary" data-open-view="accuracy">Review accuracy</button></div>`;
+        container.querySelectorAll('[data-open-view]').forEach(button => button.addEventListener('click', () => switchView(button.dataset.openView)));
+        renderSourceStatus();
+        renderWatchlist();
+        checkReleaseReminders();
+    }
+    async function renderAnalytics() {
+        const container = $('analytics-content');
+        if (!container)
+            return;
+        try {
+            const result = window.electronAPI ? await window.electronAPI.getAnalytics() : await (await fetch('/api/analytics')).json();
+            if (result.error)
+                throw new Error(result.error);
+            const metric = value => value === null || value === undefined ? '—' : number(value, 3);
+            const c = result.calendar, m = result.indicators, t = result.technical;
+            container.innerHTML = `<div class="analytics-summary"><article><span>Calendar forecasts</span><strong>${c.scored} scored</strong><small>${c.pending} pending · compared with consensus</small></article><article><span>Indicator forecasts</span><strong>${m.scored} scored</strong><small>${m.pending} pending · compared with persistence</small></article><article><span>Technical analysis</span><strong>${t.total} snapshots</strong><small>Zone interactions tracked; no trade win rate</small></article></div>
+      <section class="analytics-section"><h3>Economic calendar</h3><p class="accuracy-note">First eligible pre-release prediction and first recorded actual are frozen. Actuals may be provider or user recorded; first-release vintage is not guaranteed. Comparisons use matched releases.</p>${c.groups.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Release</th><th>Scored</th><th>AI MAE</th><th>Bias</th><th>Paired AI / consensus MAE</th></tr></thead><tbody>${c.groups.map(g => `<tr><td>${escape(g.title)}</td><td>${g.count}</td><td>${metric(g.mae)} ${escape(g.unit)}</td><td>${metric(g.bias)} ${escape(g.unit)}</td><td>${metric(g.pairedModelMae)} / ${metric(g.consensusMae)} · ${g.consensusCount} matched</td></tr>`).join('')}</tbody></table></div>` : '<p>No scored calendar forecasts yet. Analyze an upcoming numeric release before its scheduled time to begin tracking.</p>'}<button id="analytics-open-calendar" class="btn-secondary">Calendar outcomes & source entries</button></section>
+      <section class="analytics-section"><h3>Indicator forecasts</h3><p class="accuracy-note">Tracking begins with newly generated forecasts. The first estimate per indicator and target is frozen. Actuals are frozen on first observation by this tracker from downloaded data, which may already include revisions. Legacy forecasts are not retroactively scored. MAE and bias use each indicator’s displayed units; values across units are not pooled. Derived payroll levels are marked and are not independent forecasts.</p>${m.groups.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Unit</th><th>Scored / pending</th><th>AI MAE</th><th>Persistence MAE</th><th>Bias</th></tr></thead><tbody>${m.groups.map(g => `<tr><td>${escape(g.name)}${g.derived ? ' · derived' : ''}</td><td>${escape(g.unit)}</td><td>${g.scored} / ${g.pending}</td><td>${metric(g.mae)}</td><td>${metric(g.baselineMae)}</td><td>${metric(g.bias)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No tracked indicator forecasts yet. Generate forecasts in Indicators to begin.</p>'}${m.events.length ? `<details><summary>Saved estimates and outcomes · latest 100</summary><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator / target</th><th>Frozen at</th><th>Estimate / baseline</th><th>First observed actual</th></tr></thead><tbody>${m.events.map(r => `<tr><td>${escape(r.name)}<br>${escape(r.targetDate)}</td><td>${escape(formatTimestamp(r.predictedAt))}</td><td>${metric(r.estimate)} / ${metric(r.baseline)} ${escape(r.unit)}</td><td>${r.actual === null ? 'Pending' : `${metric(r.actual)} ${escape(r.unit)}<br>${escape(formatTimestamp(r.actualRecordedAt))}`}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</section>
+      <section class="analytics-section"><h3>Technical zone outcomes</h3><p class="accuracy-note">Snapshots are saved only when you request analysis. The connected feed evaluates later closed candles that began after the analysis completed. A touch means price overlapped the zone; invalidation means a close beyond its boundary. These are descriptive outcomes, not profitable trades. Missing candle coverage is flagged. Earlier analyses are not imported.</p>${t.events.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Analyzed / timeframe</th><th>Bias</th><th>Zones</th><th>Later bars / coverage</th></tr></thead><tbody>${t.events.map(r => `<tr><td>${escape(formatTimestamp(r.analyzedAt))}<br>${escape(r.timeframe)}</td><td>${escape(r.bias)}</td><td>${r.zones.length ? r.zones.map(z => `${escape(z.label)}: ${escape(z.outcome)}${z.firstTouch ? ` · touched ${escape(formatTimestamp(z.firstTouch))}` : ''}${z.invalidatedAt ? ` · invalidated ${escape(formatTimestamp(z.invalidatedAt))}` : ''}`).join('<br>') : 'No zones identified'}</td><td>${r.evaluatedBars} · ${escape(r.coverage)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No saved technical snapshots yet. Click Analyze & mark POI on the gold chart to begin.</p>'}</section>
+      <section class="analytics-section"><h3>Coverage & interpretation</h3><p>Macro regime, USD scorecard, gold macro context and tactical playbooks have no validated outcome score yet. Their scores are model inputs and scenarios, not measured probabilities.</p><p class="accuracy-note">Small samples do not establish predictive skill. No overall “AI accuracy percentage” is shown because release estimates, indicator readings and zone interactions measure different things.</p></section>`;
+            $('analytics-open-calendar').addEventListener('click', () => { switchView('calendar'); $('calendar-accuracy-panel').open = true; $('calendar-accuracy-panel').scrollIntoView({ behavior: 'smooth' }); });
+        }
+        catch (err) {
+            container.textContent = `Accuracy dashboard unavailable: ${err.message}`;
+        }
+    }
     function renderCockpit() {
         const calc = computeMacroCalculations();
         // 1. Update KPI Strip
@@ -701,11 +1005,13 @@
         $('cockpit-regime-title').className = `regime-badge ${calc.regimePill}`;
         $('cockpit-regime-text').textContent = calc.regimeDesc;
         // 2. Render Scorecard Table
+        $('scorecard-method').textContent = `Group weights: Growth 25% · Inflation 35% · Employment 20% · Monetary 20%. Each group averages its available indicator scores (clamped to −10…+10), then contributes weight × average × 10 to the USD total. ${state.simActive ? 'Growth and inflation are simulated; their observed row contributions do not reproduce the simulated total.' : 'Row contributions add up to the observed USD total before rounding.'} Thresholds are heuristic assumptions, not calibrated probabilities.`;
         renderScorecardTable(calc);
         // 3. Render Quadrant Matrix Chart
         renderQuadrantChart(calc.growthAvg, calc.inflAvg);
         // 4. Render Playbooks
         renderPlaybooks(state.playbookRegime === 'actual' ? calc.regimeId : state.playbookRegime);
+        renderDailyBriefing();
     }
     function renderScorecardTable(calc) {
         const groupOrder = ['Growth', 'Inflation', 'Employment', 'Monetary'];
@@ -728,6 +1034,9 @@
         </td>
       </tr>`;
             items.forEach(item => {
+                const source = DATA.series.find(s => s.id === item.id);
+                const readings = source && summary(source);
+                const contribution = scoreContribution(calc, item);
                 const color = item.score > 0.5 ? 'var(--bullish)' : item.score < -0.5 ? 'var(--bearish)' : 'var(--neutral)';
                 const valStr = number(item.val, item.unit.startsWith('%') ? 2 : 1) + ' ' + item.unit;
                 const widthPct = Math.min(50, Math.abs(item.score) * 5);
@@ -735,9 +1044,9 @@
                 html += `<tr class="scorecard-row-interactive" data-id="${item.id}" title="Click to view full history chart in Observatory">
           <td>
             <strong>${escape(item.name)}</strong>
-            <span class="date-sub">${escape(item.group)}</span>
+            <span class="date-sub">${escape(item.group)}</span>${DATA.series.find(s => s.id === item.id) ? sourceBadge(DATA.series.find(s => s.id === item.id)) : ''}
           </td>
-          <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-highlight);">${valStr}</td>
+          <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-highlight);">${valStr}<span class="date-sub">${readings?.last ? escape(dateLabel(readings.last[0])) : 'No reading'} · ${readings?.delta === null || readings?.delta === undefined ? 'No comparison' : escape(deltaLabel(source, readings.delta))}</span></td>
           <td>
             <div class="score-bar-wrap">
               <span class="score-pill" style="color: ${color};">${item.score >= 0 ? '+' : ''}${item.score.toFixed(1)}</span>
@@ -745,6 +1054,7 @@
                 <div class="score-bar-fill" style="left: ${leftPct}%; width: ${widthPct}%; background: ${color};"></div>
               </div>
             </div>
+            <span class="date-sub">${contribution >= 0 ? '+' : ''}${number(contribution, 2)} USD points · ${number(scoreWeights[item.group] * 100, 0)}% group weight</span><span class="date-sub">${escape(scoreRules[item.id] || '')} · clamped −10…+10</span>
           </td>
           <td>
             <span class="badge-pill" style="font-size: 10px; margin-right: 6px; font-weight: 700;">${escape(item.state)}</span>
@@ -892,104 +1202,30 @@
         }
     }
     // -------------------------------------------------------------------------
-    // VIEW 2: EXOGENOUS FX MATRIX
+    // VIEW 2: XAU/USD RELATIVE VALUE
     // -------------------------------------------------------------------------
     function renderExogenous() {
-        const t10 = getLatestIndicatorPair('treasury').curr || 4.68;
-        const ff = (getLatestIndicatorPair('fedfunds').curr || 3.63) + (state.exoSpreadShift / 100);
-        const gdp = getLatestIndicatorPair('gdp').curr || 1.5;
-        const auYield = 4.22;
-        const bundYield = 2.45;
-        const jgbYield = 1.05;
-        const pairs = [
-            {
-                pair: 'AUD/USD',
-                name: 'Australian Dollar vs US Dollar',
-                proxy: 'Global Cyclical Demand & Commodity Terms of Trade Proxy',
-                bias: (auYield - t10) < -0.3 ? 'BEARISH AUD/USD' : 'NEUTRAL AUD/USD',
-                biasClass: (auYield - t10) < -0.3 ? 'bg-bearish' : 'bg-neutral',
-                netScore: `${Math.round(((auYield - t10) * 80) - 20)} / 100`,
-                drivers: [
-                    { name: '10Y Yield Spread', foreign: `AU 10Y: ${auYield}%`, us: `US 10Y: ${number(t10, 2)}%`, spread: `${number((auYield - t10) * 100, 0)} bps`, favors: 'USD' },
-                    { name: 'Relative GDP Growth', foreign: 'AU: 1.10%', us: `US: ${number(gdp, 1)}%`, spread: `${number(1.10 - gdp, 1)}%`, favors: 'USD' },
-                    { name: 'Terms of Trade (Iron Ore/Coal)', foreign: 'China Demand Cooling', us: 'Domestic Energy Autonomy', spread: 'Negative Shock', favors: 'USD' },
-                    { name: 'Central Bank Policy Stance', foreign: 'RBA Cash: 4.10%', us: `Fed Funds: ${number(ff, 2)}%`, spread: `${number((4.10 - ff) * 100, 0)} bps`, favors: (4.10 - ff) > 0 ? 'AUD' : 'USD' }
-                ],
-                thesis: `The US holds a +${number(Math.abs(auYield - t10) * 100, 0)} bps bond yield advantage. Combined with cooling Chinese industrial demand for Australian iron ore and coal exports, fundamental pressure remains to the downside for AUD/USD.`
-            },
-            {
-                pair: 'EUR/USD',
-                name: 'Euro vs US Dollar',
-                proxy: 'Central Bank Monetary Divergence & Energy Terms of Trade',
-                bias: 'BEARISH EUR/USD',
-                biasClass: 'bg-bearish',
-                netScore: `${Math.round(((3.00 - ff) * 30) - 40)} / 100`,
-                drivers: [
-                    { name: 'Policy Rate Differential', foreign: 'ECB: 3.00%', us: `Fed: ${number(ff, 2)}%`, spread: `${number((3.00 - ff) * 100, 0)} bps`, favors: 'USD' },
-                    { name: '10Y Benchmark Spread (Bunds)', foreign: `Bund: ${bundYield}%`, us: `US 10Y: ${number(t10, 2)}%`, spread: `${number((bundYield - t10) * 100, 0)} bps`, favors: 'USD' },
-                    { name: 'Economic Growth Spread', foreign: 'Eurozone: 0.40%', us: `US: ${number(gdp, 1)}%`, spread: `${number(0.40 - gdp, 1)}%`, favors: 'USD' },
-                    { name: 'Manufacturing Sector Health', foreign: 'Germany PMI: <44', us: 'US ISM: >50', spread: 'Transatlantic Gap', favors: 'USD' }
-                ],
-                thesis: `A +${number((ff - 3.00) * 100, 0)} bps policy rate divergence combined with persistent European industrial friction and energy cost friction makes EUR/USD structurally vulnerable against USD carry.`
-            },
-            {
-                pair: 'USD/JPY',
-                name: 'US Dollar vs Japanese Yen',
-                proxy: 'Unhedged Yield Differential & Macro Carry Trade Engine',
-                bias: 'BULLISH USD/JPY',
-                biasClass: 'bg-bullish',
-                netScore: `+${Math.min(95, Math.round(((t10 - jgbYield) * 18) + 10))} / 100`,
-                drivers: [
-                    { name: '10Y Yield Spread', foreign: `JGB 10Y: ${jgbYield}%`, us: `US 10Y: ${number(t10, 2)}%`, spread: `+${number((t10 - jgbYield) * 100, 0)} bps`, favors: 'USD' },
-                    { name: 'Policy Rate Differential', foreign: 'BOJ: 0.25%', us: `Fed: ${number(ff, 2)}%`, spread: `+${number((ff - 0.25) * 100, 0)} bps`, favors: 'USD' },
-                    { name: 'Real Carry Incentive', foreign: 'Negative JPY Carry', us: 'Positive Roll Yield', spread: 'Strong Carry Inflow', favors: 'USD' },
-                    { name: 'Intervention Risk', foreign: 'MoF Jawboning Alert', us: 'Treasury Passivity', spread: 'Tail Risk Only', favors: 'Risk Watch' }
-                ],
-                thesis: `With a staggering +${number((t10 - jgbYield) * 100, 0)} bps yield spread, the unhedged carry trade continues to pump capital out of JPY and into USD. The principal tactical trading risk is sudden Ministry of Finance (MoF) currency intervention.`
-            }
-        ];
-        $('exo-pairs-container').innerHTML = pairs.map(p => `
-      <div class="pair-card">
-        <div class="pair-card-header">
-          <div>
-            <div class="pair-title">${escape(p.pair)}</div>
-            <div class="pair-proxy">${escape(p.name)}</div>
-            <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">${escape(p.proxy)}</div>
-          </div>
-          <div class="pair-score-box">
-            <div class="pair-net-score text-cyan">${p.netScore}</div>
-            <span class="pair-bias-badge ${p.biasClass}">${p.bias}</span>
-          </div>
-        </div>
-
-        <table class="pair-drivers-table">
-          <thead>
-            <tr>
-              <th>Driver</th>
-              <th>Foreign</th>
-              <th>United States</th>
-              <th>Net Spread</th>
-              <th style="text-align: right;">Favors</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${p.drivers.map(d => `
-              <tr>
-                <td><strong>${escape(d.name)}</strong></td>
-                <td>${escape(d.foreign)}</td>
-                <td>${escape(d.us)}</td>
-                <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-highlight);">${escape(d.spread)}</td>
-                <td style="text-align: right;"><span class="badge-pill" style="font-size: 9px;">${escape(d.favors)}</span></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-
-        <div class="pair-thesis">
-          <strong>Macro Thesis:</strong> ${escape(p.thesis)}
-        </div>
-      </div>
-    `).join('');
+        const market = terminalInsights.gold;
+        const last = market?.candles?.at(-1);
+        const descriptions = {
+            treasury: 'Nominal Treasury yield context for the opportunity cost of holding gold.',
+            fedfunds: 'Observed US policy rate; the slider explores an assumed rate change.',
+            cpi: 'Headline inflation context. This is an observed reading, not a gold-price forecast.',
+            core_cpi: 'Underlying inflation context excluding food and energy.',
+            m2: 'US money-supply growth context; it does not establish a gold valuation target.'
+        };
+        const rows = ['treasury', 'fedfunds', 'cpi', 'core_cpi', 'm2'].map(id => {
+            const source = DATA.series.find(s => s.id === id);
+            if (!source)
+                return `<tr><td>${escape(id)}</td><td colspan="4">Unavailable</td></tr>`;
+            const reading = summary(source);
+            return `<tr><td><strong>${escape(source.name)}</strong><span class="date-sub">${escape(descriptions[id])}</span></td><td>${reading.last ? escape(fmt(source, reading.last[1])) : '—'}</td><td>${reading.last ? escape(dateLabel(reading.last[0])) : '—'}</td><td>${reading.delta === null ? '—' : escape(deltaLabel(source, reading.delta))}</td><td>${sourceBadge(source)}</td></tr>`;
+        }).join('');
+        const funds = getLatestIndicatorPair('fedfunds').curr;
+        const shifted = funds === null ? null : funds + state.exoSpreadShift / 100;
+        $('exo-pairs-container').innerHTML = `<article class="pair-card gold-relative-card"><div class="pair-card-header"><div><div class="pair-title">XAU/USD</div><div class="pair-proxy">Gold vs US dollar</div><div class="pair-proxy">${last ? `${number(last.close)} USD / oz · ${escape(market.timeframe)} candle · ${market.stale ? 'stale feed' : 'latest received price'}` : 'Waiting for the connected gold feed…'}</div></div><span class="pair-bias-badge bg-neutral">Macro context</span></div><div class="accuracy-scroll"><table class="pair-drivers-table"><thead><tr><th>US driver</th><th>Observed value</th><th>Reference period</th><th>Period change</th><th>Data status</th></tr></thead><tbody>${rows}</tbody></table></div><div class="pair-thesis"><strong>Policy-rate scenario:</strong> ${shifted === null ? 'No observed Fed Funds reading at this cutoff.' : `${number(funds)}% observed ${state.exoSpreadShift ? `→ ${number(shifted)}% assumed (${state.exoSpreadShift > 0 ? '+' : ''}${state.exoSpreadShift} bps)` : '· no assumed shift'}.`} ${state.exoSpreadShift ? 'This scenario changes the displayed policy-rate assumption only; it does not predict a gold-price change.' : 'Move the slider to explore an assumed rate change.'}<br><span class="accuracy-note">Macro inputs follow cutoff ${escape(state.cutoff)}. The gold quote comes from the current indicative feed. These observations do not establish a fair-value price or a trade signal.</span></div><div class="gold-relative-actions"><button id="relative-open-gold" class="btn-secondary">Open XAU/USD chart</button></div></article>`;
+        $('relative-open-gold').addEventListener('click', () => switchView('technical'));
+        renderSourceStatus();
     }
     // -------------------------------------------------------------------------
     // VIEW 4: INDICATOR OBSERVATORY & TIME SERIES CHART
@@ -1001,7 +1237,8 @@
             return { points, last: null, percentile: null, delta: null, history: [] };
         const prev = points.at(-2);
         const delta = prev && monthShift(prev[0], s.step).slice(0, 7) === last[0].slice(0, 7) ? last[1] - prev[1] : null;
-        const history = state.history === 'all' ? points : points.filter(p => p[0].slice(0, 7) > monthShift(last[0], -120).slice(0, 7));
+        const historyStart = state.history === 'all' ? null : monthShift(last[0], -120).slice(0, 7);
+        const history = historyStart === null ? points : points.filter(p => p[0].slice(0, 7) > historyStart);
         const percentile = (100 * history.filter(p => p[1] <= last[1]).length) / history.length;
         return { points, last, delta, percentile, history };
     }
@@ -1025,10 +1262,12 @@
         if (q) {
             visible = visible.filter(s => s.name.toLowerCase().includes(q) || s.group.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
         }
+        // Compute each summary once for sorting and rendering.
+        const summaries = new Map(visible.map(s => [s, summary(s)]));
         // Sort visible indicators
         visible.sort((a, b) => {
-            const sumA = summary(a);
-            const sumB = summary(b);
+            const sumA = summaries.get(a);
+            const sumB = summaries.get(b);
             let comp = 0;
             if (state.obsSortCol === 'name')
                 comp = a.name.localeCompare(b.name);
@@ -1043,14 +1282,14 @@
         groups.filter(g => visible.some(s => s.group === g)).forEach(g => {
             html += `<tr class="scorecard-group-row"><td colspan="4" style="padding-left: 16px;">${g.toUpperCase()}</td></tr>`;
             visible.filter(s => s.group === g).forEach(s => {
-                const r = summary(s);
+                const r = summaries.get(s);
                 const age = r.last ? (new Date() - new Date(r.last[0])) / 86400000 : 0;
                 const status = s.status === 'refresh_failed' ? ' · refresh failed' : age > (s.step === 3 ? 220 : 100) ? ' · older reading' : s.status === 'manual_snapshot' ? ' · manual snapshot' : '';
                 html += `
           <tr class="indicator-row ${s.id === state.selected ? 'selected' : ''}" data-id="${s.id}">
             <td>
               <button class="indicator-name-btn indicator-button" data-id="${s.id}">${escape(s.name)}</button>
-              <span class="date-sub">${r.last ? dateLabel(r.last[0]) : 'No observation'}${status}</span>
+              <span class="date-sub">${r.last ? dateLabel(r.last[0]) : 'No observation'}</span>${sourceBadge(s)}
             </td>
             <td>
               <span class="value-main">${r.last ? fmt(s, r.last[1]) : '—'}</span>
@@ -1168,6 +1407,7 @@
         $('rank-context').textContent = r.last ? `${r.history.length.toLocaleString()} observations · ${state.history === 'all' ? 'Full Historical Sample' : 'Trailing 10-Year Sample'}` : '';
         $('description').textContent = s.note;
         $('provenance').innerHTML = `
+      <p>${sourceBadge(s)} · ${escape(formatTimestamp(s.retrievedAt))} retrieved / verified</p>
       <p><strong>Provider:</strong> ${escape(s.provider || DATA.source)} · ${escape(s.seriesId || s.sheet)}</p>
       <p><strong>Transform:</strong> ${escape(s.transform)} · <strong>Unit:</strong> ${escape(s.unit)}</p>
       ${r.last ? `<p><strong>Raw Value:</strong> ${number(r.last[3], 4)} (${r.last[0]})</p>` : ''}
@@ -1183,6 +1423,8 @@
         updateAllTimestamps();
         if (!result)
             return;
+        if (state.view === 'accuracy')
+            renderAnalytics();
         const rows = result.predictions.map(p => {
             const s = DATA.series.find(x => x.id === p.id);
             if (!s)
@@ -1250,12 +1492,66 @@
     // -------------------------------------------------------------------------
     let calendarData = null;
     const eventResearchCache = new Map();
+    async function renderAccuracy() {
+        const container = $('accuracy-content');
+        if (!container)
+            return;
+        try {
+            const result = window.electronAPI
+                ? await window.electronAPI.getAccuracy()
+                : await (await fetch('/api/accuracy')).json();
+            if (result.error)
+                throw new Error(result.error);
+            const metric = (v, unit) => v === null || v === undefined ? '—' : `${number(v, 3)} ${escape(unit || '')}`;
+            const pending = result.events.filter(r => r.actual === null && Date.parse(r.scheduledAt) <= Date.now());
+            container.innerHTML = `
+        <p>${result.scored} scored · ${result.pending} pending. The first prediction completed before each release is frozen; re-analysis cannot overwrite it.</p>
+        <p class="accuracy-note">Actuals are first recorded values from the calendar provider or your source entry, not guaranteed first-release vintages. AI post-mortems are excluded. Bias = prediction minus actual. Comparisons with consensus use the same releases.</p>
+        ${result.groups.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Release</th><th>Scored</th><th>Mean absolute error</th><th>Bias</th><th>AI / consensus MAE (paired)</th></tr></thead><tbody>${result.groups.map(g => `<tr><td>${escape(g.title)}</td><td>${g.count}</td><td>${metric(g.mae, g.unit)}</td><td>${metric(g.bias, g.unit)}</td><td>${metric(g.pairedModelMae, g.unit)} / ${metric(g.consensusMae, g.unit)} (${g.consensusCount})</td></tr>`).join('')}</tbody></table></div>` : '<p>No scored predictions yet. New numeric pre-release predictions will appear here.</p>'}
+        ${result.events.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Release / scheduled</th><th>Frozen prediction</th><th>Consensus</th><th>Actual / source</th><th>Absolute error</th></tr></thead><tbody>${result.events.map(r => `<tr><td>${escape(r.title)}<br><small>${escape(formatTimestamp(r.scheduledAt))}</small></td><td>${escape(r.prediction)}<br><small>${escape(formatTimestamp(r.predictedAt))} · ${r.groundingStatus === 'grounded' ? 'Search-grounded' : 'Unverified'}</small></td><td>${escape(r.consensus || '—')}</td><td>${r.actual === null ? 'Pending' : `${escape(r.actual)}<br><a href="${escape(r.actualSource)}" target="_blank" rel="noopener noreferrer">${escape(r.actualSourceKind)}</a>`}</td><td>${metric(r.absoluteError, r.errorUnit)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${pending.length ? `<form id="accuracy-form" class="accuracy-form"><label>Released event<select id="accuracy-event" required>${pending.map(r => `<option value="${escape(r.eventId)}">${escape(r.title)} · ${escape(formatTimestamp(r.scheduledAt))}</option>`).join('')}</select></label><label>Actual with unit<input id="accuracy-actual" placeholder="e.g. 150K or 0.3%" maxlength="100" required></label><label>Release source URL<input id="accuracy-source" type="url" placeholder="https://…" maxlength="2000" required></label><button class="btn-secondary" type="submit">Record actual</button><p class="accuracy-note">Check the release and units carefully. This freezes the first-recorded actual.</p></form>` : ''}
+      `;
+            const form = $('accuracy-form');
+            if (form)
+                form.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const button = form.querySelector('button');
+                    button.disabled = true;
+                    try {
+                        const eventId = $('accuracy-event').value;
+                        const actual = $('accuracy-actual').value;
+                        const sourceUrl = $('accuracy-source').value;
+                        let saved;
+                        if (window.electronAPI)
+                            saved = await window.electronAPI.recordActual(eventId, actual, sourceUrl);
+                        else {
+                            const status = await (await fetch('/api/status')).json();
+                            saved = await (await fetch('/api/accuracy/actual', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': status.csrf }, body: JSON.stringify({ eventId, actual, sourceUrl }) })).json();
+                        }
+                        if (saved.error)
+                            throw new Error(saved.error);
+                        showToast('Actual recorded. Accuracy updated.', 'success');
+                        await renderAccuracy();
+                    }
+                    catch (err) {
+                        showToast(err.message, 'error');
+                    }
+                    finally {
+                        button.disabled = false;
+                    }
+                });
+        }
+        catch (err) {
+            container.textContent = `Accuracy tracker unavailable: ${err.message}`;
+        }
+    }
     async function renderCalendar() {
+        renderAccuracy();
         const tbody = $('calendar-rows');
         if (!tbody)
             return;
         if (!calendarData) {
-            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 30px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Fetching economic calendar from Forex Factory...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 30px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Fetching economic calendar from Forex Factory...</td></tr>';
             if (typeof lucide !== 'undefined') {
                 try {
                     lucide.createIcons();
@@ -1273,13 +1569,16 @@
                 }
             }
             catch (err) {
-                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(err.message)}</td></tr>`;
+                calendarData = { error: err.message };
+                renderDailyBriefing();
+                tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(err.message)}</td></tr>`;
                 return;
             }
             updateAllTimestamps();
+            renderDailyBriefing();
         }
         if (calendarData.error) {
-            tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(calendarData.error)}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(calendarData.error)}</td></tr>`;
             return;
         }
         let events = calendarData.events || [];
@@ -1333,7 +1632,7 @@
             events = events.filter(ev => ev.title.toLowerCase().includes(q) || ev.impact.toLowerCase().includes(q));
         }
         if (!events.length) {
-            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 30px;">No scheduled upcoming events matching current filters.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 30px;">No scheduled upcoming events matching current filters.</td></tr>';
             return;
         }
         const html = events.map(ev => {
@@ -1372,12 +1671,13 @@
             <a href="${escape(ev.sourceUrl)}" target="_blank" class="cal-event-title">${escape(ev.title)}</a>
             <div class="cal-event-meta">
               <span class="cal-currency-tag">${escape(ev.currency || 'USD')}</span>
-              <span class="cal-event-id">ID: ${escape(ev.id.slice(0, 8))}</span>
             </div>
           </td>
           <td class="cal-cell-impact"><span class="${impactClass}">${escape(ev.impact)}</span></td>
           <td class="cal-cell-mono cal-cell-prev">${escape(ev.previous || '—')}</td>
           <td class="cal-cell-mono cal-cell-forecast">${escape(ev.consensus || '—')}</td>
+          <td class="cal-cell-mono">${escape(ev.actual || '—')}</td>
+          <td class="cal-cell-mono">${escape(calendarSurprise(ev.actual, ev.consensus))}</td>
           <td id="pred-cell-${ev.id}" class="cal-cell-pred">
             <span class="cal-empty-dash">—</span>
           </td>
@@ -1445,6 +1745,7 @@
             if (res.error)
                 throw new Error(res.error);
             updateResearchCell(eventId, res, true);
+            renderAccuracy();
             showToast(isPast ? 'Post-release error analysis completed' : 'Intelligent analysis completed', 'success', 'Intelligent Engine');
         }
         catch (err) {
@@ -1598,15 +1899,23 @@
     function extractActualValue(r) {
         if (!r)
             return '';
-        if (r.actualValue && typeof r.actualValue === 'string')
-            return r.actualValue.trim();
+        const numericValue = (value) => {
+            const token = value.trim().replace(/^[*`"']+/, '').match(/^([+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|[KkMmBbTt])?)(?=\s|$|[.,;(])/);
+            return token ? token[1].trim() : '';
+        };
+        if (typeof r.actualValue === 'string') {
+            const value = numericValue(r.actualValue);
+            if (value)
+                return value;
+        }
         if (Array.isArray(r.blocks)) {
             for (const b of r.blocks) {
                 if (b && b.kind === 'paragraph' && b.text) {
-                    const m = b.text.match(/(?:Official Actual Value|Actual Released Value|Actual Value|Actual Result)\s*:\s*([^\n*]+)/i);
+                    const m = b.text.match(/(?:Official Actual Value|Actual Released Value|Actual Value|Actual Result)[*]*\s*:\s*([^\n]+)/i);
                     if (m && m[1]) {
-                        const token = m[1].trim().match(/^([+-]?\d+(?:\.\d+)?\s*(?:%|[KkMmBbTt]|B|M|K)?)/);
-                        return token ? token[1].trim() : m[1].trim().slice(0, 35);
+                        const value = numericValue(m[1]);
+                        if (value)
+                            return value;
                     }
                 }
             }
@@ -1713,6 +2022,9 @@
                 predCell.innerHTML = '<span class="cal-empty-dash">—</span>';
             }
         }
+        if (predCell && isPostRelease && !actualVal) {
+            predCell.insertAdjacentHTML('beforeend', '<small class="cal-actual-pending">ACT: Pending verification</small>');
+        }
         // 2. Update Gold (XAU) Direction column
         if (goldCell) {
             if (goldDir) {
@@ -1737,6 +2049,8 @@
                 goldCell.innerHTML = '<span class="cal-empty-dash">—</span>';
             }
         }
+        if (predCell && r.groundingStatus !== 'grounded')
+            predCell.insertAdjacentHTML('beforeend', '<small style="display:block;color:var(--text-muted)">Unverified analysis</small>');
         // 3. Update Action button column
         if (cell) {
             if (isPostRelease) {
@@ -1795,15 +2109,14 @@
         const isPostRelease = !!(r && (r.isPostRelease || actualVal));
         const isGoldBull = /bullish|up/i.test(goldDir);
         const isGoldBear = /bearish|down/i.test(goldDir);
-        const goldColor = isGoldBull ? 'var(--bullish)' : isGoldBear ? 'var(--bearish)' : 'var(--text-muted)';
         const goldIcon = isGoldBull ? 'trending-up' : isGoldBear ? 'trending-down' : 'minus';
         const titleEl = $('modal-event-title');
         const metaEl = $('modal-event-meta');
         if (titleEl)
             titleEl.textContent = ev ? ev.title : 'Economic Event Analysis';
         if (metaEl) {
-            const dateStr = ev ? (ev.date ? new Date(ev.date).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) : ev.dateET) : '';
-            metaEl.textContent = `${ev ? (ev.currency || 'USD') + ' · ' : ''}${dateStr} · Event ID: ${eventId.slice(0, 8)}`;
+            const dateStr = ev ? (ev.date ? new Date(ev.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ev.dateET) : '';
+            metaEl.textContent = `${ev ? (ev.currency || 'USD') + ' · ' : ''}${dateStr}`;
         }
         const metricsEl = $('modal-metrics-bar');
         if (metricsEl) {
@@ -1824,7 +2137,7 @@
             <div class="metric-val text-highlight">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
           <div class="modal-metric-box highlight-cyan">
-            <div class="metric-label text-cyan">Intelligent Pred</div>
+            <div class="metric-label text-cyan">AI estimate</div>
             <div class="metric-val text-cyan">${escape(predValue || '—')}</div>
           </div>
           <div class="modal-metric-box highlight-act">
@@ -1856,7 +2169,7 @@
             <div class="metric-val text-highlight">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
           <div class="modal-metric-box highlight-cyan">
-            <div class="metric-label text-cyan">Intelligent Pred</div>
+            <div class="metric-label text-cyan">AI estimate</div>
             <div class="metric-val text-cyan">
               <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
               <span>${escape(predValue || 'Pending')}</span>
@@ -1906,7 +2219,7 @@
         `;
             }
             if (r && Array.isArray(r.blocks) && r.blocks.length > 0) {
-                let sectionsHtml = topHeroBanner;
+                let sectionsHtml = topHeroBanner + `<div class="analysis-section-card"><p>${escape(r.evidenceWarning || (r.groundingStatus === 'grounded' ? 'Search-grounded references are attached only where the provider returned source support. Other claims remain unverified.' : 'Source support is unavailable. Treat this report as unverified analysis.'))}</p></div>`;
                 let currentSectionTitle = '';
                 let currentSectionIcon = 'info';
                 let currentParagraphs = [];
@@ -1930,7 +2243,7 @@
                             if (isSourceSection) {
                                 formattedText = formattedText.replace(/^[•\-*]\s*\*\*([^*]+)\*\*:\s*/i, '<span class="citation-agency-badge" style="margin-right: 6px;">$1</span> ');
                             }
-                            const cits = Array.isArray(p.citations) && p.citations.length > 0 && !isSourceSection
+                            const cits = r.evidenceVersion === 1 && r.groundingStatus === 'grounded' && Array.isArray(p.citations) && p.citations.length > 0
                                 ? ` <span class="citation-inline-badge">${p.citations.map(c => `[${c}]`).join(' ')}</span>`
                                 : '';
                             return `<p style="margin-bottom: ${isSourceSection ? '8px' : '10px'};">${formattedText}${cits}</p>`;
@@ -2008,13 +2321,13 @@
             <div class="analysis-section-card">
               <div class="section-title">
                 <i data-lucide="shield-check" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i>
-                <span>Authoritative Sources & Official Data Citations (${r.sources.length})</span>
+                <span>Search-grounded References (${r.sources.length})</span>
               </div>
               <div style="display: flex; flex-direction: column; gap: 8px;">
                 ${r.sources.map((s) => `
-                  <a href="${escape(s.url)}" target="_blank" class="analysis-citation-link">
+                  <a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer" class="analysis-citation-link">
                     <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
-                      <span class="citation-agency-badge">${escape(s.category || s.agency || 'Official Source')}</span>
+                      <span class="citation-agency-badge">[${escape(s.id)}] ${escape(s.agency || 'Search source')}</span>
                       <span style="font-weight: 600; color: var(--text-highlight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escape(s.title || s.url)}</span>
                     </div>
                     <i data-lucide="external-link" style="width: 12px; height: 12px; flex-shrink: 0; color: var(--accent-cyan); margin-left: 8px;"></i>
@@ -2023,6 +2336,9 @@
               </div>
             </div>
           `;
+                }
+                if (Array.isArray(r.backgroundSources) && r.backgroundSources.length) {
+                    sectionsHtml += `<div class="analysis-section-card"><div class="section-title">Background reading · not verified claim support</div>${r.backgroundSources.filter(s => /^https:\/\//i.test(s.url)).map(s => `<p><a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.title || s.url)}</a></p>`).join('')}</div>`;
                 }
                 bodyEl.innerHTML = sectionsHtml || '<p style="color: var(--text-muted);">No detailed report returned.</p>';
             }
@@ -2043,7 +2359,7 @@
         }
         const modelEl = $('modal-model-name');
         if (modelEl)
-            modelEl.textContent = 'Engine: Intelligent Engine';
+            modelEl.textContent = 'AI research';
         const reanalyzeBtn = $('modal-reanalyze-btn');
         if (reanalyzeBtn) {
             reanalyzeBtn.innerHTML = `<i data-lucide="refresh-cw" style="width: 11px; height: 11px;"></i> ${isPast ? 'Re-run Post-Mortem' : 'Re-run Analysis'}`;
@@ -2121,7 +2437,7 @@
                 renderPlaybooks(state.playbookRegime === 'actual' ? calc.regimeId : state.playbookRegime);
             });
         });
-        // Exogenous FX Rate Shift Slider
+        // Gold policy-rate scenario slider
         const exoSlider = $('exo-spread-slider');
         const exoVal = $('exo-spread-val');
         const exoReset = $('exo-reset-btn');
@@ -2138,7 +2454,7 @@
                 exoSlider.value = 0;
                 exoVal.textContent = '0 bps';
                 renderExogenous();
-                showToast('Spread shift reset to baseline', 'refresh-cw');
+                showToast('Policy-rate scenario reset', 'refresh-cw');
             });
         }
         // Observatory Filters & Search
@@ -2204,6 +2520,9 @@
             state.calSearch = e.target.value;
             renderCalendar();
         });
+        $('refresh-workspace').addEventListener('click', renderWorkspace);
+        $('ta-journal').addEventListener('click', () => { pendingJournalSnapshot = terminalInsights.technical?.snapshotId || ''; switchView('workspace'); });
+        $('refresh-analytics').addEventListener('click', renderAnalytics);
         $('refresh-calendar').addEventListener('click', () => {
             calendarData = null;
             renderCalendar();
@@ -2307,11 +2626,246 @@
         const reason = event.reason?.message || (typeof event.reason === 'string' ? event.reason : 'Async operation rejected');
         showToast(reason, 'error', 'Promise Rejection');
     });
+    function initTechnicalAnalysis() {
+        let candles = [];
+        let analysis = null;
+        let busy = false;
+        let revision = 0;
+        let live = true;
+        let fetching = false;
+        let timer = null;
+        let closedCandles = [];
+        let feedStale = false;
+        let visibleCandles = 180;
+        let candleOffset = 0;
+        let priceOffset = 0;
+        let drag = null;
+        const chart = $('ta-chart');
+        function resetChart() {
+            visibleCandles = 180;
+            candleOffset = 0;
+            priceOffset = 0;
+            draw();
+        }
+        function zoomChart(factor) {
+            visibleCandles = Math.max(20, Math.min(Math.max(20, candles.length), Math.round(visibleCandles * factor)));
+            draw();
+        }
+        $('ta-zoom-in').addEventListener('click', () => zoomChart(0.8));
+        $('ta-zoom-out').addEventListener('click', () => zoomChart(1.25));
+        $('ta-reset-chart').addEventListener('click', resetChart);
+        chart.addEventListener('pointerdown', event => {
+            if (!candles.length || event.button !== 0)
+                return;
+            const svg = chart.querySelector('svg');
+            if (!svg)
+                return;
+            const bounds = svg.getBoundingClientRect();
+            drag = { id: event.pointerId, x: event.clientX, y: event.clientY, offset: candleOffset, price: priceOffset, width: bounds.width, height: bounds.height };
+            chart.setPointerCapture(event.pointerId);
+            chart.classList.add('is-dragging');
+            event.preventDefault();
+        });
+        chart.addEventListener('pointermove', event => {
+            if (!drag || event.pointerId !== drag.id)
+                return;
+            candleOffset = Math.max(0, Math.min(Math.max(0, candles.length - visibleCandles), drag.offset + Math.round((event.clientX - drag.x) / (drag.width * 975 / 1100) * Math.min(visibleCandles, candles.length))));
+            priceOffset = drag.price + (event.clientY - drag.y) / (drag.height * 366 / 440);
+            draw();
+        });
+        function endDrag(event) {
+            if (!drag || event.pointerId !== drag.id)
+                return;
+            drag = null;
+            chart.classList.remove('is-dragging');
+            if (chart.hasPointerCapture(event.pointerId))
+                chart.releasePointerCapture(event.pointerId);
+        }
+        chart.addEventListener('pointerup', endDrag);
+        chart.addEventListener('pointercancel', endDrag);
+        chart.addEventListener('lostpointercapture', endDrag);
+        chart.addEventListener('wheel', event => {
+            if (!candles.length)
+                return;
+            event.preventDefault();
+            zoomChart(event.deltaY < 0 ? 0.8 : 1.25);
+        }, { passive: false });
+        chart.addEventListener('keydown', event => {
+            if (!candles.length)
+                return;
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                candleOffset += (event.key === 'ArrowLeft' ? 1 : -1) * Math.max(1, Math.round(visibleCandles / 10));
+                draw();
+            }
+            else if (event.key === '+' || event.key === '=')
+                zoomChart(0.8);
+            else if (event.key === '-')
+                zoomChart(1.25);
+            else if (event.key === 'Home')
+                resetChart();
+            else
+                return;
+            event.preventDefault();
+        });
+        async function requestTechnical(path, payload, desktopMethod) {
+            if (window.electronAPI?.[desktopMethod])
+                return window.electronAPI[desktopMethod](path === '/api/gold-market-data' ? payload.timeframe : payload);
+            const status = await (await fetch('/api/status')).json();
+            return (await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': status.csrf }, body: JSON.stringify(payload) })).json();
+        }
+        async function refreshGold() {
+            if (!live || fetching)
+                return;
+            fetching = true;
+            const requestedRevision = revision;
+            try {
+                const result = await requestTechnical('/api/gold-market-data', { timeframe: $('ta-timeframe').value }, 'getGoldMarketData');
+                if (!live || requestedRevision !== revision)
+                    return;
+                if (result.error)
+                    throw new Error(result.error);
+                const market = result.market;
+                terminalInsights.gold = market;
+                if (state.view === 'exogenous')
+                    renderExogenous();
+                feedStale = market.stale;
+                candles = market.candles;
+                closedCandles = market.closedCandles;
+                draw();
+                $('ta-analyze').disabled = busy || market.stale;
+                $('ta-feed-badge').textContent = market.stale ? 'Stale' : 'Connected';
+                $('ta-feed-badge').dataset.state = market.stale ? 'stale' : 'live';
+                $('ta-feed-status').textContent = `Latest candle ${new Date(market.asOf).toLocaleString()} · refreshes every minute`;
+                $('ta-feed-status').title = `${market.provider}. ${market.note || ''} Checked ${market.fetchedAt}`;
+                renderDailyBriefing();
+                if (!analysis && !busy)
+                    $('ta-status').textContent = market.stale ? 'Waiting for fresh candles. The market may be closed.' : 'Ready to analyze market structure and POI zones.';
+            }
+            catch (err) {
+                if (live && requestedRevision === revision) {
+                    feedStale = true;
+                    if (terminalInsights.gold)
+                        terminalInsights.gold.stale = true;
+                    if (state.view === 'exogenous')
+                        renderExogenous();
+                    renderDailyBriefing();
+                    $('ta-analyze').disabled = true;
+                    $('ta-feed-badge').textContent = 'Unavailable';
+                    $('ta-feed-badge').dataset.state = 'stale';
+                    $('ta-feed-status').textContent = `Feed unavailable: ${err.message} Retrying automatically in one minute. Last received candles are retained.`;
+                }
+            }
+            finally {
+                fetching = false;
+                if (live)
+                    timer = setTimeout(refreshGold, requestedRevision !== revision ? 0 : 60000);
+            }
+        }
+        function draw() {
+            if (!candles.length)
+                return;
+            candleOffset = Math.max(0, Math.min(candleOffset, Math.max(0, candles.length - visibleCandles)));
+            const end = candles.length - candleOffset;
+            const shown = candles.slice(Math.max(0, end - visibleCandles), end);
+            const zones = analysis?.zones || [];
+            const width = 1100, height = 440, left = 20, right = 105, top = 32, bottom = 42;
+            const low = Math.min(...shown.map(c => c.low), ...zones.map(z => z.low));
+            const high = Math.max(...shown.map(c => c.high), ...zones.map(z => z.high));
+            const pad = Math.max((high - low) * 0.08, 1);
+            const shift = priceOffset * (high - low + pad * 2);
+            const y = value => top + (high + pad + shift - value) / (high - low + pad * 2) * (height - top - bottom);
+            const step = (width - left - right) / shown.length;
+            let svg = '<defs><clipPath id="ta-plot-clip"><rect x="20" y="32" width="975" height="366"/></clipPath></defs>';
+            for (let i = 0; i <= 5; i++) {
+                const price = low - pad + shift + (high - low + pad * 2) * i / 5;
+                svg += `<line x1="${left}" x2="${width - right}" y1="${y(price)}" y2="${y(price)}" stroke="var(--border)"/><text x="${width - right + 8}" y="${y(price) + 4}" fill="var(--text-muted)" font-size="11">${number(price)}</text>`;
+            }
+            svg += '<g clip-path="url(#ta-plot-clip)">';
+            for (const [i, z] of zones.entries()) {
+                const color = ['support', 'demand'].includes(z.type) ? 'var(--bullish)' : ['resistance', 'supply'].includes(z.type) ? 'var(--bearish)' : 'var(--accent-cyan)';
+                svg += `<g><title>${escape(z.label)}: ${number(z.low)}–${number(z.high)}. ${escape(z.reason)}</title><rect x="${left}" y="${y(z.high)}" width="${width - left - right}" height="${Math.max(2, y(z.low) - y(z.high))}" fill="${color}" fill-opacity="0.12" stroke="${color}" stroke-dasharray="4 3"/><text x="${left + 6}" y="${top + 12 + i * 15}" fill="${color}" font-size="11">${i + 1}. ${escape(z.label)} · ${number(z.low)}–${number(z.high)}</text></g>`;
+            }
+            shown.forEach((c, i) => {
+                const x = left + step * (i + 0.5), color = c.close >= c.open ? 'var(--bullish)' : 'var(--bearish)';
+                svg += `<g><title>${escape(c.time)} · O ${c.open} H ${c.high} L ${c.low} C ${c.close}</title><line x1="${x}" x2="${x}" y1="${y(c.high)}" y2="${y(c.low)}" stroke="${color}"/><rect x="${x - step * 0.3}" y="${y(Math.max(c.open, c.close))}" width="${Math.max(1, step * 0.6)}" height="${Math.max(1, Math.abs(y(c.open) - y(c.close)))}" fill="${color}"/></g>`;
+            });
+            svg += `</g><text x="${left}" y="${height - 12}" fill="var(--text-muted)" font-size="11">${escape(shown[0].time)} UTC</text><text x="${width - right}" y="${height - 12}" text-anchor="end" fill="var(--text-muted)" font-size="11">${escape(shown[shown.length - 1].time)} · USD / oz</text>`;
+            $('ta-chart').innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gold candles with AI points of interest">${svg}</svg>`;
+        }
+        function clearAnalysis() {
+            revision++;
+            analysis = null;
+            terminalInsights.technical = null;
+            $('ta-journal').disabled = true;
+            $('ta-analysis').innerHTML = '<div class="ta-insights-empty">Structure, bias, and POI zones will appear after analysis.</div>';
+            draw();
+        }
+        $('ta-timeframe').addEventListener('change', () => {
+            clearAnalysis();
+            resetChart();
+            clearTimeout(timer);
+            candles = [];
+            closedCandles = [];
+            feedStale = true;
+            $('ta-analyze').disabled = true;
+            $('ta-chart').innerHTML = '<div class="ta-empty">Loading the selected timeframe…</div>';
+            $('ta-feed-badge').textContent = 'Connecting';
+            $('ta-feed-badge').dataset.state = 'offline';
+            $('ta-feed-status').textContent = 'Loading gold candles…';
+            $('ta-status').textContent = 'Waiting for market data…';
+            terminalInsights.gold = null;
+            renderDailyBriefing();
+            refreshGold();
+        });
+        $('ta-analyze').addEventListener('click', async () => {
+            if (busy || !live || !candles.length || feedStale)
+                return;
+            busy = true;
+            const currentRevision = revision;
+            const button = $('ta-analyze');
+            button.disabled = true;
+            button.textContent = 'Analyzing gold…';
+            $('ta-status').textContent = 'Finding market structure and points of interest…';
+            try {
+                const payload = { candles: closedCandles, timeframe: $('ta-timeframe').value };
+                let result;
+                if (window.electronAPI?.analyzeTechnical)
+                    result = await window.electronAPI.analyzeTechnical(payload);
+                else {
+                    const status = await (await fetch('/api/status')).json();
+                    result = await (await fetch('/api/technical-analysis', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': status.csrf }, body: JSON.stringify(payload) })).json();
+                }
+                if (result.error)
+                    throw new Error(result.error);
+                if (revision !== currentRevision)
+                    return;
+                analysis = result.analysis;
+                terminalInsights.technical = analysis;
+                $('ta-journal').disabled = !analysis.snapshotId;
+                renderDailyBriefing();
+                draw();
+                $('ta-status').textContent = `${analysis.bias.toUpperCase()} · ${analysis.timeframe} · ${analysis.zones.length} POI zones`;
+                const contextHtml = `<p class="ta-muted">Calculated structure: ${escape(analysis.structure.bias)} · ATR(14): ${number(analysis.structure.atr14)} · ${analysis.structure.gapCount} candle gaps</p><p class="ta-muted">${analysis.higherTimeframes.map(context => context.unavailable ? `${escape(context.timeframe)}: unavailable — ${escape(context.unavailable)}` : `${escape(context.timeframe)}: ${escape(context.bias)} (through ${escape(context.asOf)})`).join('<br>')}</p>`;
+                $('ta-analysis').innerHTML = `<p>${escape(analysis.summary)}</p>${contextHtml}<div class="ta-zones">${analysis.zones.map((z, i) => `<article class="ta-zone"><h3>${i + 1}. ${escape(z.label)}</h3><p>${escape(z.type.replace(/_/g, ' '))} · ${number(z.low)}–${number(z.high)}<br>${escape(z.invalidationRule)} · Confidence: ${escape(z.confidence)}</p><p>${escape(z.reason)}</p><p class="ta-muted">Created: ${escape(z.createdAt)}<br>Confirmed: ${escape(z.confirmedAt)} · Later touches: ${z.touches}<br>Source candles: ${z.sourceCandles.map(escape).join(', ')}</p></article>`).join('')}</div><p class="ta-muted">Analysis uses candles through ${escape(analysis.asOf)}. Drag the chart to explore candles; use zoom controls to adjust the view. Confidence describes the strength of the setup, not a measured win rate.</p>`;
+            }
+            catch (err) {
+                if (revision === currentRevision)
+                    $('ta-status').textContent = err.message;
+            }
+            finally {
+                busy = false;
+                button.disabled = !live || !candles.length || feedStale;
+                button.textContent = 'Analyze & mark POI';
+            }
+        });
+        refreshGold();
+    }
     // -------------------------------------------------------------------------
     // INITIALIZATION
     // -------------------------------------------------------------------------
     initTheme();
     initNavigation();
+    initTechnicalAnalysis();
     setupEventListeners();
     // Initialize Views
     renderCalendar();
@@ -2320,6 +2874,7 @@
     renderRows();
     renderDetail();
     connectService();
+    loadWorkspace();
     updateAllTimestamps();
     // Expose global for debugging and external integrations
     window.showToast = showToast;
@@ -2329,6 +2884,8 @@
         computeMacroCalculations,
         setTheme,
         switchView,
-        showToast
+        showToast,
+        calendarSurprise,
+        scoreContribution
     };
 })();

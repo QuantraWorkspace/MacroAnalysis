@@ -30,6 +30,7 @@ def build_archive():
         assert all(n == 1 for n in counts.values()), f'Duplicate dates in {sheet}'
         extracted[sheet] = (sorted(entries), skipped)
     
+    wb.close()
     series = []
     for sid, group, name, sheet, transform, unit, decimals, url, note in SPECS:
         rows, skipped = extracted[sheet]
@@ -78,21 +79,19 @@ if __name__ == "__main__":
     except Exception:
         db_current = None
 
-    archive = build_archive()
-    try:
-        from database import save_macro_snapshot, checkpoint_db
-        save_macro_snapshot('archive', archive)
-        checkpoint_db()
-    except Exception:
-        pass
-
-    if "--archive" in sys.argv or not db_current:
-        current_file = OUT / "current.json"
-        if "--archive" not in sys.argv and current_file.exists():
-            payload = json.loads(current_file.read_text())
-        else:
-            payload = archive
-    else:
+    if "--archive" in sys.argv:
+        payload = build_archive()
+    elif db_current:
         payload = db_current
+    else:
+        current_file = OUT / "current.json"
+        payload = json.loads(current_file.read_text()) if current_file.exists() else build_archive()
+
+    if payload.get("mode") == "archive":
+        try:
+            save_macro_snapshot('archive', payload)
+            checkpoint_db()
+        except Exception:
+            pass
 
     render(payload)

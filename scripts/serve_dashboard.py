@@ -49,6 +49,25 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         if path in ('/','/index.html'):
             return self.reply((OUT/'index.html').read_bytes(),mime='text/html; charset=utf-8')
+        if path=='/api/workspace':
+            from workspace import read
+            try: return self.reply(read())
+            except (ValueError, OSError): return self.reply({'error':'Workspace could not be read.'}, 503)
+        if path=='/api/calendar':
+            from economic_calendar import calendar
+            try:
+                return self.reply(calendar())
+            except ValueError as error:
+                return self.reply({'error': str(error)}, 503)
+        if path=='/api/analytics':
+            from app_accuracy import report
+            try:
+                return self.reply(report(current()))
+            except (ValueError, OSError):
+                return self.reply({'error': 'Accuracy dashboard could not read saved outcomes.'}, 503)
+        if path=='/api/accuracy':
+            from accuracy import report
+            return self.reply(report())
         if path=='/api/status':
             try:
                 c=config()
@@ -93,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'error':'Request origin or session token rejected'},403)
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if not 0<=length<=4096:
+            if not 0<=length<=(200000 if urlsplit(self.path).path == '/api/technical-analysis' else 20000 if urlsplit(self.path).path == '/api/workspace' else 4096):
                 return self.reply({'error':'Request too large'},413)
             body=json.loads(self.rfile.read(length) or b'{}')
             if not isinstance(body,dict):
@@ -101,6 +120,34 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,TypeError):
             return self.reply({'error':'Invalid JSON request'},400)
         path=urlsplit(self.path).path
+        if path=='/api/workspace':
+            from workspace import write
+            try: return self.reply(write(body, [s['id'] for s in current()['series']]))
+            except ValueError as error: return self.reply({'error':str(error)}, 400)
+            except OSError: return self.reply({'error':'Workspace could not be saved.'}, 503)
+        if path=='/api/gold-market-data':
+            from gold_market_data import fetch_gold
+            try:
+                return self.reply({'market': fetch_gold(body.get('timeframe'))})
+            except ValueError as error:
+                return self.reply({'error': str(error)}, 400)
+        if path=='/api/technical-analysis':
+            from technical_analysis import analyze
+            if not LOCK.acquire(blocking=False):
+                return self.reply({'error': 'Another analysis or refresh is running.'}, 409)
+            try:
+                return self.reply({'analysis': analyze(body)})
+            except ValueError as error:
+                return self.reply({'error': str(error)}, 400)
+            finally:
+                LOCK.release()
+        if path=='/api/accuracy/actual':
+            from accuracy import record_actual, report
+            try:
+                record_actual(body.get('eventId'), body.get('actual', ''), body.get('sourceUrl', ''))
+                return self.reply(report())
+            except (ValueError, TypeError) as error:
+                return self.reply({'error': str(error)}, 400)
         if path not in ('/api/refresh','/api/forecast'):
             return self.reply({'error':'Not found'},404)
         if not LOCK.acquire(blocking=False):

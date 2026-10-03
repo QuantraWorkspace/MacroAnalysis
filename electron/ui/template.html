@@ -7,9 +7,9 @@
   <link rel="stylesheet" href="./vendor/toastify.css">
   <style>/*__STYLE__*/</style>
   <script src="./vendor/toastify.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
 </head>
 <body>
+  <script>if (window.electronAPI) document.body.classList.add("desktop-app");</script>
 
   <!-- Masthead Navigation & Desktop Control Bar -->
   <header class="masthead">
@@ -26,54 +26,77 @@
 
     <!-- Segmented Navigation Tabs -->
     <nav class="nav-tabs" aria-label="Terminal Views">
-      <button class="nav-tab-btn active" data-view="calendar" id="tab-calendar" title="Economic Calendar">
-        <span>Economic Calendar</span>
+      <button class="nav-tab-btn active" data-view="calendar" id="tab-calendar" aria-current="page" title="Economic Calendar">
+        <span>Calendar</span>
       </button>
       <button class="nav-tab-btn" data-view="cockpit" id="tab-cockpit" title="Trader Cockpit">
-        <span>Trader Cockpit</span>
+        <span>Overview</span>
       </button>
-      <button class="nav-tab-btn" data-view="exogenous" id="tab-exogenous" title="Exogenous FX">
-        <span>Exogenous FX</span>
+      <button class="nav-tab-btn" data-view="exogenous" id="tab-exogenous" title="XAU/USD relative value">
+        <span>XAU/USD value</span>
       </button>
       <button class="nav-tab-btn" data-view="observatory" id="tab-observatory" title="Indicator Monitor">
-        <span>Indicator Monitor</span>
+        <span>Indicators</span>
       </button>
+      <button class="nav-tab-btn" data-view="technical" id="tab-technical" title="Gold technical analysis"><span>Technical analysis</span></button>
+      <button class="nav-tab-btn" data-view="accuracy" id="tab-accuracy" title="Accuracy dashboard"><span>Accuracy</span></button>
+      <button class="nav-tab-btn" data-view="workspace" id="tab-workspace" title="Watchlist and paper journal"><span>My workspace</span></button>
     </nav>
 
     <!-- Masthead Right Actions & World Clocks -->
     <div class="masthead-actions">
-      <!-- Live World Clocks -->
-      <div class="world-clocks" id="world-clocks" title="Financial Centers Live Times">
-        <div class="clock-item"><strong>UTC</strong> <span class="time-val" id="clock-utc">--:--</span></div>
-        <div class="clock-item"><strong>NY</strong> <span class="time-val" id="clock-ny">--:--</span></div>
-        <div class="clock-item"><strong>LON</strong> <span class="time-val" id="clock-lon">--:--</span></div>
-      </div>
-
-
-
-      <!-- Global Macro Last Updated Badge -->
-      <div class="last-updated-badge" id="masthead-last-updated" title="Global Macro Observations Last Updated">
-        <span class="pulse-dot"></span>
-        <span class="update-label">Data Synced:</span>
-        <span class="update-val" id="masthead-updated-val">--</span>
-      </div>
-
       <!-- Quick Actions -->
       <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
-        <i data-lucide="refresh-cw" id="refresh-icon" style="width: 13px; height: 13px;"></i>
+        <svg id="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg>
         <span>Refresh</span>
       </button>
 
-      <button id="theme-toggle" class="btn-icon" title="Toggle Dark / Light Theme (Hotkey: T)">
-        <i data-lucide="sun" id="theme-icon" style="width: 15px; height: 15px;"></i>
+      <button id="theme-toggle" aria-label="Toggle color theme" class="btn-icon" title="Toggle Dark / Light Theme (Hotkey: T)">
+        <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
       </button>
-      <button id="shortcuts-btn" class="btn-icon" title="Keyboard Shortcuts (?)">
-        <i data-lucide="help-circle" style="width: 15px; height: 15px;"></i>
+      <button id="shortcuts-btn" aria-label="Keyboard shortcuts" class="btn-icon" title="Keyboard Shortcuts (?)">
+        <span aria-hidden="true" class="shortcut-symbol">?</span>
       </button>
     </div>
   </header>
 
+  <div class="terminal-statusbar" aria-label="Data and market clocks">
+    <div class="last-updated-badge" id="masthead-last-updated" title="Latest saved macro observations">
+      <span class="update-label">Macro data</span>
+      <span class="update-val" id="masthead-updated-val">--</span>
+    </div>
+    <div class="world-clocks" id="world-clocks" title="Financial center times">
+      <div class="clock-item"><strong>UTC</strong><span class="time-val" id="clock-utc">--:--</span></div>
+      <div class="clock-item"><strong>New York</strong><span class="time-val" id="clock-ny">--:--</span></div>
+      <div class="clock-item"><strong>London</strong><span class="time-val" id="clock-lon">--:--</span></div>
+    </div>
+  </div>
+
+
   <main>
+    <section id="view-technical" class="view-section" aria-label="Gold technical analysis">
+      <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">Gold technical analysis</h2><p class="ta-muted">Market structure and AI points of interest, directly on your chart.</p></div><span class="ta-source-tag">XAU/USD · USD / oz</span></div>
+      <div class="ta-toolbar">
+        <div class="ta-controls">
+          <label class="ta-timeframe-control" for="ta-timeframe">Timeframe <select id="ta-timeframe"><option value="5m">5 min</option><option value="15m">15 min</option><option value="1h" selected>1 hour</option><option value="4h">4 hours</option><option value="1d">Daily</option></select></label>
+        </div>
+        <div class="ta-actions"><button id="ta-analyze" class="btn-secondary" disabled>Analyze & mark POI</button><button id="ta-journal" class="btn-secondary" disabled>Journal this analysis</button></div>
+      </div>
+      <div class="ta-workspace">
+        <div class="ta-chart-panel">
+          <div class="ta-panel-heading"><h3>Gold chart</h3><span>Drag to move · Scroll to zoom</span></div>
+          <div class="ta-chart-controls" aria-label="Chart controls"><button id="ta-zoom-in" class="btn-secondary" aria-label="Zoom in">+</button><button id="ta-zoom-out" class="btn-secondary" aria-label="Zoom out">−</button><button id="ta-reset-chart" class="btn-secondary">Reset view</button></div>
+          <div id="ta-chart" class="ta-chart" tabindex="0" aria-label="Gold chart. Drag to move, scroll to zoom. Arrow keys move through candles; plus and minus zoom; Home resets."><div class="ta-empty"><span class="ta-empty-symbol" aria-hidden="true">⌁</span><strong>Your gold chart starts here</strong><span>Live market data connects automatically.</span></div></div>
+          <div class="ta-feed-strip"><span id="ta-feed-badge" class="ta-feed-badge" data-state="offline">Connecting</span><p id="ta-feed-status" role="status">Loading gold candles automatically…</p></div>
+        </div>
+        <aside class="ta-insights-panel" aria-label="AI insights">
+          <div class="ta-panel-heading"><h3>AI insights</h3><span>Intelligent Engine</span></div>
+          <p id="ta-status" class="ta-insight-status" role="status" aria-live="polite">Waiting for market data…</p>
+          <div id="ta-analysis"><div class="ta-insights-empty">Structure, bias, and POI zones will appear after analysis.</div></div>
+        </aside>
+      </div>
+      <p class="ta-footnote">Source: XAUS / Yahoo Finance chart proxy. Indicative prices may differ from your broker. Analysis runs when you click Analyze & mark POI and uses closed candles only.</p>
+    </section>
 
 
     <!-- ====================================================================
@@ -82,20 +105,24 @@
     <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit">
       <!-- Cockpit Header & Updated Status -->
       <div class="section-top-bar">
-        <div class="exo-header" style="margin-bottom: 0;">
-          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+        <div class="page-intro">
+          <h2 class="page-title">
             <i data-lucide="gauge" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-            Trader Cockpit & Endogenous Macro Regime
+            Macro overview
           </h2>
-          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Comprehensive USD fundamental scoring, quadrant regime positioning, and dynamic tactical playbook.</p>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">USD fundamentals, the current regime, and cross-asset positioning.</p>
         </div>
         <div class="last-updated-badge" id="cockpit-updated-badge" title="Regime & Fundamental Calculations Timestamp">
           <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
-          <span class="update-label">Regime Updated:</span>
+          <span class="update-label">Calculated</span>
           <span class="update-val" id="cockpit-updated-val">--</span>
         </div>
       </div>
 
+      <div id="overview-source-status" class="data-source-strip" role="status"></div>
+      <section class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><span>Across your terminal</span></div><div id="daily-briefing-content"></div></section>
+      <section class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
+      <details class="panel source-health-panel"><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
       <!-- Top KPI Metric Strip -->
       <div class="kpi-grid">
         <div class="kpi-card bullish" id="kpi-score-card">
@@ -162,10 +189,10 @@
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h3 class="panel-title"><i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> Macro Regime Matrix (4-Quadrant)</h3>
+              <h3 class="panel-title"><i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> Growth & inflation</h3>
               <div class="panel-subtitle">Growth Momentum (X) vs Inflation Momentum (Y)</div>
             </div>
-            <span class="badge-pill text-cyan" id="regime-coord-badge">Coords: +0.5, +4.3</span>
+            <span class="badge-pill text-cyan" id="regime-coord-badge">Coordinates: +0.5, +4.3</span>
           </div>
           <div class="panel-body">
             <div class="quadrant-container">
@@ -207,16 +234,17 @@
           </div>
         </div>
 
-        <!-- Right: Automated Endogenous Scorecard (USD) -->
+        <!-- Right: USD scorecard -->
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h3 class="panel-title"><i data-lucide="clipboard-list" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> Automated Endogenous Scorecard (USD)</h3>
-              <div class="panel-subtitle">Quantitative Model Across Growth, Inflation, Labor, & Monetary Policy</div>
+              <h3 class="panel-title"><i data-lucide="clipboard-list" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> USD scorecard</h3>
+              <div class="panel-subtitle">Growth, inflation, employment, and monetary policy</div>
             </div>
             <span class="badge-pill text-cyan" id="scorecard-total-badge">Net: +31.5 / 100</span>
           </div>
 
+          <p id="scorecard-method" class="accuracy-note scorecard-method"></p>
           <!-- Scorecard Toolbar / Filter -->
           <div class="scorecard-search-wrap">
             <div class="search-input-box">
@@ -274,29 +302,30 @@
     <!-- ====================================================================
          VIEW 2: EXOGENOUS FX MATRIX
          ==================================================================== -->
-    <section id="view-exogenous" class="view-section" aria-label="Exogenous FX Matrix">
+    <section id="view-exogenous" class="view-section" aria-label="XAU/USD relative value">
       <div class="section-top-bar">
-        <div class="exo-header" style="margin-bottom: 0;">
-          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+        <div class="page-intro">
+          <h2 class="page-title">
             <i data-lucide="arrow-right-left" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-            Exogenous Driver Analysis & Cross-Border Relative Fundamentals
+            XAU/USD relative value
           </h2>
-          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Models sovereign bond yield differentials, relative GDP divergence, and commodity terms of trade.</p>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Gold against the US dollar, with observed US rates, inflation, and liquidity context.</p>
         </div>
-        <div class="last-updated-badge" id="exo-updated-badge" title="Sovereign Spreads & Benchmark Sync Timestamp">
+        <div class="last-updated-badge" id="exo-updated-badge" title="US macro data retrieval timestamp">
           <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
-          <span class="update-label">Benchmarks Updated:</span>
+          <span class="update-label">US data retrieved</span>
           <span class="update-val" id="exo-updated-val">--</span>
         </div>
       </div>
 
+      <div id="fx-source-status" class="data-source-strip" role="status"></div>
       <!-- Live Scenario Interactive Rate Shift Bar -->
       <div class="exo-scenario-bar">
         <div style="display: flex; align-items: center; gap: 10px;">
           <i data-lucide="sliders-horizontal" style="width: 16px; height: 16px; color: var(--accent-cyan);"></i>
           <div>
-            <div style="font-size: 12px; font-weight: 700; color: var(--text-highlight);">Central Bank Rate Spread Sensitivity Simulator</div>
-            <div style="font-size: 11px; color: var(--text-muted);">Test how relative interest rate shocks alter unhedged carry returns across G10 pairs.</div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--text-highlight);">Gold policy-rate scenario</div>
+            <div style="font-size: 11px; color: var(--text-muted);">Explore a hypothetical change in the US policy rate.</div>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 14px;">
@@ -305,7 +334,7 @@
             <input type="range" id="exo-spread-slider" min="-150" max="150" step="25" value="0" style="width: 120px;">
             <span id="exo-spread-val" style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan); width: 55px;">0 bps</span>
           </div>
-          <button id="exo-reset-btn" class="btn-secondary" style="font-size: 11px; padding: 4px 10px;">Reset Shift</button>
+          <button id="exo-reset-btn" class="btn-secondary" style="font-size: 11px; padding: 4px 10px;">Reset scenario</button>
         </div>
       </div>
 
@@ -316,31 +345,12 @@
          VIEW 4: MACRO OBSERVATORY (ENHANCED)
          ==================================================================== -->
     <section id="view-observatory" class="view-section" aria-label="Indicator Monitor">
+      <div id="indicators-source-status" class="data-source-strip" role="status"></div>
+      <div class="section-top-bar">
+        <div class="page-intro"><h2 class="page-title">Indicator monitor</h2><p>Explore macro trends, historical readings, and percentile ranks.</p></div>
+      </div>
       <!-- Intelligent Engine Forecast Panel -->
-      <section class="forecast-section" aria-labelledby="forecast-heading">
-        <div class="forecast-header">
-          <div>
-            <div class="badge-pill" style="color: var(--accent-purple); border-color: var(--accent-purple-border); margin-bottom: 4px;">INTELLIGENT NOWCAST</div>
-            <h3 id="forecast-heading" style="margin: 2px 0; font-size: 18px; font-weight: 800; color: var(--text-highlight);">Intelligent Engine Econometric Projections</h3>
-            <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Generates structured econometric predictions for upcoming macroeconomic prints using the Intelligent Engine.</p>
-          </div>
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <div class="last-updated-badge" id="forecast-updated-badge" title="Timestamp of Intelligent Engine Nowcast Generation">
-              <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-purple);"></i>
-              <span class="update-label">Nowcast Generated:</span>
-              <span class="update-val" id="forecast-updated-val">--</span>
-            </div>
-            <button id="predict" class="btn-primary" disabled>
-              <i data-lucide="sparkles" id="predict-icon" style="width: 14px; height: 14px;"></i>
-              <span>Generate Forecasts</span>
-            </button>
-          </div>
-        </div>
-        <div id="connection-status" style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">Checking connection...</div>
-        <div id="forecast-results">
-          <div style="font-size: 12px; color: var(--text-muted); padding: 12px 0;">No forecasts generated yet. Configure your API key in settings to run intelligent projections.</div>
-        </div>
-      </section>
+
 
       <!-- Indicator Filters & Search Toolbar -->
       <div class="observatory-toolbar">
@@ -348,12 +358,12 @@
         <div style="display: flex; align-items: center; gap: 12px;">
           <div class="last-updated-badge" id="obs-updated-badge" title="FRED Observation Dataset Sync Timestamp">
             <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
-            <span class="update-label">Data Updated:</span>
+            <span class="update-label">Updated</span>
             <span class="update-val" id="obs-updated-val">--</span>
           </div>
           <div class="search-input-box" style="width: 220px;">
             <i data-lucide="search" style="width: 13px; height: 13px; color: var(--text-muted);"></i>
-            <input type="text" id="observatory-search" placeholder="Search 15 indicators...">
+            <input type="text" id="observatory-search" aria-label="Search indicators" placeholder="Search 15 indicators...">
           </div>
           <span id="count" style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">15 indicators</span>
         </div>
@@ -422,38 +432,67 @@
           <p id="description" style="font-size: 12px; color: var(--text-secondary); line-height: 1.6;"></p>
 
           <details style="font-size: 11px; color: var(--text-muted); margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px;">
-            <summary style="cursor: pointer; color: var(--text-highlight); font-weight: 700;">Data Provenance & Technical Formula</summary>
+            <summary style="cursor: pointer; color: var(--text-highlight); font-weight: 700;">Source & calculation</summary>
             <div id="provenance" style="margin-top: 8px; line-height: 1.6;"></div>
           </details>
         </aside>
       </div>
+
+      <details class="forecast-section" aria-labelledby="forecast-heading">
+        <summary>AI forecasts · estimates and scenario ranges</summary>
+        <div class="forecast-header">
+          <div>
+            <div class="badge-pill" style="color: var(--accent-purple); border-color: var(--accent-purple-border); margin-bottom: 4px;">AI forecasts</div>
+            <h3 id="forecast-heading" style="margin: 2px 0; font-size: 18px; font-weight: 800; color: var(--text-highlight);">Indicator forecasts</h3>
+            <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Estimates, scenario ranges, and persistence benchmarks.</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div class="last-updated-badge" id="forecast-updated-badge" title="Timestamp of Intelligent Engine Nowcast Generation">
+              <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-purple);"></i>
+              <span class="update-label">Generated</span>
+              <span class="update-val" id="forecast-updated-val">--</span>
+            </div>
+            <button id="predict" class="btn-primary" disabled>
+              <i data-lucide="sparkles" id="predict-icon" style="width: 14px; height: 14px;"></i>
+              <span>Generate Forecasts</span>
+            </button>
+          </div>
+        </div>
+        <div id="connection-status" style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">Checking connection...</div>
+        <div id="forecast-results">
+          <div style="font-size: 12px; color: var(--text-muted); padding: 12px 0;">No forecasts generated yet. Configure your API key in settings to run intelligent projections.</div>
+        </div>
+      </details>
     </section>
 
     <!-- ====================================================================
          VIEW 5: ECONOMIC CALENDAR
          ==================================================================== -->
     <section id="view-calendar" class="view-section active" aria-label="Economic Calendar">
+      <div id="calendar-source-status" class="data-source-strip" role="status"></div>
       <div class="section-top-bar">
-        <div class="exo-header" style="margin-bottom: 0;">
-          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--text-highlight); display: flex; align-items: center; gap: 8px;">
+        <div class="page-intro">
+          <h2 class="page-title">
             <i data-lucide="calendar" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
-            Global Economic Calendar & USD Event Radar
+            Economic calendar
           </h2>
-          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Scheduled high-impact macroeconomic releases powered by live Forex Factory feeds and Intelligent Engine pre-release research.</p>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">USD releases, consensus expectations, and event research.</p>
         </div>
         <div class="last-updated-badge" id="cal-updated-badge" title="Forex Factory Calendar Feed Last Fetched">
           <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
-          <span class="update-label">Feed Updated:</span>
+          <span class="update-label">Feed updated</span>
           <span class="update-val" id="cal-updated-val">Live Feed</span>
         </div>
       </div>
+
+
 
       <div class="panel">
         <div class="calendar-toolbar">
           <!-- Calendar Period & Impact Filters -->
           <div class="calendar-filters">
             <div style="display: flex; gap: 4px;" id="cal-period-filters">
-              <button class="filter-btn" data-period="all">All Upcoming</button>
+              <button class="filter-btn" data-period="all">All dates</button>
               <button class="filter-btn active" data-period="today">Today</button>
               <button class="filter-btn" data-period="tomorrow">Tomorrow</button>
             </div>
@@ -464,27 +503,27 @@
                 Impact:
               </label>
               <select id="cal-impact-select" class="filter-select">
-                <option value="all" selected>All Impacts</option>
-                <option value="high">🔥 High Impact</option>
-                <option value="med-high">Med & High</option>
-                <option value="low">Low Impact</option>
+                <option value="all" selected>All impacts</option>
+                <option value="high">High impact</option>
+                <option value="med-high">Medium & high</option>
+                <option value="low">Low impact</option>
               </select>
             </div>
             <div style="width: 1px; height: 20px; background: var(--border); margin: 0 4px;"></div>
             <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--text-secondary); cursor: pointer; user-select: none;">
               <input type="checkbox" id="cal-upcoming-only" checked style="accent-color: var(--accent-cyan); width: 14px; height: 14px; cursor: pointer;">
-              <span>Upcoming Only</span>
+              <span>Upcoming only</span>
             </label>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <div class="search-input-box" style="width: 180px;">
+          <div class="calendar-search-actions">
+            <div class="search-input-box">
               <i data-lucide="search" style="width: 13px; height: 13px; color: var(--text-muted);"></i>
-              <input type="text" id="calendar-search" placeholder="Search events...">
+              <input type="text" id="calendar-search" aria-label="Search calendar events" placeholder="Search events...">
             </div>
             <button id="refresh-calendar" class="btn-secondary" style="font-size: 11px; padding: 6px 12px;">
               <i data-lucide="refresh-cw" id="cal-refresh-icon" style="width: 12px; height: 12px;"></i>
-              <span>Refresh Feed</span>
+              <span>Refresh calendar</span>
             </button>
           </div>
         </div>
@@ -494,32 +533,47 @@
             <table class="cal-table">
               <thead>
                 <tr>
-                  <th style="width: 140px;">Date & Time</th>
-                  <th style="min-width: 220px;">Event Name</th>
+                  <th style="width: 140px;">Date / time</th>
+                  <th style="min-width: 220px;">Release</th>
                   <th style="width: 85px;">Impact</th>
                   <th style="width: 85px;">Previous</th>
-                  <th style="width: 85px;">Forecast</th>
-                  <th style="width: 130px;">Intelligent Prediction</th>
-                  <th style="width: 110px;">Gold (XAU)</th>
-                  <th style="width: 120px; text-align: right;">Intelligent Engine</th>
+                  <th style="width: 85px;">Consensus</th>
+                  <th style="width: 100px;">Actual</th>
+                  <th style="width: 110px;">Surprise</th>
+                  <th style="width: 130px;">AI estimate</th>
+                  <th style="width: 110px;">Gold bias</th>
+                  <th style="width: 120px; text-align: right;">Research</th>
                 </tr>
               </thead>
               <tbody id="calendar-rows">
-                <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 36px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Loading live economic events...</td></tr>
+                <tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 36px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Loading live economic events...</td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </div>
+
+      <p class="accuracy-note">Surprise = provider actual minus consensus, where units match. Percentage readings use percentage-point differences. Missing actuals or incompatible units show a dash. The feed does not provide verified revisions or post-release market reactions.</p>
+      <details id="calendar-accuracy-panel" class="panel accuracy-panel">
+        <summary>Forecast accuracy</summary>
+        <div id="accuracy-content" aria-live="polite">Loading accuracy tracker…</div>
+      </details>
     </section>
 
+    <section id="view-accuracy" class="view-section" aria-label="Accuracy dashboard">
+      <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">Accuracy dashboard</h2><p>Frozen predictions, observed outcomes, and clear measurement coverage.</p></div><button id="refresh-analytics" class="btn-secondary">Refresh outcomes</button></div>
+      <div id="analytics-content" class="panel" aria-live="polite">Open this view to load saved outcomes.</div>
+    </section>
+    <section id="view-workspace" class="view-section" aria-label="Watchlist and paper-trading journal">
+      <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">My workspace</h2><p>Save your watchlist and review simulated XAU/USD decisions.</p></div><button id="refresh-workspace" class="btn-secondary">Refresh workspace</button></div><div id="workspace-content" class="panel" aria-live="polite">Open this view to load your workspace.</div>
+    </section>
     <!-- Footer -->
     <footer style="margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); flex-wrap: wrap; gap: 12px;">
       <div>
-        <strong>QUANTRA MACRO OBSERVATORY & TRADING TERMINAL</strong> · Institutional Multi-Asset Analysis Workstation
+        <strong>QUANTRA</strong> · Macro workstation
       </div>
       <div>
-        15 FRED Indicators · Cross-Border Relative Valuations · Intelligent Engine Nowcasting
+        Economic data · Relative value · Event research
       </div>
     </footer>
   </main>
@@ -534,10 +588,13 @@
         </h3>
         <button id="close-shortcuts-modal" class="btn-icon" style="width: 26px; height: 26px;">✕</button>
       </div>
-      <div class="shortcut-row"><span>Economic Calendar</span><span class="kbd">1</span></div>
-      <div class="shortcut-row"><span>Trader Cockpit</span><span class="kbd">2</span></div>
-      <div class="shortcut-row"><span>Exogenous FX Matrix</span><span class="kbd">3</span></div>
-      <div class="shortcut-row"><span>Indicator Monitor</span><span class="kbd">4</span></div>
+      <div class="shortcut-row"><span>Calendar</span><span class="kbd">1</span></div>
+      <div class="shortcut-row"><span>Overview</span><span class="kbd">2</span></div>
+      <div class="shortcut-row"><span>XAU/USD relative value</span><span class="kbd">3</span></div>
+      <div class="shortcut-row"><span>Indicators</span><span class="kbd">4</span></div>
+      <div class="shortcut-row"><span>Technical analysis</span><span class="kbd">5</span></div>
+      <div class="shortcut-row"><span>Accuracy dashboard</span><span class="kbd">6</span></div>
+      <div class="shortcut-row"><span>My workspace</span><span class="kbd">7</span></div>
       <div class="shortcut-row"><span>Refresh Live FRED Data</span><span class="kbd">R</span></div>
 
       <div class="shortcut-row"><span>Toggle Dark / Light Theme</span><span class="kbd">T</span></div>
@@ -577,7 +634,7 @@
       <div class="modal-footer">
         <div id="modal-footer-model" class="modal-engine-info">
           <i data-lucide="cpu" style="width: 13px; height: 13px; color: var(--accent-cyan);"></i>
-          <span id="modal-model-name">Engine: Intelligent Engine</span>
+          <span id="modal-model-name">AI research</span>
         </div>
         <div class="modal-actions">
           <button id="modal-reanalyze-btn" class="btn-secondary" style="font-size: 11px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 5px;">
@@ -595,7 +652,7 @@
   <!-- Injected Data & Scripts -->
   <script>const DATA = /*__DATA__*/;</script>
   <script>/*__SCRIPT__*/</script>
-  <script src="https://unpkg.com/lucide@latest" onload="try{lucide.createIcons()}catch(e){}"></script>
+  <script async src="https://unpkg.com/lucide@latest" onload="try{lucide.createIcons()}catch(e){}"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       if (typeof lucide !== 'undefined') {
