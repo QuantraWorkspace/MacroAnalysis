@@ -20,7 +20,18 @@ FRED = {
     'core_ppi': ('WPSFD4131', 'yoy'), 'payrolls': ('PAYEMS', 'millions'),
     'jobs': ('PAYEMS', 'change'), 'm2': ('M2SL', 'yoy'),
     'fedfunds': ('FEDFUNDS', 'level'), 'treasury': ('GS10', 'level'),
-    'fedassets': ('WALCL', 'trillions'),
+    'fedassets': ('WALCL', 'trillions'), 'tips': ('DFII10', 'level'),
+}
+
+# FRED-only series not present in the Excel archive workbook.
+SUPPLEMENTAL = {
+    'tips': dict(
+        id='tips', group='Monetary conditions', name='10-year TIPS real yield',
+        sheet='DFII10', transform='level', unit='%', decimals=2,
+        url='https://fred.stlouisfed.org/series/DFII10',
+        note='Market yield on 10-year Treasury inflation-indexed securities (TIPS). Monthly points use the last published daily reading in each completed calendar month. Lower real yields reduce the opportunity cost of holding gold.',
+        points=[], step=1, skipped=0, gaps=[],
+    ),
 }
 
 def shift_month(d, n):
@@ -93,6 +104,14 @@ def transformed(old, source, series_id, transform):
                 months[d[:7]+'-01'] = (d, v)
         original_dates = {d:original for d,(original,v) in months.items()}
         rows = [(d,v) for d,(original,v) in months.items()]
+    if s['id'] == 'tips':
+        # DFII10 is daily; keep the last reading in each completed calendar month.
+        months = {}
+        for d, v in rows:
+            if d[:7] < date.today().isoformat()[:7]:
+                months[d[:7]+'-01'] = (d, v)
+        original_dates = {d:original for d,(original,v) in months.items()}
+        rows = [(d,v) for d,(original,v) in months.items()]
     lookup = dict(rows)
     points = []
     for d, v in rows:
@@ -121,6 +140,7 @@ def transformed(old, source, series_id, transform):
         'fedassets':'Last published weekly Federal Reserve total-assets reading in each completed calendar month, converted from millions to trillions of dollars. The current incomplete month is excluded. This replaces the workbook’s quarterly sampling.',
         'treasury':'Monthly average 10-year Treasury constant-maturity yield, in percent, from GS10. This replaces the workbook’s undocumented aggregation of weekly data.',
         'sentiment':'University of Michigan consumer sentiment index as available through FRED. Provider publication lag can differ from the latest survey release.',
+        'tips':'Market yield on 10-year Treasury inflation-indexed securities (TIPS / DFII10). Monthly points use the last published daily reading in each completed calendar month. Lower real yields reduce gold’s opportunity cost.',
     }
     s['note'] = notes.get(s['id'],s['note'].replace('supplied ','').replace('workbook Sources tab','source-series mapping').replace('from column B, ','').replace('Source levels','Underlying levels'))
     return s
@@ -159,6 +179,25 @@ def refresh():
         else:
             s=copy.deepcopy(old[sid]);s.update(status='refresh_failed',refreshError=errors[fred_id])
         result.append(s)
+    for sid, template in SUPPLEMENTAL.items():
+        fred_id, transform = FRED[sid]
+        base = copy.deepcopy(old.get(sid) or template)
+        base.update(template)
+        if fred_id in downloads:
+            try:
+                s = transformed(base, downloads[fred_id], fred_id, transform)
+            except Exception:
+                errors[fred_id] = f'{fred_id}: invalid transformed series; kept previous data'
+                s = copy.deepcopy(base)
+                if not s.get('points'):
+                    continue
+                s.update(status='refresh_failed', refreshError=errors[fred_id])
+        else:
+            s = copy.deepcopy(base)
+            if not s.get('points'):
+                continue
+            s.update(status='refresh_failed', refreshError=errors.get(fred_id, f'{fred_id}: download unavailable'))
+        result.append(s)
     verified=json.loads((ROOT/'data/ism_verified.json').read_text())
     for sid, item in verified['series'].items():
         s=copy.deepcopy(archive_by_id[sid])
@@ -170,7 +209,8 @@ def refresh():
                  note='Official ISM headline PMI, manually verified from the August 2026 report. Only the report’s 12-month history is included here. Percentiles describe this short window. Use the archive for older workbook data. This series needs manual updates; Refresh does not download it.')
         result.append(s)
     order={s['id']:i for i,s in enumerate(archive['series'])}
-    result.sort(key=lambda s:order[s['id']])
+    # Supplemental FRED series (e.g. TIPS) sit after workbook archive indicators.
+    result.sort(key=lambda s: order.get(s['id'], len(order) + list(SUPPLEMENTAL).index(s['id']) if s['id'] in SUPPLEMENTAL else 999))
     payload=dict(source='FRED downloads and verified ISM reports', mode='current', built=stamp(),
                  refreshedAt=stamp(), errors=errors, series=result,
                  latest=max(s['points'][-1][0] for s in result), earliest=min(s['points'][0][0] for s in result))

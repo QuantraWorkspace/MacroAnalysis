@@ -921,7 +921,7 @@
             if ($(id))
                 $(id).textContent = macro;
         if ($('fx-source-status'))
-            $('fx-source-status').textContent = 'XAU/USD only · US macro observations follow the selected cutoff. Gold uses the current XAUS indicative feed; its prices may differ from broker quotes.';
+            $('fx-source-status').textContent = 'Indicative XAUS gold feed · US macro readings follow the selected cutoff.';
         if ($('calendar-source-status'))
             $('calendar-source-status').textContent = calendarData?.error ? `Calendar unavailable · ${calendarData.error}` : calendarData ? `${calendarData.source || 'Calendar provider'} · ${calendarData.stale ? 'Cached / stale' : 'Retrieved'} ${formatTimestamp(calendarData.fetchedAt)} · release times shown in your local timezone` : 'Calendar · waiting for provider';
         if ($('source-health-content'))
@@ -1204,26 +1204,181 @@
     // -------------------------------------------------------------------------
     // VIEW 2: XAU/USD RELATIVE VALUE
     // -------------------------------------------------------------------------
+    // Real yield first — strongest classic gold macro driver — then policy rate, liquidity, and inflation.
+    const GOLD_BIAS_DRIVERS = ['tips', 'fedfunds', 'treasury', 'cpi', 'core_cpi', 'm2'];
+    function scoreGoldDrivers(readings) {
+        const hasTips = readings.tips !== null && readings.tips !== undefined;
+        const specs = [
+            { id: 'tips', name: '10Y TIPS real yield', weight: 0.40, score: v => clamp((1.0 - v) * 3.0) },
+            { id: 'fedfunds', name: 'Fed Funds', weight: 0.15, score: v => clamp((2.25 - v) * 2.2) },
+            { id: 'treasury', name: '10-year Treasury', weight: hasTips ? 0.10 : 0.22, score: v => clamp((2.5 - v) * 2.4) },
+            { id: 'cpi', name: 'CPI', weight: hasTips ? 0.075 : 0.175, score: v => clamp((v - 2.0) * 1.5) },
+            { id: 'core_cpi', name: 'Core CPI', weight: hasTips ? 0.075 : 0.175, score: v => clamp((v - 2.0) * 1.5) },
+            { id: 'm2', name: 'M2 growth', weight: 0.20, score: v => clamp((v - 4.5) * 1.6) }
+        ];
+        const items = specs.filter(s => readings[s.id] !== null && readings[s.id] !== undefined)
+            .map(s => ({ id: s.id, name: s.name, value: readings[s.id], score: s.score(readings[s.id]), weight: s.weight }));
+        if (!items.length)
+            return { items: [], net: null };
+        const weightSum = items.reduce((sum, item) => sum + item.weight, 0);
+        const net = items.reduce((sum, item) => sum + item.score * (item.weight / weightSum), 0);
+        return { items, net: Math.round(net * 10) / 10 };
+    }
+    function classifyGoldBias(net) {
+        if (net === null)
+            return { bias: 'unavailable', label: 'UNAVAILABLE', pill: 'bg-neutral', desc: 'Need real yields, US rates, inflation, or liquidity readings at this cutoff.' };
+        if (net >= 1.5)
+            return { bias: 'bullish', label: 'BULLISH', pill: 'bg-bullish', desc: 'Lower real opportunity cost and/or firmer liquidity support favor gold vs USD this month.' };
+        if (net <= -1.5)
+            return { bias: 'bearish', label: 'BEARISH', pill: 'bg-bearish', desc: 'Higher real yields / tighter financial conditions weigh on gold vs USD this month.' };
+        return { bias: 'choppy', label: 'CHOPPY', pill: 'bg-neutral', desc: 'Gold drivers are mixed; expect range-bound / two-way conditions rather than a clean trend.' };
+    }
+    function goldBiasReason(items) {
+        if (!items.length)
+            return 'No scored drivers available.';
+        const ranked = [...items].sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).slice(0, 2);
+        return ranked.map(item => {
+            const tilt = item.score > 0.5 ? 'supports gold' : item.score < -0.5 ? 'pressures gold' : 'is near neutral';
+            return `${item.name} ${tilt} (${item.score >= 0 ? '+' : ''}${number(item.score, 1)})`;
+        }).join('; ') + '.';
+    }
+    function currentCalendarMonth() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+    function monthName(ym) {
+        if (!ym)
+            return '—';
+        try {
+            return new Date(`${ym.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        }
+        catch {
+            return ym;
+        }
+    }
+    function tipsBenchmark() {
+        const fb = DATA.foreignBenchmarks && DATA.foreignBenchmarks.tips10y;
+        if (!fb || !Number.isFinite(fb.value))
+            return null;
+        return { value: fb.value, date: fb.date || null, status: fb.status || 'benchmark' };
+    }
+    function computeGoldMonthlyBias() {
+        const targetMonth = currentCalendarMonth();
+        const observedReadings = {};
+        GOLD_BIAS_DRIVERS.forEach(id => {
+            observedReadings[id] = getLatestIndicatorPair(id).curr;
+        });
+        if (observedReadings.tips === null) {
+            const tip = tipsBenchmark();
+            if (tip)
+                observedReadings.tips = tip.value;
+        }
+        if (observedReadings.fedfunds !== null) {
+            observedReadings.fedfunds = observedReadings.fedfunds + state.exoSpreadShift / 100;
+        }
+        const forecast = service.forecast;
+        let readings = observedReadings;
+        let source = 'observed';
+        let generatedAt = null;
+        if (forecast && Array.isArray(forecast.predictions)) {
+            const byId = Object.fromEntries(forecast.predictions.map(p => [p.id, p]));
+            const predictedReadings = {};
+            let used = 0;
+            GOLD_BIAS_DRIVERS.forEach(id => {
+                const p = byId[id];
+                if (!p || typeof p.estimate !== 'number') {
+                    predictedReadings[id] = observedReadings[id];
+                    return;
+                }
+                predictedReadings[id] = id === 'fedfunds' ? p.estimate + state.exoSpreadShift / 100 : p.estimate;
+                used += 1;
+            });
+            if (used) {
+                readings = predictedReadings;
+                source = 'forecast';
+                generatedAt = forecast.generatedAt;
+            }
+        }
+        const scores = scoreGoldDrivers(readings);
+        const bias = classifyGoldBias(scores.net);
+        return {
+            ...bias,
+            ...scores,
+            month: targetMonth,
+            source,
+            generatedAt
+        };
+    }
     function renderExogenous() {
         const market = terminalInsights.gold;
         const last = market?.candles?.at(-1);
-        const descriptions = {
-            treasury: 'Nominal Treasury yield context for the opportunity cost of holding gold.',
-            fedfunds: 'Observed US policy rate; the slider explores an assumed rate change.',
-            cpi: 'Headline inflation context. This is an observed reading, not a gold-price forecast.',
-            core_cpi: 'Underlying inflation context excluding food and energy.',
-            m2: 'US money-supply growth context; it does not establish a gold valuation target.'
-        };
-        const rows = ['treasury', 'fedfunds', 'cpi', 'core_cpi', 'm2'].map(id => {
+        const bias = computeGoldMonthlyBias();
+        const month = monthName(bias.month);
+        const scoreText = bias.net === null ? '—' : `${bias.net >= 0 ? '+' : ''}${number(bias.net, 1)}`;
+        const priceLine = last
+            ? `${number(last.close)} <span class="gold-price-unit">USD / oz</span>`
+            : '—';
+        const feedLine = last
+            ? `${escape(market.timeframe)} · ${market.stale ? 'stale feed' : 'live feed'}`
+            : 'Waiting for gold feed';
+        const driverRows = GOLD_BIAS_DRIVERS.map(id => {
             const source = DATA.series.find(s => s.id === id);
-            if (!source)
-                return `<tr><td>${escape(id)}</td><td colspan="4">Unavailable</td></tr>`;
-            const reading = summary(source);
-            return `<tr><td><strong>${escape(source.name)}</strong><span class="date-sub">${escape(descriptions[id])}</span></td><td>${reading.last ? escape(fmt(source, reading.last[1])) : '—'}</td><td>${reading.last ? escape(dateLabel(reading.last[0])) : '—'}</td><td>${reading.delta === null ? '—' : escape(deltaLabel(source, reading.delta))}</td><td>${sourceBadge(source)}</td></tr>`;
+            const tip = id === 'tips' ? tipsBenchmark() : null;
+            if (!source && !tip)
+                return '';
+            const reading = source ? summary(source) : { last: tip ? [tip.date || `${state.cutoff}-01`, tip.value] : null, delta: null };
+            const name = source ? source.name : '10-year TIPS real yield';
+            const valueText = source && reading.last
+                ? escape(fmt(source, reading.last[1]))
+                : tip
+                    ? `${number(tip.value, 2)}%`
+                    : '—';
+            const metaText = reading.last
+                ? `${escape(dateLabel(reading.last[0]))}${source && reading.delta !== null ? ` · ${escape(deltaLabel(source, reading.delta))}` : tip?.status ? ` · ${escape(tip.status)}` : ''}`
+                : '—';
+            const item = bias.items.find(x => x.id === id);
+            const tilt = item
+                ? item.score > 0.5 ? 'support' : item.score < -0.5 ? 'pressure' : 'neutral'
+                : 'neutral';
+            const tiltLabel = tilt === 'support' ? 'Supports' : tilt === 'pressure' ? 'Pressures' : 'Neutral';
+            return `<div class="gold-driver-row" data-tilt="${tilt}">
+        <div class="gold-driver-name">${escape(name)}${id === 'tips' ? '<span class="date-sub">Primary gold driver</span>' : ''}</div>
+        <div class="gold-driver-value">${valueText}</div>
+        <div class="gold-driver-meta">${metaText}</div>
+        <div class="gold-driver-tilt">${tiltLabel}</div>
+      </div>`;
         }).join('');
         const funds = getLatestIndicatorPair('fedfunds').curr;
-        const shifted = funds === null ? null : funds + state.exoSpreadShift / 100;
-        $('exo-pairs-container').innerHTML = `<article class="pair-card gold-relative-card"><div class="pair-card-header"><div><div class="pair-title">XAU/USD</div><div class="pair-proxy">Gold vs US dollar</div><div class="pair-proxy">${last ? `${number(last.close)} USD / oz · ${escape(market.timeframe)} candle · ${market.stale ? 'stale feed' : 'latest received price'}` : 'Waiting for the connected gold feed…'}</div></div><span class="pair-bias-badge bg-neutral">Macro context</span></div><div class="accuracy-scroll"><table class="pair-drivers-table"><thead><tr><th>US driver</th><th>Observed value</th><th>Reference period</th><th>Period change</th><th>Data status</th></tr></thead><tbody>${rows}</tbody></table></div><div class="pair-thesis"><strong>Policy-rate scenario:</strong> ${shifted === null ? 'No observed Fed Funds reading at this cutoff.' : `${number(funds)}% observed ${state.exoSpreadShift ? `→ ${number(shifted)}% assumed (${state.exoSpreadShift > 0 ? '+' : ''}${state.exoSpreadShift} bps)` : '· no assumed shift'}.`} ${state.exoSpreadShift ? 'This scenario changes the displayed policy-rate assumption only; it does not predict a gold-price change.' : 'Move the slider to explore an assumed rate change.'}<br><span class="accuracy-note">Macro inputs follow cutoff ${escape(state.cutoff)}. The gold quote comes from the current indicative feed. These observations do not establish a fair-value price or a trade signal.</span></div><div class="gold-relative-actions"><button id="relative-open-gold" class="btn-secondary">Open XAU/USD chart</button></div></article>`;
+        const scenarioNote = state.exoSpreadShift
+            ? `Rate scenario ${state.exoSpreadShift > 0 ? '+' : ''}${state.exoSpreadShift} bps · Fed Funds ${funds === null ? '—' : number(funds) + '%'} → ${funds === null ? '—' : number(funds + state.exoSpreadShift / 100) + '%'}`
+            : '';
+        $('exo-pairs-container').innerHTML = `
+      <article class="gold-relative-card">
+        <header class="gold-hero">
+          <div class="gold-hero-main">
+            <div class="gold-hero-symbol">XAU/USD</div>
+            <div class="gold-hero-price">${priceLine}</div>
+            <div class="gold-hero-feed">${feedLine}</div>
+          </div>
+          <div class="gold-hero-bias">
+            <div class="gold-hero-month">${escape(month)}</div>
+            <div class="gold-hero-stance ${bias.pill}">${escape(bias.label)}</div>
+            <div class="gold-hero-score">Score ${scoreText}</div>
+          </div>
+        </header>
+        <p class="gold-hero-desc">${escape(bias.desc)}</p>
+        <p class="gold-hero-why">${escape(goldBiasReason(bias.items))}</p>
+        <div class="gold-drivers">
+          <div class="gold-drivers-label">US drivers</div>
+          ${driverRows || '<div class="gold-driver-empty">No driver readings at this cutoff.</div>'}
+        </div>
+        <footer class="gold-relative-footer">
+          <div class="gold-relative-notes">
+            ${scenarioNote ? `<span>${escape(scenarioNote)}</span>` : '<span>Bias uses current calendar month · driver dates can lag</span>'}
+          </div>
+          <button id="relative-open-gold" class="btn-secondary">Open chart</button>
+        </footer>
+      </article>`;
         $('relative-open-gold').addEventListener('click', () => switchView('technical'));
         renderSourceStatus();
     }
@@ -1421,6 +1576,8 @@
     function showForecast(result) {
         service.forecast = result;
         updateAllTimestamps();
+        if (state.view === 'exogenous')
+            renderExogenous();
         if (!result)
             return;
         if (state.view === 'accuracy')

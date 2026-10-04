@@ -309,7 +309,7 @@
             <i data-lucide="arrow-right-left" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
             XAU/USD relative value
           </h2>
-          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Gold against the US dollar, with observed US rates, inflation, and liquidity context.</p>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">Monthly gold bias from US rates, inflation, and liquidity.</p>
         </div>
         <div class="last-updated-badge" id="exo-updated-badge" title="US macro data retrieval timestamp">
           <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
@@ -319,22 +319,18 @@
       </div>
 
       <div id="fx-source-status" class="data-source-strip" role="status"></div>
-      <!-- Live Scenario Interactive Rate Shift Bar -->
       <div class="exo-scenario-bar">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <i data-lucide="sliders-horizontal" style="width: 16px; height: 16px; color: var(--accent-cyan);"></i>
-          <div>
-            <div style="font-size: 12px; font-weight: 700; color: var(--text-highlight);">Gold policy-rate scenario</div>
-            <div style="font-size: 11px; color: var(--text-muted);">Explore a hypothetical change in the US policy rate.</div>
-          </div>
+        <div class="exo-scenario-copy">
+          <span class="exo-scenario-title">Rate scenario</span>
+          <span class="exo-scenario-sub">Shift Fed Funds to stress-test bias</span>
         </div>
-        <div style="display: flex; align-items: center; gap: 14px;">
+        <div class="exo-scenario-controls">
           <div class="slider-group">
-            <label for="exo-spread-slider">Fed Funds Shift:</label>
-            <input type="range" id="exo-spread-slider" min="-150" max="150" step="25" value="0" style="width: 120px;">
-            <span id="exo-spread-val" style="font-family: var(--font-mono); font-weight: 700; color: var(--accent-cyan); width: 55px;">0 bps</span>
+            <label for="exo-spread-slider">Fed Funds</label>
+            <input type="range" id="exo-spread-slider" min="-150" max="150" step="25" value="0">
+            <span id="exo-spread-val">0 bps</span>
           </div>
-          <button id="exo-reset-btn" class="btn-secondary" style="font-size: 11px; padding: 4px 10px;">Reset scenario</button>
+          <button id="exo-reset-btn" class="btn-secondary">Reset</button>
         </div>
       </div>
 
