@@ -20,6 +20,7 @@ FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
 SOURCE_URL = 'https://www.forexfactory.com/calendar'
 ET = ZoneInfo('America/New_York')
 TTL = 900
+ACTUALS_TTL = 120
 
 
 def utcnow():
@@ -65,7 +66,9 @@ def normalize(rows):
         events[event_id] = dict(id=event_id, title=title, currency='USD', date=when,
             dateET=date.astimezone(ET).date().isoformat(), timeKnown=time_known,
             impact=row.get('impact') if row.get('impact') in ('High', 'Medium', 'Low', 'Holiday') else 'Unrated',
-            consensus=str(row.get('forecast') or '')[:100], previous=str(row.get('previous') or '')[:100], actual=str(row.get('actual') or '')[:100],
+            consensus=str(row['forecast'] if row.get('forecast') is not None else '')[:100],
+            previous=str(row['previous'] if row.get('previous') is not None else '')[:100],
+            actual=str(row['actual'] if row.get('actual') is not None else '')[:100],
             sourceUrl=SOURCE_URL)
     if not dates:
         raise ValueError('The calendar provider did not supply any valid dates.')
@@ -75,13 +78,93 @@ def normalize(rows):
                 coverageStart=start.isoformat(), coverageEnd=(start + timedelta(days=6)).isoformat())
 
 
+def actual_key(event):
+    """Match the same provider's exact release, never a similar indicator."""
+    return (event.get('currency'), ' '.join(event['title'].split()).casefold(),
+            datetime.fromisoformat(event['date']).astimezone(timezone.utc))
+
+
+def with_actuals(schedule, now):
+    """Supplement the schedule export with results from the public calendar page."""
+    from calendar_actuals import released_actuals
+
+    coverage = schedule.get('coverageStart')
+    if not coverage:
+        return schedule
+    cache_path = CACHE / 'actuals.json'
+    saved = read_json(cache_path, {})
+    if saved.get('coverageStart') != coverage:
+        saved = {}
+    try:
+        age = (now - datetime.fromisoformat(saved['checkedAt'])).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        age = ACTUALS_TTL
+    if not 0 <= age < ACTUALS_TTL:
+        try:
+            values = released_actuals(coverage, now)
+            prior = {actual_key(row): row for row in saved.get('values', [])}
+            prior.update({actual_key(row): {**row, 'fetchedAt': now.isoformat()} for row in values})
+            saved = dict(coverageStart=coverage, checkedAt=now.isoformat(),
+                         fetchedAt=now.isoformat(), values=list(prior.values()), failed=False)
+        except (OSError, ValueError, HTTPError, URLError):
+            saved = {**saved, 'coverageStart': coverage, 'checkedAt': now.isoformat(), 'failed': True}
+        atomic_json(cache_path, saved)
+
+    values = {actual_key(row): row for row in saved.get('values', [])}
+    events = []
+    for original in schedule['events']:
+        event = dict(original)
+        result = values.get(actual_key(event))
+        # A scheduled time passing does not establish that a result was published.
+        if result and event.get('timeKnown') and datetime.fromisoformat(event['date']) <= now:
+            event.update(actual=result['actual'], actualSource='Forex Factory calendar',
+                         actualSourceUrl=result['sourceUrl'], actualFetchedAt=result.get('fetchedAt') or saved.get('fetchedAt'),
+                         providerEventId=result['providerEventId'])
+        events.append(event)
+    result = {**schedule, 'events': events, 'actualsFetchedAt': saved.get('fetchedAt'),
+              'actualsStatus': 'stale' if saved.get('failed') and saved.get('fetchedAt') else
+                               'unavailable' if saved.get('failed') else 'current',
+              'actualsPollSeconds': ACTUALS_TTL,
+              'actualsSource': 'Forex Factory public calendar',
+              'actualsWarning': ('Actual results could not be refreshed. Previously received results are kept; missing results remain pending.'
+                                 if saved.get('failed') else '')}
+    record_calendar_actuals(events, now)
+    return result
+
+
+def record_calendar_actuals(events, now=None):
+    from accuracy import LEDGER, report, record_actual
+    if not LEDGER.exists():
+        return
+    tracked = {row['eventId']: row for row in report()['events']}
+    for event in events:
+        if event.get('actual') and event['id'] in tracked and tracked[event['id']].get('actual') is None:
+            try:
+                record_actual(event['id'], event['actual'], event.get('actualSourceUrl') or SOURCE_URL,
+                              now=now, source_kind='calendar provider')
+            except ValueError:
+                pass
+
+
+def save_calendar(result):
+    atomic_json(CACHE / 'calendar.json', result)
+    try:
+        from database import upsert_calendar_events
+        upsert_calendar_events(result.get('events', []), fetched_at=result.get('fetchedAt'))
+    except Exception:
+        pass
+    return result
+
+
 def calendar():
     CACHE.mkdir(parents=True, exist_ok=True)
     with (CACHE / 'calendar.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         cached = read_json(CACHE / 'calendar.json')
-        if cached and (utcnow() - datetime.fromisoformat(cached['fetchedAt'])).total_seconds() < TTL:
-            return {**cached, 'stale': False}
+        now = utcnow()
+        if cached and 0 <= (now - datetime.fromisoformat(cached['fetchedAt'])).total_seconds() < TTL:
+            result = with_actuals({**cached, 'stale': False}, now)
+            return save_calendar(result) if result != cached else result
         try:
             req = Request(FEED_URL, headers={'User-Agent': 'MacroAnalysis/1.0', 'Accept': 'application/json'})
             with urlopen(req, timeout=25) as response:
@@ -90,25 +173,20 @@ def calendar():
                 raise ValueError('Calendar response is too large.')
             result = {**normalize(json.loads(raw)), 'fetchedAt': stamp(), 'source': 'Forex Factory',
                       'sourceUrl': SOURCE_URL, 'feedUrl': FEED_URL, 'stale': False}
-            from accuracy import LEDGER, report, record_actual
-            if LEDGER.exists():
-                tracked = {r['eventId']: r for r in report()['events']}
-                for event in result['events']:
-                    if event.get('actual') and event['id'] in tracked and tracked[event['id']].get('actual') is None:
-                        try:
-                            record_actual(event['id'], event['actual'], SOURCE_URL, source_kind='calendar provider')
-                        except ValueError:
-                            pass
-            atomic_json(CACHE / 'calendar.json', result)
-            try:
-                from database import upsert_calendar_events
-                upsert_calendar_events(result.get('events', []), fetched_at=result.get('fetchedAt'))
-            except Exception:
-                pass
-            return result
+            # The weekly JSON omits actuals. Preserve results already observed
+            # until the independently cached public-page results refresh.
+            prior = {e['id']: e for e in (cached or {}).get('events', [])}
+            for event in result['events']:
+                old = prior.get(event['id'], {})
+                if not event['actual'] and old.get('actual'):
+                    for field in ('actual', 'actualSource', 'actualSourceUrl', 'actualFetchedAt', 'providerEventId'):
+                        if field in old:
+                            event[field] = old[field]
+            result = with_actuals(result, now)
+            return save_calendar(result)
         except (OSError, ValueError, HTTPError, URLError):
             if cached:
-                return {**cached, 'stale': True, 'warning': 'Calendar refresh failed. Showing the last saved schedule; event times may have changed.'}
+                return with_actuals({**cached, 'stale': True, 'warning': 'Calendar refresh failed. Showing the last saved schedule; event times may have changed.'}, now)
             raise ValueError('The calendar provider is unavailable. Please try again shortly.') from None
 
 

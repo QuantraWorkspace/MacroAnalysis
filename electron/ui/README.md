@@ -117,7 +117,11 @@ Macro regime, USD scorecard, gold macro context and playbooks remain unscored. T
 
 The scorecard shows each driver's formula, group weight, reference period, previous-period change, and contribution to the USD total. All individual scores are clamped to −10…+10. Contribution calculations use the full available group even when rows are filtered. Active growth/inflation simulations are labeled because observed row contributions do not reproduce the simulated total. GDP is labeled annualized rather than year-over-year.
 
-Calendar **Actual** and **Surprise** columns use provider values. Surprise is actual minus consensus with compatible units; percentages are expressed as percentage-point differences. Scaled counts such as K and M are normalized. Missing or incompatible inputs remain blank. The feed does not supply verified revisions or post-release market-price reactions.
+Calendar **Actual** and **Surprise** columns use provider values. Forex Factory's free weekly JSON supplies the schedule, consensus and previous readings; its public calendar page supplies released actuals without an API key. The backend checks that page at most once every two minutes while the calendar is being requested, independently of the 15-minute schedule cache. The open calendar checks the backend every minute and when the app regains focus. Provider publication delays can add to that interval; this is not a guaranteed real-time feed.
+
+Results are matched by currency, exact event name and UTC release timestamp. Future, leaked, tentative and all-day readings are excluded from automatic actuals. Released events remain visible by default. Missing results show **Pending** after the scheduled time, and source failures preserve already received results with a status message. If the provider changes its page format or blocks access, results remain pending; no access bypass or AI-generated replacement is used. The source link and retrieval time are available on each actual. AI post-release research is labeled separately and does not populate the Actual column.
+
+Surprise is actual minus consensus with compatible units; percentages are expressed as percentage-point differences. Scaled counts such as K and M are normalized. Missing or incompatible inputs show a dash. The first observed provider actual is frozen for forecast scoring; later values displayed in the calendar may include revisions. The feed does not supply verified first-release vintages or post-release market-price reactions.
 
 ### Paper-trading journal
 

@@ -170,6 +170,7 @@ def upsert_calendar_events(events, fetched_at=None, db_path=None):
                 impact=excluded.impact,
                 consensus=excluded.consensus,
                 previous=excluded.previous,
+                actual=CASE WHEN COALESCE(excluded.actual, '') <> '' THEN excluded.actual ELSE calendar_events.actual END,
                 source_url=excluded.source_url,
                 fetched_at=excluded.fetched_at,
                 updated_at=excluded.updated_at

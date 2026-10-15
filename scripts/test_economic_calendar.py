@@ -2,7 +2,7 @@
 import json
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
@@ -35,6 +35,93 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(data['events'][0]['consensus'], '100K')
         self.assertEqual(data['coverageEnd'], '2026-10-03')
         self.assertTrue(data['events'][0]['timeKnown'])
+
+    def test_normalization_preserves_zero_values(self):
+        event = ec.normalize([{**self.row, 'actual': 0, 'forecast': 0, 'previous': 0}])['events'][0]
+        self.assertEqual((event['actual'], event['consensus'], event['previous']), ('0', '0', '0'))
+
+    def released_schedule(self):
+        now = datetime(2026, 10, 2, 12, 31, tzinfo=timezone.utc)
+        schedule = {**ec.normalize([self.row]), 'fetchedAt': now.isoformat(), 'stale': False}
+        actual = {key: self.event[key] for key in ('title', 'currency', 'date')}
+        actual.update(actual='99K', sourceUrl='https://www.forexfactory.com/calendar?week=sep27.2026', providerEventId='12345')
+        return now, schedule, actual
+
+    def test_actuals_refresh_independently_of_cached_schedule_and_score_provider_value(self):
+        from accuracy import freeze, report
+        now, schedule, actual = self.released_schedule()
+        ec.atomic_json(self.cache / 'calendar.json', schedule)
+        freeze(self.event, {'predictedValue': '100K'}, self.now.isoformat())
+        with patch.object(ec, 'utcnow', return_value=now), patch.object(ec, 'urlopen') as feed, patch('calendar_actuals.released_actuals', return_value=[actual]) as results:
+            result = ec.calendar()
+        feed.assert_not_called()
+        results.assert_called_once_with('2026-09-27', now)
+        self.assertEqual(result['events'][0]['actual'], '99K')
+        self.assertEqual(result['events'][0]['actualSourceUrl'], actual['sourceUrl'])
+        self.assertEqual(result['actualsStatus'], 'current')
+        self.assertEqual(report()['events'][0]['actual'], '99K')
+        self.assertEqual(report()['events'][0]['actualSource'], actual['sourceUrl'])
+        self.assertEqual(ec.read_json(self.cache / 'calendar.json')['events'][0]['actual'], '99K')
+
+    def test_actuals_cache_and_failure_backoff_do_not_erase_observed_results(self):
+        now, schedule, actual = self.released_schedule()
+        ec.atomic_json(self.cache / 'calendar.json', schedule)
+        with patch.object(ec, 'utcnow', return_value=now), patch('calendar_actuals.released_actuals', return_value=[actual]):
+            ec.calendar()
+        with patch.object(ec, 'utcnow', return_value=now + timedelta(seconds=60)), patch('calendar_actuals.released_actuals') as request:
+            self.assertEqual(ec.calendar()['events'][0]['actual'], '99K')
+            request.assert_not_called()
+        with patch.object(ec, 'utcnow', return_value=now + timedelta(seconds=120)), patch('calendar_actuals.released_actuals', side_effect=ValueError('offline')):
+            result = ec.calendar()
+            self.assertEqual(result['events'][0]['actual'], '99K')
+            self.assertEqual(result['actualsStatus'], 'stale')
+            self.assertTrue(result['actualsWarning'])
+        with patch.object(ec, 'utcnow', return_value=now + timedelta(seconds=180)), patch('calendar_actuals.released_actuals') as request:
+            self.assertEqual(ec.calendar()['actualsStatus'], 'stale')
+            request.assert_not_called()
+        # A subsequent page omitting a previously published result is not a new actual.
+        with patch.object(ec, 'utcnow', return_value=now + timedelta(seconds=240)), patch('calendar_actuals.released_actuals', return_value=[]):
+            result = ec.calendar()
+            self.assertEqual(result['events'][0]['actual'], '99K')
+            self.assertEqual(result['events'][0]['actualFetchedAt'], now.isoformat())
+
+    def test_actuals_outage_does_not_break_schedule_or_claim_result(self):
+        now, schedule, _ = self.released_schedule()
+        ec.atomic_json(self.cache / 'calendar.json', schedule)
+        with patch.object(ec, 'utcnow', return_value=now), patch('calendar_actuals.released_actuals', side_effect=ValueError('blocked')):
+            result = ec.calendar()
+        self.assertFalse(result['stale'])
+        self.assertEqual(result['actualsStatus'], 'unavailable')
+        self.assertIsNone(result['actualsFetchedAt'])
+        self.assertEqual(result['events'][0]['actual'], '')
+
+    def test_actuals_require_exact_event_and_timestamp_and_reject_future_result(self):
+        now, schedule, actual = self.released_schedule()
+        candidates = [{**actual, 'title': 'ADP Non-Farm Employment Change'},
+                      {**actual, 'date': '2026-10-01T12:30:00+00:00'}]
+        with patch('calendar_actuals.released_actuals', return_value=candidates):
+            self.assertEqual(ec.with_actuals(schedule, now)['events'][0]['actual'], '')
+        (self.cache / 'actuals.json').unlink()
+        with patch('calendar_actuals.released_actuals', return_value=[actual]):
+            result = ec.with_actuals(schedule, now - timedelta(minutes=2))
+            self.assertEqual(result['events'][0]['actual'], '')
+
+    def test_actuals_cache_cannot_cross_weeks(self):
+        now, schedule, actual = self.released_schedule()
+        ec.atomic_json(self.cache / 'actuals.json', dict(coverageStart='2026-09-20', checkedAt=now.isoformat(), values=[actual]))
+        with patch('calendar_actuals.released_actuals', return_value=[]) as request:
+            self.assertEqual(ec.with_actuals(schedule, now)['events'][0]['actual'], '')
+            request.assert_called_once()
+
+    def test_actuals_can_refresh_when_schedule_download_is_stale(self):
+        now, schedule, actual = self.released_schedule()
+        schedule['fetchedAt'] = (now - timedelta(hours=1)).isoformat()
+        ec.atomic_json(self.cache / 'calendar.json', schedule)
+        with patch.object(ec, 'utcnow', return_value=now), patch.object(ec, 'urlopen', side_effect=URLError('feed offline')), patch('calendar_actuals.released_actuals', return_value=[actual]):
+            result = ec.calendar()
+        self.assertTrue(result['stale'])
+        self.assertEqual(result['events'][0]['actual'], '99K')
+        self.assertEqual(result['actualsStatus'], 'current')
 
     def test_tentative_event_and_winter_offset(self):
         event = ec.normalize([{**self.row, 'date': '2026-11-02T00:00:00-05:00'}])['events'][0]
@@ -145,6 +232,22 @@ class CalendarTests(unittest.TestCase):
             again = ec.research(self.event['id'], self.cache / 'data.json')
             self.assertEqual(again['eventId'], saved['eventId'])
             self.assertEqual(request.call_count, 1)
+
+
+class CalendarDatabaseTests(unittest.TestCase):
+    def test_result_arriving_after_insert_is_saved_and_blank_schedule_cannot_erase_it(self):
+        from database import init_db, upsert_calendar_events, get_calendar_events
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'calendar.db'
+            init_db(path)
+            event = dict(id='a' * 24, title='CPI m/m', date='2026-10-14T12:30:00+00:00', actual='')
+            upsert_calendar_events([event], db_path=path)
+            upsert_calendar_events([{**event, 'actual': '0.6%'}], db_path=path)
+            self.assertEqual(get_calendar_events(path)[0]['actual'], '0.6%')
+            upsert_calendar_events([event], db_path=path)
+            self.assertEqual(get_calendar_events(path)[0]['actual'], '0.6%')
+            upsert_calendar_events([{**event, 'actual': '0.5%'}], db_path=path)
+            self.assertEqual(get_calendar_events(path)[0]['actual'], '0.5%')
 
 
 if __name__ == '__main__':

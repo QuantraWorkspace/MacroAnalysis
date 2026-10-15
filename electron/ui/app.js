@@ -23,7 +23,8 @@
         scorecardGroup: 'all',
         calPeriod: 'today',
         calImpact: 'all',
-        calUpcomingOnly: true,
+        calUpcomingOnly: false,
+        calReleasedOnly: false,
         calSearch: '',
         simGrowth: 0,
         simInfl: 0,
@@ -347,7 +348,7 @@
             renderDetail();
         }
         if (targetView === 'calendar')
-            renderCalendar();
+            renderCalendar(true);
         if (targetView === 'accuracy')
             renderAnalytics();
         if (targetView === 'workspace')
@@ -922,8 +923,17 @@
                 $(id).textContent = macro;
         if ($('fx-source-status'))
             $('fx-source-status').textContent = 'Indicative XAUS gold feed · US macro readings follow the selected cutoff.';
-        if ($('calendar-source-status'))
-            $('calendar-source-status').textContent = calendarData?.error ? `Calendar unavailable · ${calendarData.error}` : calendarData ? `${calendarData.source || 'Calendar provider'} · ${calendarData.stale ? 'Cached / stale' : 'Retrieved'} ${formatTimestamp(calendarData.fetchedAt)} · release times shown in your local timezone` : 'Calendar · waiting for provider';
+        if ($('calendar-source-status')) {
+            const actualsState = { current: 'checked · delayed updates', stale: 'cached / stale', unavailable: 'unavailable' }[calendarData?.actualsStatus] || calendarData?.actualsStatus || 'limited coverage';
+            const actuals = `${calendarData?.actualsSource || 'Released values'}: ${actualsState}`;
+            const actualsTime = calendarData?.actualsFetchedAt ? ` · values checked ${formatTimestamp(calendarData.actualsFetchedAt)}` : '';
+            const warning = [calendarData?.actualsWarning, calendarData?.warning, calendarRefreshError].filter(Boolean).join(' · ');
+            $('calendar-source-status').textContent = calendarData?.error
+                ? `Calendar unavailable · ${calendarData.error}`
+                : calendarData
+                    ? `${calendarData.source || 'Calendar provider'} · schedule ${calendarData.stale ? 'cached / stale' : 'retrieved'} ${formatTimestamp(calendarData.fetchedAt)} · ${actuals}${actualsTime}${warning ? ` · ${warning}` : ''} · times shown in your local timezone`
+                    : 'Calendar · waiting for provider';
+        }
         if ($('source-health-content'))
             $('source-health-content').innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map(s => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || '—')}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || '') ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || 'Source')} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join('')}</tbody></table></div>`;
     }
@@ -1648,7 +1658,53 @@
     // VIEW 5: ECONOMIC CALENDAR
     // -------------------------------------------------------------------------
     let calendarData = null;
+    let calendarRequest = null;
+    let calendarRefreshError = '';
+    let calendarRenderPending = false;
     const eventResearchCache = new Map();
+    const activeEventResearch = new Set();
+    async function fetchCalendar() {
+        if (calendarRequest)
+            return calendarRequest;
+        calendarRequest = (async () => {
+            try {
+                let result;
+                if (window.electronAPI)
+                    result = await window.electronAPI.getCalendar();
+                else {
+                    const response = await fetch('/api/calendar');
+                    result = await response.json();
+                    if (!response.ok)
+                        throw new Error(result?.error || 'Calendar refresh failed.');
+                }
+                if (result?.error || !Array.isArray(result?.events))
+                    throw new Error(result?.error || 'The calendar returned an invalid response.');
+                calendarData = result;
+                calendarRefreshError = '';
+                return true;
+            }
+            catch (err) {
+                calendarRefreshError = `Refresh failed: ${err.message}. Showing the last received data.`;
+                if (!calendarData || calendarData.error)
+                    calendarData = { error: err.message };
+                return false;
+            }
+            finally {
+                calendarRequest = null;
+                updateAllTimestamps();
+                renderDailyBriefing();
+                renderSourceStatus();
+            }
+        })();
+        return calendarRequest;
+    }
+    function refreshVisibleCalendar() {
+        if (state.view === 'calendar' && document.visibilityState !== 'hidden')
+            renderCalendar(true);
+    }
+    setInterval(refreshVisibleCalendar, 60000);
+    window.addEventListener('focus', refreshVisibleCalendar);
+    document.addEventListener('visibilitychange', refreshVisibleCalendar);
     async function renderAccuracy() {
         const container = $('accuracy-content');
         if (!container)
@@ -1702,44 +1758,36 @@
             container.textContent = `Accuracy tracker unavailable: ${err.message}`;
         }
     }
-    async function renderCalendar() {
-        renderAccuracy();
+    async function renderCalendar(refresh = false) {
         const tbody = $('calendar-rows');
         if (!tbody)
-            return;
-        if (!calendarData) {
-            tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 30px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Fetching economic calendar from Forex Factory...</td></tr>';
+            return false;
+        let refreshed = true;
+        if (refresh || !calendarData) {
+            if (!calendarData)
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 30px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Fetching economic calendar...</td></tr>';
             if (typeof lucide !== 'undefined') {
                 try {
                     lucide.createIcons();
                 }
                 catch (e) { }
             }
-            try {
-                if (window.electronAPI) {
-                    calendarData = await window.electronAPI.getCalendar();
-                }
-                else {
-                    // Fallback fetch
-                    const res = await fetch('/api/calendar').catch(() => null);
-                    calendarData = res ? await res.json() : { error: 'Calendar available in Electron workstation.' };
-                }
-            }
-            catch (err) {
-                calendarData = { error: err.message };
-                renderDailyBriefing();
-                tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(err.message)}</td></tr>`;
-                return;
-            }
-            updateAllTimestamps();
-            renderDailyBriefing();
+            refreshed = await fetchCalendar();
         }
+        if (!$('accuracy-form')?.contains?.(document.activeElement))
+            renderAccuracy();
         if (calendarData.error) {
             tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(calendarData.error)}</td></tr>`;
-            return;
+            return false;
         }
+        // Keep the analysis controls stable while an explicit research request is running.
+        if (activeEventResearch.size) {
+            calendarRenderPending = true;
+            return refreshed;
+        }
+        calendarRenderPending = false;
         let events = calendarData.events || [];
-        // Filter by Period & Upcoming status
+        // Filter by period and release status.
         const now = new Date();
         const nowMs = now.getTime();
         const todayLocal = now.toLocaleDateString('en-CA');
@@ -1749,7 +1797,7 @@
         const tmrwLocal = tmrw.toLocaleDateString('en-CA');
         const tmrwUTC = tmrw.toISOString().slice(0, 10);
         const tmrwET = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(tmrw);
-        // If Upcoming Only is active (default), filter out events whose scheduled time has already passed
+        // Upcoming only is optional; the default view keeps released values visible.
         if (state.calUpcomingOnly) {
             events = events.filter(ev => {
                 if (ev.timeKnown) {
@@ -1758,6 +1806,11 @@
                 const evDateET = ev.dateET || ev.date.slice(0, 10);
                 return evDateET >= todayET;
             });
+        }
+        if (state.calReleasedOnly) {
+            events = events.filter(ev => ev.timeKnown
+                && new Date(ev.date).getTime() <= nowMs
+                && String(ev.actual ?? '').trim() !== '');
         }
         if (state.calPeriod === 'today') {
             events = events.filter(ev => {
@@ -1789,11 +1842,17 @@
             events = events.filter(ev => ev.title.toLowerCase().includes(q) || ev.impact.toLowerCase().includes(q));
         }
         if (!events.length) {
-            tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 30px;">No scheduled upcoming events matching current filters.</td></tr>';
-            return;
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 30px;">No scheduled events matching current filters.</td></tr>';
+            return refreshed;
         }
         const html = events.map(ev => {
             const d = new Date(ev.date);
+            const actual = String(ev.actual ?? '').trim();
+            const actualSourceUrl = ev.actualSourceUrl || ev.sourceUrl || '';
+            const actualTitle = `${ev.actualSource || calendarData.source || 'Calendar provider'}${ev.actualFetchedAt ? ` · received ${formatTimestamp(ev.actualFetchedAt)}` : ''}`;
+            const actualContent = actual && /^https:\/\//i.test(actualSourceUrl)
+                ? `<a href="${escape(actualSourceUrl)}" target="_blank" rel="noopener noreferrer" title="${escape(actualTitle)}">${escape(actual)}</a>`
+                : escape(actual);
             const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
             const timeLocal = ev.timeKnown ? d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : 'Tentative';
             let countdown = '';
@@ -1810,7 +1869,7 @@
                     }
                 }
                 else {
-                    countdown = `<span class="cal-countdown-released">Released</span>`;
+                    countdown = `<span class="cal-countdown-released">${actual ? 'Released' : 'Scheduled time passed'}</span>`;
                 }
             }
             const impactClass = ev.impact === 'High' ? 'impact-badge-high' : ev.impact === 'Medium' ? 'impact-badge-med' : 'impact-badge-low';
@@ -1833,7 +1892,7 @@
           <td class="cal-cell-impact"><span class="${impactClass}">${escape(ev.impact)}</span></td>
           <td class="cal-cell-mono cal-cell-prev">${escape(ev.previous || '—')}</td>
           <td class="cal-cell-mono cal-cell-forecast">${escape(ev.consensus || '—')}</td>
-          <td class="cal-cell-mono">${escape(ev.actual || '—')}</td>
+          <td class="cal-cell-mono" title="${escape(actual ? actualTitle : isPast ? 'The scheduled time has passed; a released value has not been received from the source.' : 'Awaiting the scheduled release.')}">${actualContent || (isPast ? 'Pending' : '—')}</td>
           <td class="cal-cell-mono">${escape(calendarSurprise(ev.actual, ev.consensus))}</td>
           <td id="pred-cell-${ev.id}" class="cal-cell-pred">
             <span class="cal-empty-dash">—</span>
@@ -1859,19 +1918,27 @@
         }
         // Check cached event research
         events.forEach(async (ev) => {
+            if (eventResearchCache.has(ev.id)) {
+                updateResearchCell(ev.id, eventResearchCache.get(ev.id), false);
+                return;
+            }
             if (window.electronAPI && window.electronAPI.getEventResearch) {
                 try {
                     const saved = await window.electronAPI.getEventResearch(ev.id);
                     const r = (saved && saved.research) ? saved.research : saved;
-                    if (r && (r.blocks || r.prediction || r.summary || r.text || r.predictedValue || r.goldDirection || r.actualValue)) {
+                    if (!activeEventResearch.has(ev.id) && r && (r.blocks || r.prediction || r.summary || r.text || r.predictedValue || r.goldDirection || r.actualValue)) {
                         updateResearchCell(ev.id, saved, false);
                     }
                 }
                 catch { }
             }
         });
+        return refreshed;
     }
     window.analyzeEvent = async function (eventId) {
+        if (activeEventResearch.has(eventId))
+            return;
+        activeEventResearch.add(eventId);
         const cell = $(`research-cell-${eventId}`);
         const predCell = $(`pred-cell-${eventId}`);
         const goldCell = $(`gold-cell-${eventId}`);
@@ -1881,7 +1948,7 @@
         }
         const isPast = ev ? (ev.timeKnown ? (new Date(ev.date).getTime() <= Date.now()) : (ev.dateET ? ev.dateET < new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()) : false)) : false;
         if (predCell) {
-            predCell.innerHTML = `<span style="color: var(--accent-cyan); font-size: 10px; font-family: var(--font-mono);"><i data-lucide="refresh-cw" class="spin" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 3px;"></i> ${isPast ? 'Fetching actual...' : 'Estimating...'}</span>`;
+            predCell.innerHTML = `<span style="color: var(--accent-cyan); font-size: 10px; font-family: var(--font-mono);"><i data-lucide="refresh-cw" class="spin" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 3px;"></i> ${isPast ? 'Researching release...' : 'Estimating...'}</span>`;
         }
         if (goldCell) {
             goldCell.innerHTML = '<span style="color: var(--text-muted); font-size: 10px; font-family: var(--font-mono);"><i data-lucide="refresh-cw" class="spin" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 3px;"></i> Forecasting...</span>';
@@ -1923,6 +1990,11 @@
                     }
                 }
             }, 3000);
+        }
+        finally {
+            activeEventResearch.delete(eventId);
+            if (calendarRenderPending && !activeEventResearch.size)
+                renderCalendar();
         }
     };
     function extractPredictedValue(r) {
@@ -2145,10 +2217,11 @@
               <i data-lucide="sparkles" style="width: 10px; height: 10px;"></i>
               <span>${escape(predValue || '—')}</span>
             </div>
-            <div class="cal-act-badge">
-              <span class="cal-act-label">ACT</span>
+            <div class="cal-act-badge" title="Research-reported actual; verify against the source. Calendar actuals appear in the Actual column.">
+              <span class="cal-act-label">Research</span>
               <span class="cal-act-value">${escape(actualVal)}</span>
             </div>
+            <small class="cal-actual-pending">Research-reported actual</small>
           </div>
         `;
                 if (typeof lucide !== 'undefined') {
@@ -2180,7 +2253,7 @@
             }
         }
         if (predCell && isPostRelease && !actualVal) {
-            predCell.insertAdjacentHTML('beforeend', '<small class="cal-actual-pending">ACT: Pending verification</small>');
+            predCell.insertAdjacentHTML('beforeend', '<small class="cal-actual-pending">Research actual: unavailable</small>');
         }
         // 2. Update Gold (XAU) Direction column
         if (goldCell) {
@@ -2298,8 +2371,9 @@
             <div class="metric-val text-cyan">${escape(predValue || '—')}</div>
           </div>
           <div class="modal-metric-box highlight-act">
-            <div class="metric-label text-act">Official Actual</div>
-            <div class="metric-val text-act">${escape(actualVal || 'Released')}</div>
+            <div class="metric-label text-act">Calendar actual</div>
+            <div class="metric-val text-act">${escape(ev?.actual || 'Pending')}</div>
+            ${actualVal ? `<small>Research-reported: ${escape(actualVal)} · verify source</small>` : ''}
           </div>
           <div class="modal-metric-box highlight-gold">
             <div class="metric-label text-gold">Gold (XAU) Bias</div>
@@ -2364,9 +2438,9 @@
           <div class="modal-notice-banner">
             <div>
               <div class="notice-title">
-                <i data-lucide="info" style="width: 14px; height: 14px;"></i> This economic release has already come out!
+                <i data-lucide="info" style="width: 14px; height: 14px;"></i> The scheduled release time has passed.
               </div>
-              <div class="notice-desc">Run forensic post-mortem to discover the official actual released number and analyze why the prediction was wrong or right.</div>
+              <div class="notice-desc">Run a research post-mortem to examine the prediction. The Actual column updates separately from release sources when a matching value becomes available.</div>
             </div>
             <button class="cal-action-btn cal-action-postmortem" onclick="window.runPostMortem('${eventId}')">
               <i data-lucide="zap" style="width: 12px; height: 12px;"></i>
@@ -2667,9 +2741,26 @@
             });
         }
         const upcomingToggle = $('cal-upcoming-only');
+        const releasedToggle = $('cal-released-only');
         if (upcomingToggle) {
             upcomingToggle.addEventListener('change', () => {
                 state.calUpcomingOnly = upcomingToggle.checked;
+                if (upcomingToggle.checked) {
+                    state.calReleasedOnly = false;
+                    if (releasedToggle)
+                        releasedToggle.checked = false;
+                }
+                renderCalendar();
+            });
+        }
+        if (releasedToggle) {
+            releasedToggle.addEventListener('change', () => {
+                state.calReleasedOnly = releasedToggle.checked;
+                if (releasedToggle.checked) {
+                    state.calUpcomingOnly = false;
+                    if (upcomingToggle)
+                        upcomingToggle.checked = false;
+                }
                 renderCalendar();
             });
         }
@@ -2680,10 +2771,23 @@
         $('refresh-workspace').addEventListener('click', renderWorkspace);
         $('ta-journal').addEventListener('click', () => { pendingJournalSnapshot = terminalInsights.technical?.snapshotId || ''; switchView('workspace'); });
         $('refresh-analytics').addEventListener('click', renderAnalytics);
-        $('refresh-calendar').addEventListener('click', () => {
-            calendarData = null;
-            renderCalendar();
-            showToast('Calendar refreshed from Forex Factory', 'refresh-cw');
+        $('refresh-calendar').addEventListener('click', async () => {
+            const button = $('refresh-calendar');
+            button.disabled = true;
+            $('cal-refresh-icon')?.classList.add('spin');
+            try {
+                const refreshed = await renderCalendar(true);
+                if (!refreshed)
+                    throw new Error(calendarRefreshError || calendarData?.error || 'Calendar refresh failed.');
+                showToast(calendarData.stale || calendarData.actualsWarning ? 'Calendar checked. Some source data is delayed or unavailable; see the source status.' : 'Calendar checked for available release values.', 'info', 'Economic calendar');
+            }
+            catch (err) {
+                showToast(err.message, 'error', 'Economic calendar');
+            }
+            finally {
+                button.disabled = false;
+                $('cal-refresh-icon')?.classList.remove('spin');
+            }
         });
         // CSV Export (if present)
         if ($('export')) {

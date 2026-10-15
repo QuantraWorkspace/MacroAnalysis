@@ -472,7 +472,7 @@
             <i data-lucide="calendar" style="width: 18px; height: 18px; color: var(--accent-cyan);"></i>
             Economic calendar
           </h2>
-          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">USD releases, consensus expectations, and event research.</p>
+          <p style="color: var(--text-muted); margin: 0; font-size: 12px;">USD releases, consensus expectations, delayed actual values, and event research.</p>
         </div>
         <div class="last-updated-badge" id="cal-updated-badge" title="Forex Factory Calendar Feed Last Fetched">
           <i data-lucide="clock" style="width: 12px; height: 12px; color: var(--accent-cyan);"></i>
@@ -507,8 +507,12 @@
             </div>
             <div style="width: 1px; height: 20px; background: var(--border); margin: 0 4px;"></div>
             <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--text-secondary); cursor: pointer; user-select: none;">
-              <input type="checkbox" id="cal-upcoming-only" checked style="accent-color: var(--accent-cyan); width: 14px; height: 14px; cursor: pointer;">
+              <input type="checkbox" id="cal-upcoming-only" style="accent-color: var(--accent-cyan); width: 14px; height: 14px; cursor: pointer;">
               <span>Upcoming only</span>
+            </label>
+            <label title="Show only events with a published actual value after their scheduled release time." style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--text-secondary); cursor: pointer; user-select: none;">
+              <input type="checkbox" id="cal-released-only" style="accent-color: var(--accent-cyan); width: 14px; height: 14px; cursor: pointer;">
+              <span>Released only</span>
             </label>
           </div>
 
@@ -549,7 +553,7 @@
         </div>
       </div>
 
-      <p class="accuracy-note">Surprise = provider actual minus consensus, where units match. Percentage readings use percentage-point differences. Missing actuals or incompatible units show a dash. The feed does not provide verified revisions or post-release market reactions.</p>
+      <p class="accuracy-note">The app checks for updates every minute while this calendar is visible; the free source is checked at most every two minutes. Published values can arrive later. Pending means a matching actual has not been received. Surprise = source actual minus consensus, where units match; percentage readings use percentage-point differences. AI research claims are labeled separately. The feed does not provide verified revisions or post-release market reactions.</p>
       <details id="calendar-accuracy-panel" class="panel accuracy-panel">
         <summary>Forecast accuracy</summary>
         <div id="accuracy-content" aria-live="polite">Loading accuracy tracker…</div>
