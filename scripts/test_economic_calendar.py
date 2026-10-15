@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 import economic_calendar as ec
 
 
@@ -216,6 +216,53 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(row['prediction'], '100K')
         self.assertIsNone(row['actual'])
         self.assertEqual(report()['scored'], 0)
+
+    def event_with(self, **changes):
+        return ec.normalize([{**self.row, 'forecast': '137K', 'previous': '80K', **changes}])['events'][0]
+
+    def test_research_request_never_contains_the_consensus(self):
+        event = {**self.event_with(actual='999K'), 'actualSource': 'Provider', 'actualSourceUrl': 'https://example.test/released'}
+        self.assertEqual(event['consensus'], '137K')
+        sent = ec.blind_event(event)
+        self.assertNotIn('consensus', sent)
+        self.assertEqual([key for key in sent if key.startswith('actual')], [])
+        self.assertEqual(event['consensus'], '137K')  # the caller's event is not changed
+        prompt, contents = ec.build_research_request(event, {'note': 'local indicators'}, self.now)
+        request = prompt + json.dumps(contents)
+        self.assertNotIn('137K', request)
+        self.assertNotIn('999K', request)
+        self.assertNotIn('example.test/released', request)
+        self.assertIn('80K', request)  # the previous reading is allowed input
+        self.assertIn('market consensus is not provided', prompt)
+
+    def test_research_prompt_has_no_bias_adjustment_or_trailing_history(self):
+        prompt, _ = ec.build_research_request(self.event, {}, self.now)
+        for phrase in ['Bias adjustment', 'FROZEN PREDICTIONS', 'trailing historical', 'Likely outcome vs consensus', 'Market Expectations']:
+            self.assertNotIn(phrase, prompt)
+        self.assertEqual(ec.PROMPT_VERSION, 2)
+
+    def test_search_fallback_is_recorded(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self): return json.dumps({'candidates': [{'finishReason': 'STOP', 'content': {'parts': [{'text': '## Analysis\nPayrolls projection.'}]}}]}).encode()
+        settings = {'key': 'test-only', 'model': 'test-model'}
+        with patch.object(ec, 'urlopen', side_effect=[HTTPError('https://example.test', 429, 'quota', {}, None), Response()]) as request:
+            fallback = ec.call_research(self.event, {}, settings, self.now)
+        self.assertEqual(request.call_count, 2)
+        self.assertIs(fallback['searchUsed'], False)
+        with patch.object(ec, 'urlopen', return_value=Response()):
+            searched = ec.call_research(self.event, {}, settings, self.now)
+        self.assertIs(searched['searchUsed'], True)
+        self.assertEqual((fallback['promptVersion'], searched['promptVersion']), (2, 2))
+
+    def test_research_freezes_blind_prompt_version_and_search_flag(self):
+        from accuracy import report
+        result = {'blocks': [{'kind': 'paragraph', 'text': 'Test'}], 'predictedValue': '100K', 'evidenceVersion': 1, 'groundingStatus': 'unverified', 'promptVersion': 2, 'searchUsed': False}
+        with patch.object(ec, 'calendar', return_value=self.schedule()), patch.object(ec, 'utcnow', return_value=self.now), patch.object(ec, 'stamp', return_value=self.now.isoformat()), patch.object(ec, 'config', return_value={'key': 'test-only'}), patch.object(ec, 'call_research', return_value=result):
+            ec.research(self.event['id'], self.cache / 'data.json')
+        row = report()['events'][0]
+        self.assertEqual((row['promptVersion'], row['searchUsed'], row['previous'], row['cohort']), (2, False, '80K', 'blind-unverified'))
 
     def test_request_started_before_release_but_finished_after_is_not_scored(self):
         from accuracy import report

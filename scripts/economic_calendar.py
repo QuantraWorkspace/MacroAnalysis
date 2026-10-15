@@ -814,42 +814,25 @@ def saved_report(event_id):
     return safe_saved_report(saved)
 
 
-def get_trailing_post_mortems_for_event(event, limit=3):
-    """Use frozen, scored ledger entries rather than model-written error narratives."""
-    from accuracy import report
-    matches = [row for row in report()['events'] if row['title'] == event.get('title')
-               and row['eventId'] != event.get('id') and row['error'] is not None]
-    return [dict(date=row['scheduledAt'], predicted=row['prediction'], actual=row['actual'],
-                 outcome=f"Prediction minus actual: {row['error']} {row['errorUnit']}", why='',
-                 sourceKind=row['actualSourceKind']) for row in matches[:limit]]
+PROMPT_VERSION = 2  # 2 = blind to the consensus. Ledger rows from version 1 had the consensus in the prompt.
 
 
-def call_research(event, context, settings, now):
-    model = settings.get('model') or 'gemini-flash-lite-latest'
-    models_to_try = [model]
-    for fb in ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']:
-        if fb not in models_to_try:
-            models_to_try.append(fb)
+def blind_event(event):
+    """The event as the model may see it: no consensus, and nothing about the released value or its source."""
+    return {key: value for key, value in event.items() if key != 'consensus' and not key.startswith('actual')}
 
+
+def build_research_request(event, context, now):
+    """System prompt and user contents for a pre-release estimate.
+
+    The model forecasts from the previous reading and primary evidence only. It is never given the
+    consensus, so its number is independent and the accuracy ledger can show whether it adds anything.
+    """
     event_title = event.get('title', 'USD Economic Event')
-    consensus = event.get('consensus', 'N/A')
     previous = event.get('previous', 'N/A')
-
-    trailing_matches = get_trailing_post_mortems_for_event(event, limit=3)
-    trailing_history_text = ""
-    if trailing_matches:
-        trailing_history_text = "\n### FROZEN PREDICTIONS AND FIRST-RECORDED OUTCOMES:\n"
-        for tm in trailing_matches:
-            trailing_history_text += f"- **Release on {tm['date']}**: AI Predicted '{tm['predicted'] or 'N/A'}', Actual Was '{tm['actual'] or 'N/A'}' (Outcome: {tm['outcome'] or 'Recorded'}). "
-            if tm.get('why'):
-                trailing_history_text += f"Root Cause: {tm['why'][:180]}...\n"
-            else:
-                trailing_history_text += "\n"
-        trailing_history_text += "\nThese are first-recorded outcomes, not guaranteed first-release vintages. A few observations cannot establish systematic bias. Do not change model weights based on this small sample.\n"
-
     prompt = f'''You are an elite Wall Street institutional quantitative macro economist nowcasting the upcoming USD release: '{event_title}'.
-The current market consensus expectation is '{consensus}' and the previous reading is '{previous}'.
-{trailing_history_text}
+The previous reading is '{previous}'. The market consensus is not provided, and you must not look it up, estimate it, or cite analyst forecast surveys for this release: give your own independent estimate from primary data and leading indicators.
+
 CRITICAL ACCURACY & QUANTITATIVE NOWCAST INSTRUCTION:
 Do NOT guess or estimate based on intuition. You must use a reproducible component calculation summary to calculate the point forecast mathematically based on official reporting weights and high-frequency leading indicators:
 
@@ -883,13 +866,12 @@ Write a clear, evidence-based report of no more than 650 words with these exact 
 - **Leading Indicator 1**: [Agency / Dataset name] — [Specific high-frequency precursor dataset and causal transmission]
 - **Leading Indicator 2**: [Agency / Dataset name] — [Specific high-frequency precursor dataset and causal transmission]
 - **Leading Indicator 3**: [Agency / Dataset name] — [Specific high-frequency precursor dataset and causal transmission]
-- **Market Expectations**: [Consensus / Futures pricing source] — [Market expectations baseline]
 
 ## Quantitative component build-up
 Show your step-by-step mathematical decomposition and arithmetic calculation:
 1. Sub-component / factor breakdown with estimated weights and contribution
 2. Explicit arithmetic formula (e.g. Sum(weight * component) = Net Result)
-3. Bias adjustment applied based on trailing historical release error audit
+3. Sensitivity: the single input that would move the estimate most, and by how much
 
 ## Exact prediction value
 If verified inputs are insufficient, output 'Insufficient evidence' under this heading. Otherwise state ONLY your single numerical forecast point value with its unit resulting from the calculation above (e.g. "208K", "52.4", "0.3%", "2.1M", "-3.5%"). If the event is non-numeric, state a concise qualitative bias in 1-2 words (such as "Hawkish Bias", "Dovish Bias", or "Neutral"). Output ONLY this value on a single line under this heading.
@@ -897,20 +879,30 @@ If verified inputs are insufficient, output 'Insufficient evidence' under this h
 ## Gold direction (XAU/USD)
 State your predicted directional impact on Gold (XAU/USD) as either "Bullish (Up)", "Bearish (Down)", or "Neutral (Sideways)". In 1-2 sentences explain the transmission mechanism through US real yields and the US dollar.
 
-## Likely outcome vs consensus
-Compare your calculated estimate against the market consensus. Clearly explain why your mathematical build-up points above, near, or below consensus.
+## Likely outcome vs the previous reading
+Compare your calculated estimate against the previous reading and explain what drives the change.
 
 ## Leading indicators driving the estimate
 Discuss the causal evidence from the dynamic sources identified above. Connect each leading indicator to the upcoming release.
 
 ## What it could mean for USD
-Describe conditional stronger/weaker/in-line scenarios relative to consensus and expectations for US Treasury yields and the US Dollar.
+Describe conditional stronger/weaker/in-line scenarios relative to your own estimate and expectations for US Treasury yields and the US Dollar.
 
 ## What could change the view & contrary risks
 Key uncertainties, data revisions, and contrary signals from primary sources.
 '''
+    contents = [{'role': 'user', 'parts': [{'text': json.dumps({'researchTimestamp': now.isoformat(), 'event': blind_event(event), 'localIndicators': context})}]}]
+    return prompt, contents
 
-    base_contents = [{'role': 'user', 'parts': [{'text': json.dumps({'researchTimestamp': now.isoformat(), 'event': event, 'localIndicators': context})}]}]
+
+def call_research(event, context, settings, now):
+    model = settings.get('model') or 'gemini-flash-lite-latest'
+    models_to_try = [model]
+    for fb in ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']:
+        if fb not in models_to_try:
+            models_to_try.append(fb)
+
+    prompt, base_contents = build_research_request(event, context, now)
     payload_search = {'systemInstruction': {'parts': [{'text': prompt}]},
                       'contents': base_contents,
                       'tools': [{'google_search': {}}], 'generationConfig': {'maxOutputTokens': 8000}}
@@ -918,6 +910,7 @@ Key uncertainties, data revisions, and contrary signals from primary sources.
                       'contents': base_contents,
                       'generationConfig': {'maxOutputTokens': 8000}}
     raw = None
+    search_used = False
     last_err = None
     keys_to_try = settings.get('keys') or [settings.get('key')]
     used_model = model
@@ -933,6 +926,7 @@ Key uncertainties, data revisions, and contrary signals from primary sources.
                 try:
                     with urlopen(req, timeout=90) as response:
                         raw = json.load(response)
+                        search_used = payload is payload_search
                         break
                 except HTTPError as error:
                     last_err = error
@@ -976,7 +970,8 @@ Key uncertainties, data revisions, and contrary signals from primary sources.
     gold_dir = extract_gold_direction(text, blocks)
     return {**evidence, 'searchQueries': queries,
             'searchSuggestionsHtml': metadata.get('searchEntryPoint', {}).get('renderedContent', ''),
-            'model': used_model, 'predictedValue': pred_val, 'goldDirection': gold_dir}
+            'model': used_model, 'predictedValue': pred_val, 'goldDirection': gold_dir,
+            'searchUsed': search_used, 'promptVersion': PROMPT_VERSION}
 
 
 def call_post_release_research(event, prior_saved, context, settings, now):
