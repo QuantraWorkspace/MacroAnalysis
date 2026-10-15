@@ -83,5 +83,68 @@ class AccuracyTests(unittest.TestCase):
         self.assertEqual(len(a.report()['groups']), 2)
 
 
+    def add(self, n, consensus, predicted, actual=None, version=2, grounding='grounded'):
+        """Freeze one prediction (and optionally record its actual) under a unique event id."""
+        event = {**self.event, 'id': f'{n:024x}', 'consensus': consensus, 'previous': '80K'}
+        report = {'predictedValue': predicted, 'model': 'test', 'promptVersion': version,
+                  'groundingStatus': grounding, 'searchUsed': grounding == 'grounded'}
+        self.assertTrue(a.freeze(event, report, self.before))
+        if actual is not None:
+            a.record_actual(event['id'], actual, 'https://www.bls.gov/', self.after)
+        return event
+
+    def cohort(self, cohort_id):
+        return next(c for c in a.report()['cohorts'] if c['id'] == cohort_id)
+
+    def test_freeze_records_prompt_version_search_and_previous(self):
+        self.add(1, '120K', '100K')
+        row = a.report()['events'][0]
+        self.assertEqual((row['promptVersion'], row['searchUsed'], row['previous']), (2, True, '80K'))
+        self.assertEqual(row['cohort'], 'blind-grounded')
+
+    def test_legacy_rows_without_new_fields_are_cohort_legacy(self):
+        a.freeze(self.event, {'predictedValue': '100K'}, self.before)
+        self.assertEqual(a.report()['events'][0]['promptVersion'], 1)
+        with a.ledger() as data:  # a row written before these fields existed
+            del data['events'][self.event['id']]['promptVersion']
+        self.assertEqual(a.report()['events'][0]['cohort'], 'legacy')
+
+    def test_cohorts_split_blind_grounded_unverified_and_legacy(self):
+        self.add(1, '120K', '100K', '110K', version=2, grounding='grounded')
+        self.add(2, '120K', '100K', '110K', version=2, grounding='unverified')
+        self.add(3, '120K', '100K', '110K', version=1, grounding='grounded')
+        self.add(4, '120K', '100K', version=2, grounding='grounded')  # not released yet
+        cohorts = a.report()['cohorts']
+        self.assertEqual([c['id'] for c in cohorts], ['blind-grounded', 'blind-unverified', 'legacy'])
+        self.assertEqual([(c['scored'], c['pending']) for c in cohorts], [(1, 1), (1, 0), (1, 0)])
+        self.assertEqual(a.report()['minIndependent'], 30)
+
+    def test_echo_independent_and_direction_counts(self):
+        self.add(1, '100K', '100K', '130K')   # echo: the estimate is the consensus
+        self.add(2, '100K', '120K', '140K')   # leans up, actual above consensus: hit, closer
+        self.add(3, '100K', '90K', '130K')    # leans down, actual above consensus: miss, further
+        self.add(4, '100K', '110K', '100K')   # actual lands on the consensus: no direction, further
+        self.add(5, '100K', '110K', '110K')   # leans up, actual above consensus: hit, closer
+        self.add(6, '', '100K', '120K')       # no consensus: counted as scored only
+        c = self.cohort('blind-grounded')
+        self.assertEqual((c['scored'], c['echo'], c['independent'], c['actualEqualsConsensus']), (6, 1, 4, 1))
+        self.assertEqual((c['directionN'], c['directionHits']), (3, 2))
+        self.assertAlmostEqual(c['hitRate'], 2 / 3)
+        self.assertEqual((c['closer'], c['further'], c['tie']), (2, 2, 1))
+        self.assertFalse(c['enough'])
+
+    def test_wilson_interval_and_evidence_gate(self):
+        self.assertIsNone(a.wilson(0, 0))
+        low, high = a.wilson(8, 10)
+        self.assertAlmostEqual(low, 0.490, places=3)
+        self.assertAlmostEqual(high, 0.943, places=3)
+        for n, (cons, pred, act) in enumerate([('100K', '120K', '140K'), ('100K', '90K', '70K'), ('100K', '110K', '120K')], 1):
+            self.add(n, cons, pred, act)
+        self.assertFalse(self.cohort('blind-grounded')['enough'])
+        with patch.object(a, 'MIN_INDEPENDENT', 3):
+            self.assertTrue(self.cohort('blind-grounded')['enough'])
+            self.assertEqual(a.report()['minIndependent'], 3)
+
+
 if __name__ == '__main__':
     unittest.main()

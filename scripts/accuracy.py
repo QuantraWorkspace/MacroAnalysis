@@ -11,6 +11,12 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / '.local' / 'calendar' / 'accuracy.json'
 
+# Direction hit rates are not shown as evidence of skill until this many independent calls have been graded.
+MIN_INDEPENDENT = 30
+# Estimates made while the prompt still contained the consensus (prompt version 1) are not comparable with blind ones.
+COHORTS = [('blind-grounded', 'Blind, grounded'), ('blind-unverified', 'Blind, unverified'),
+           ('legacy', 'Earlier (consensus was in the prompt)')]
+
 
 def numeric(value):
     match = re.fullmatch(r'\s*(\$)?\s*([+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+))\s*([KMBT%]?)\s*', str(value), re.I)
@@ -53,7 +59,8 @@ def freeze(event, report, completed_at):
         data['events'][event['id']] = {
             'eventId': event['id'], 'title': event['title'], 'scheduledAt': event['date'],
             'predictedAt': completed_at, 'prediction': report['predictedValue'],
-            'consensus': event.get('consensus', ''), 'model': report.get('model', ''),
+            'consensus': event.get('consensus', ''), 'previous': event.get('previous', ''), 'model': report.get('model', ''),
+            'promptVersion': report.get('promptVersion', 1), 'searchUsed': report.get('searchUsed'),
             'dataFingerprint': report.get('dataFingerprint'), 'groundingStatus': report.get('groundingStatus', 'unverified'), 'actual': None,
         }
     return True
@@ -85,10 +92,64 @@ def record_actual(event_id, value, source_url, now=None, source_kind='user recor
                    actualRecordedAt=now.isoformat(), actualSourceKind=source_kind)
 
 
+def cohort_of(row):
+    if row.get('promptVersion', 1) < 2:
+        return 'legacy'
+    return 'blind-grounded' if row.get('groundingStatus') == 'grounded' else 'blind-unverified'
+
+
+def wilson(hits, n, z=1.96):
+    """95% Wilson score interval for a proportion; None when there is nothing to measure."""
+    if n == 0:
+        return None
+    p = hits / n
+    denominator = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / denominator
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denominator
+    return max(0.0, center - half), min(1.0, center + half)
+
+
+def summarize(cohort_id, label, rows):
+    """Does the estimate add anything beyond the consensus? Counts only; no claim of skill below MIN_INDEPENDENT."""
+    stats = dict(scored=0, pending=0, echo=0, independent=0, actualEqualsConsensus=0,
+                 directionN=0, directionHits=0, closer=0, further=0, tie=0)
+    for row in rows:
+        if row['error'] is None:
+            stats['pending'] += 1
+            continue
+        stats['scored'] += 1
+        predicted, actual, consensus = numeric(row['prediction']), numeric(row['actual']), numeric(row.get('consensus'))
+        if not consensus or consensus[1] != predicted[1]:
+            continue
+        p, a, c = predicted[0], actual[0], consensus[0]
+        if math.isclose(p, c, rel_tol=1e-9, abs_tol=1e-12):
+            stats['echo'] += 1
+        else:
+            stats['independent'] += 1
+            if math.isclose(a, c, rel_tol=1e-9, abs_tol=1e-12):
+                stats['actualEqualsConsensus'] += 1
+            else:
+                stats['directionN'] += 1
+                stats['directionHits'] += (p > c) == (a > c)
+        model_error, consensus_error = abs(p - a), abs(c - a)
+        if math.isclose(model_error, consensus_error, rel_tol=1e-9, abs_tol=1e-12):
+            stats['tie'] += 1
+        elif model_error < consensus_error:
+            stats['closer'] += 1
+        else:
+            stats['further'] += 1
+    interval = wilson(stats['directionHits'], stats['directionN'])
+    return dict(id=cohort_id, label=label, **stats,
+                hitRate=stats['directionHits'] / stats['directionN'] if stats['directionN'] else None,
+                hitLow=interval[0] if interval else None, hitHigh=interval[1] if interval else None,
+                enough=stats['directionN'] >= MIN_INDEPENDENT)
+
+
 def report():
     # Reads do not create ledger files.
     if not LEDGER.exists():
-        return {'events': [], 'groups': [], 'scored': 0, 'pending': 0}
+        return {'events': [], 'groups': [], 'scored': 0, 'pending': 0, 'minIndependent': MIN_INDEPENDENT,
+                'cohorts': [summarize(cohort_id, label, []) for cohort_id, label in COHORTS]}
     with ledger() as data:
         rows = [dict(row) for row in data['events'].values()]
     groups = {}
@@ -97,6 +158,8 @@ def report():
         actual = numeric(row.get('actual'))
         row['error'] = row['absoluteError'] = row['consensusError'] = None
         row['errorUnit'] = predicted[3]
+        row['promptVersion'] = row.get('promptVersion', 1)
+        row['cohort'] = cohort_of(row)
         if not actual or actual[1] != predicted[1]:
             continue
         error = (predicted[0] - actual[0]) / predicted[2]
@@ -119,4 +182,5 @@ def report():
     scored = sum(row['error'] is not None for row in rows)
     return {'events': sorted(rows, key=lambda r: r['scheduledAt'], reverse=True),
             'groups': sorted(summaries, key=lambda g: (g['title'], g['unit'])),
-            'scored': scored, 'pending': len(rows) - scored}
+            'scored': scored, 'pending': len(rows) - scored, 'minIndependent': MIN_INDEPENDENT,
+            'cohorts': [summarize(cohort_id, label, [r for r in rows if r['cohort'] == cohort_id]) for cohort_id, label in COHORTS]}
