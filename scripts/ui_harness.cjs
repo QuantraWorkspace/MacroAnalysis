@@ -14,8 +14,14 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Keep the process alive when a check closes its window; scripts end with app.exit().
 app.on('window-all-closed', () => {});
 
+// Fail instead of hanging if a page never loads or a script never finishes.
+setTimeout(() => { console.error('ui harness: timed out after 10 minutes'); app.exit(2); }, 10 * 60 * 1000).unref();
+
 // Separate profile so checks never read or write the real app's saved settings.
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'quantra-ui-profile-')));
+const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantra-ui-profile-'));
+app.setPath('userData', profileDir);
+const tempDirs = [profileDir];
+process.on('exit', () => { for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true }); });
 
 // Build the page the same way scripts/build_dashboard.py does, but from the working files and
 // into a temp dir, so checks never touch index.html or data/quantra.db. The data payload is
@@ -32,14 +38,17 @@ function composePreview() {
     .replace('/*__SCRIPT__*/', () => read('app.js'))
     .replace('<head>', () => '<head>' + errorGuard);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantra-ui-'));
+  tempDirs.push(dir);
   fs.cpSync(path.join(UI_DIR, 'vendor'), path.join(dir, 'vendor'), { recursive: true });
   const file = path.join(dir, 'index.html');
   fs.writeFileSync(file, html);
   return file;
 }
 
-// Block real network so the page behaves the same online and offline: calls to the local
-// backend and the icon CDN fail immediately and the app shows its normal "unavailable" states.
+// Block http(s) so the page behaves the same online and offline. The icon CDN
+// (https://unpkg.com/lucide) never loads, so icon glyphs are missing in screenshots. Relative
+// `/api/...` calls resolve to file:// URLs and fail on their own, so the app shows its normal
+// "unavailable" states.
 let networkBlocked = false;
 function blockNetwork(session) {
   if (networkBlocked) return;
@@ -53,14 +62,23 @@ async function openWindow({ width = 1440, height = 900, theme = 'dark', desktop 
     webPreferences: { backgroundThrottling: false },
   });
   blockNetwork(win.webContents.session);
+  await win.webContents.session.clearStorageData({ storages: ['localstorage'] });
   await win.loadFile(composePreview());
   await wait(1500);
   if (desktop) await run(win, "document.body.classList.add('desktop-app')");
-  await run(win, `quantraTerminal.setTheme('${theme}', false)`);
+  await run(win, `window.quantraTerminal ? quantraTerminal.setTheme('${theme}', false) : null`);
   await wait(500); // let the theme colour transitions finish before anything measures styles
   return win;
 }
 
-const run = (win, code) => win.webContents.executeJavaScript(code);
+// Like executeJavaScript, but a failure names the snippet and the page's own errors instead of Electron's generic message.
+const run = async (win, code) => {
+  try {
+    return await win.webContents.executeJavaScript(code);
+  } catch (error) {
+    const pageErrors = await win.webContents.executeJavaScript('window.__errs').catch(() => null);
+    throw new Error(`${error.message}\n  while running: ${String(code).trim().slice(0, 160)}\n  page errors: ${JSON.stringify(pageErrors)}`);
+  }
+};
 
 module.exports = { app, wait, openWindow, run, UI_DIR };

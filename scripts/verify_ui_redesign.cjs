@@ -8,7 +8,8 @@ const { app, wait, openWindow, run } = require('./ui_harness.cjs');
 
 const VIEWS = ['calendar', 'cockpit', 'exogenous', 'observatory', 'technical', 'accuracy', 'workspace'];
 
-// Element IDs that app.ts reads or writes. The redesign may move or restyle them but must not drop them.
+// A subset of the element IDs: those in the redesign's zone that app.ts reads or writes. The redesign
+// may move or restyle them but must not drop them.
 const REQUIRED_IDS = [
   'refresh', 'refresh-icon', 'theme-toggle', 'theme-icon', 'shortcuts-btn',
   'clock-utc', 'clock-ny', 'clock-lon', 'masthead-updated-val',
@@ -27,9 +28,17 @@ async function baselineChecks({ check, openWindow, run, wait }) {
   const startupErrors = await run(win, 'window.__errs');
   check('startup: no uncaught errors', startupErrors.length === 0, JSON.stringify(startupErrors));
   for (const view of VIEWS) {
-    await run(win, `document.querySelector('[data-view="${view}"]').click()`);
-    await wait(400);
-    check(`view opens: ${view}`, await run(win, `document.getElementById('view-${view}').classList.contains('active')`));
+    try {
+      await run(win, `document.querySelector('[data-view="${view}"]').click()`);
+      await wait(400);
+      const state = await run(win, `(() => {
+        const section = document.getElementById('view-${view}');
+        return { active: section.classList.contains('active'), shown: section.getBoundingClientRect().height > 0, activeCount: document.querySelectorAll('.view-section.active').length };
+      })()`);
+      check(`view opens: ${view}`, state.active && state.shown && state.activeCount === 1, JSON.stringify(state));
+    } catch (error) {
+      check(`view opens: ${view}`, false, error.message);
+    }
   }
   const errors = await run(win, 'window.__errs');
   check('navigation: no uncaught errors across all views', errors.length === 0, JSON.stringify(errors));
