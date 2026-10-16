@@ -338,7 +338,57 @@ async function polishChecks({ check, openWindow, run, wait }) {
   small.destroy();
 }
 
-const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks, polishChecks];
+
+// USD scorecard: one line per driver, formula and contribution on demand.
+async function scorecardChecks({ check, openWindow, run, wait }) {
+  const win = await openWindow();
+  await run(win, "quantraTerminal.switchView('cockpit')");
+  await wait(700);
+  const table = await run(win, `(() => {
+    const rows = [...document.querySelectorAll('#scorecard-rows .scorecard-row-interactive')];
+    return {
+      headers: [...document.querySelectorAll('.scorecard-table thead th')].map(th => th.textContent.trim()),
+      rows: rows.length,
+      tallest: Math.max(...rows.map(row => row.offsetHeight)),
+      toggles: rows.filter(row => row.querySelector('.sc-toggle[aria-expanded="false"]') && document.getElementById(row.querySelector('.sc-toggle').getAttribute('aria-controls'))?.hidden === true).length,
+      bars: document.querySelectorAll('#scorecard-rows .score-bar-fill').length,
+      flags: document.querySelectorAll('#scorecard-rows .sc-flag[aria-label]').length,
+    };
+  })()`);
+  check('scorecard: four columns (Driver, Latest, Score, Stance)', table.headers.length === 4 && table.headers[0] === 'Driver' && table.headers[1] === 'Latest' && /^Score/.test(table.headers[2]) && table.headers[3] === 'Stance', JSON.stringify(table.headers));
+  const fit = await run(win, `(() => { const box = document.querySelector('.scorecard-table').closest('.table-scroll'); return { scroll: box.scrollWidth, visible: box.clientWidth }; })()`);
+  check('scorecard: all columns fit the panel at 1440px (no sideways scroll)', fit.scroll <= fit.visible, `table needs ${fit.scroll}px, panel shows ${fit.visible}px`);
+  check('scorecard: every driver row is compact (52px or less)', table.rows >= 10 && table.tallest <= 52, `${table.rows} rows, tallest ${table.tallest}px`);
+  check('scorecard: every row has a collapsed detail toggle and a score bar', table.toggles === table.rows && table.bars === table.rows, JSON.stringify(table));
+  const sub = await run(win, "document.querySelector('#scorecard-rows .scorecard-row-interactive td.sc-num .sc-sub').textContent.trim()");
+  check('scorecard: reference period and change stay visible on the row', /^[A-Z][a-z]{2} \d{4} · /.test(sub), sub);
+  check('scorecard: sources needing attention are flagged on the row', table.flags > 0, JSON.stringify(table));
+
+  await run(win, "document.querySelector('#scorecard-rows .sc-toggle').click()");
+  await wait(200);
+  const opened = await run(win, `(() => {
+    const toggle = document.querySelector('#scorecard-rows .sc-toggle');
+    const detail = document.getElementById(toggle.getAttribute('aria-controls'));
+    return { expanded: toggle.getAttribute('aria-expanded'), hidden: detail.hidden, text: detail.textContent.replace(/\\s+/g, ' ').trim(), view: document.querySelector('.nav-item.active').dataset.view };
+  })()`);
+  check('scorecard: toggle reveals formula, contribution, insight and source without leaving the page', opened.expanded === 'true' && opened.hidden === false && /Formula/.test(opened.text) && /USD contribution/.test(opened.text) && /group weight/.test(opened.text) && /Insight/.test(opened.text) && /Source/.test(opened.text) && opened.view === 'cockpit', JSON.stringify(opened));
+
+  await run(win, "document.querySelector('#scorecard-rows .scorecard-row-interactive td:nth-child(2)').click()");
+  await wait(400);
+  check('scorecard: clicking the row still opens the indicator', await run(win, "document.getElementById('view-observatory').classList.contains('active')"));
+
+  await run(win, "quantraTerminal.switchView('cockpit')");
+  await wait(300);
+  await run(win, "document.querySelector('.scorecard-filter-btn[data-grp=\"Inflation\"]').click()");
+  await wait(300);
+  const filtered = await run(win, `({ groupRows: [...document.querySelectorAll('#scorecard-rows .scorecard-group-row td:first-child')].map(td => td.textContent.trim()), rows: document.querySelectorAll('#scorecard-rows .scorecard-row-interactive').length })`);
+  check('scorecard: group filter still works', filtered.groupRows.length === 1 && /INFLATION/.test(filtered.groupRows[0]) && filtered.rows > 0 && filtered.rows < table.rows, JSON.stringify(filtered));
+  const errors = await run(win, 'window.__errs');
+  check('scorecard: no uncaught errors', errors.length === 0, JSON.stringify(errors));
+  win.destroy();
+}
+
+const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks, polishChecks, scorecardChecks];
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });

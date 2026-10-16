@@ -1088,16 +1088,19 @@
                 const source = DATA.series.find(s => s.id === item.id);
                 const readings = source && summary(source);
                 const contribution = scoreContribution(calc, item);
+                const health = source ? sourceHealth(source) : null;
                 const color = item.score > 0.5 ? 'var(--bullish)' : item.score < -0.5 ? 'var(--bearish)' : 'var(--neutral)';
-                const valStr = number(item.val, item.unit.startsWith('%') ? 2 : 1) + ' ' + item.unit;
+                const valStr = number(item.val, item.unit.startsWith('%') ? 2 : 1);
                 const widthPct = Math.min(50, Math.abs(item.score) * 5);
                 const leftPct = item.score >= 0 ? 50 : 50 - widthPct;
+                const asOf = readings?.last ? dateLabel(readings.last[0]) : 'No reading';
+                const change = readings?.delta === null || readings?.delta === undefined ? '—' : deltaLabel(source, readings.delta);
                 html += `<tr class="scorecard-row-interactive" data-id="${item.id}" title="Click to view full history chart in Observatory">
-          <td>
-            <strong>${escape(item.name)}</strong>
-            <span class="date-sub">${escape(item.group)}</span>${DATA.series.find(s => s.id === item.id) ? sourceBadge(DATA.series.find(s => s.id === item.id)) : ''}
+          <td class="sc-name">
+            <button type="button" class="sc-toggle" aria-expanded="false" aria-controls="sc-detail-${item.id}" aria-label="Show calculation for ${escape(item.name)}"><span aria-hidden="true">▸</span></button>
+            <strong>${escape(item.name)}</strong>${health?.state === 'warning' ? `<span class="sc-flag" role="img" aria-label="${escape(health.label)}" title="${escape(health.label)}"></span>` : ''}
           </td>
-          <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-highlight);">${valStr}<span class="date-sub">${readings?.last ? escape(dateLabel(readings.last[0])) : 'No reading'} · ${readings?.delta === null || readings?.delta === undefined ? 'No comparison' : escape(deltaLabel(source, readings.delta))}</span></td>
+          <td class="sc-num">${escape(valStr)}<span class="sc-unit">${escape(item.unit)}</span><span class="sc-sub">${escape(asOf)} · ${escape(change)}</span></td>
           <td>
             <div class="score-bar-wrap">
               <span class="score-pill" style="color: ${color};">${item.score >= 0 ? '+' : ''}${item.score.toFixed(1)}</span>
@@ -1105,11 +1108,17 @@
                 <div class="score-bar-fill" style="left: ${leftPct}%; width: ${widthPct}%; background: ${color};"></div>
               </div>
             </div>
-            <span class="date-sub">${contribution >= 0 ? '+' : ''}${number(contribution, 2)} USD points · ${number(scoreWeights[item.group] * 100, 0)}% group weight</span><span class="date-sub">${escape(scoreRules[item.id] || '')} · clamped −10…+10</span>
           </td>
-          <td>
-            <span class="badge-pill" style="font-size: 10px; margin-right: 6px; font-weight: 700;">${escape(item.state)}</span>
-            <span style="color: var(--text-secondary); font-size: 11px;">${escape(item.comment)}</span>
+          <td><span class="badge-pill">${escape(item.state)}</span></td>
+        </tr>
+        <tr class="scorecard-detail-row" id="sc-detail-${item.id}" hidden>
+          <td colspan="4">
+            <dl class="sc-detail">
+              <div><dt>Formula</dt><dd>${escape(scoreRules[item.id] || '—')} · clamped −10…+10</dd></div>
+              <div><dt>USD contribution</dt><dd>${contribution >= 0 ? '+' : ''}${number(contribution, 2)} USD points · ${number(scoreWeights[item.group] * 100, 0)}% group weight</dd></div>
+              <div><dt>Insight</dt><dd>${escape(item.comment)}</dd></div>
+              <div><dt>Source</dt><dd>${source ? sourceBadge(source) : '—'}</dd></div>
+            </dl>
           </td>
         </tr>`;
             });
@@ -1123,6 +1132,15 @@
             row.addEventListener('click', () => {
                 state.selected = row.dataset.id;
                 switchView('observatory');
+            });
+        });
+        // The ▸ toggle expands the calculation under its row without opening the indicator.
+        document.querySelectorAll('.sc-toggle').forEach(toggle => {
+            toggle.addEventListener('click', event => {
+                event.stopPropagation();
+                const open = toggle.getAttribute('aria-expanded') !== 'true';
+                toggle.setAttribute('aria-expanded', String(open));
+                $(toggle.getAttribute('aria-controls')).hidden = !open;
             });
         });
     }
