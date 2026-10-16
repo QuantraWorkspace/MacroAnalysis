@@ -388,7 +388,32 @@ async function scorecardChecks({ check, openWindow, run, wait }) {
   win.destroy();
 }
 
-const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks, polishChecks, scorecardChecks];
+
+// Calendar: the long explanation moves behind a collapsed "How this feed works" note, and the Release column keeps its width beside the sidebar.
+async function calendarNoteChecks({ check, openWindow, run }) {
+  const win = await openWindow();
+  const note = await run(win, `(() => {
+    const details = document.querySelector('#view-calendar > details.feed-note');
+    return {
+      exists: Boolean(details),
+      open: details?.open,
+      summary: details?.querySelector('summary')?.textContent.trim(),
+      text: details?.querySelector('p')?.textContent.trim().slice(0, 60),
+      looseNote: Boolean(document.querySelector('#view-calendar > p.accuracy-note')),
+    };
+  })()`);
+  check('calendar: feed explanation is a collapsed "How this feed works" note', note.exists && note.open === false && note.summary === 'How this feed works', JSON.stringify(note));
+  check('calendar: the explanation text is unchanged and no longer sits loose under the table', /^The app checks for updates every minute/.test(note.text || '') && !note.looseNote, JSON.stringify(note));
+  const table = await run(win, `(() => {
+    const table = document.querySelector('.cal-table');
+    const box = table.closest('.table-scroll');
+    return { release: Math.round(table.querySelectorAll('thead th')[1].getBoundingClientRect().width), needs: box.scrollWidth, shows: box.clientWidth };
+  })()`);
+  check('calendar: Release column is at least 180px wide at 1440px and the table fits its panel', table.release >= 180 && table.needs <= table.shows, JSON.stringify(table));
+  win.destroy();
+}
+
+const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks, polishChecks, scorecardChecks, calendarNoteChecks];
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });

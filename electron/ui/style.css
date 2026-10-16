@@ -2637,3 +2637,8 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
 .sc-detail dt { color: var(--text-muted); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
 .sc-detail dd { margin: 2px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
 @media (max-width: 1360px) { .cockpit-grid { grid-template-columns: 1fr; } }
+
+/* Calendar: long explanation sits behind a collapsed note */
+.feed-note { margin: 12px 0 0; font-size: 12px; }
+.feed-note summary { width: fit-content; color: var(--text-secondary); cursor: pointer; }
+.feed-note p { max-width: 900px; margin-top: 8px; }

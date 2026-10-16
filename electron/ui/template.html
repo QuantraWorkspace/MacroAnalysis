@@ -551,17 +551,17 @@
             <table class="cal-table">
               <thead>
                 <tr>
-                  <th style="width: 140px;">Date / time</th>
+                  <th style="width: 124px;">Date / time</th>
                   <th style="min-width: 220px;">Release</th>
-                  <th style="width: 85px;">Impact</th>
-                  <th style="width: 85px;">Previous</th>
-                  <th style="width: 85px;">Consensus</th>
-                  <th style="width: 100px;">Actual</th>
-                  <th style="width: 110px;">Surprise</th>
-                  <th style="width: 130px;">AI estimate</th>
-                  <th style="width: 85px;" title="AI prediction outcome from the post-release analysis">Status</th>
-                  <th style="width: 110px;">Gold bias</th>
-                  <th style="width: 120px; text-align: right;">Research</th>
+                  <th style="width: 76px;">Impact</th>
+                  <th style="width: 74px;">Previous</th>
+                  <th style="width: 80px;">Consensus</th>
+                  <th style="width: 84px;">Actual</th>
+                  <th style="width: 88px;">Surprise</th>
+                  <th style="width: 120px;">AI estimate</th>
+                  <th style="width: 72px;" title="AI prediction outcome from the post-release analysis">Status</th>
+                  <th style="width: 106px;">Gold bias</th>
+                  <th style="width: 112px; text-align: right;">Research</th>
                 </tr>
               </thead>
               <tbody id="calendar-rows">
@@ -572,7 +572,10 @@
         </div>
       </div>
 
-      <p class="accuracy-note">The app checks for updates every minute while this calendar is visible; the free source is checked at most every two minutes. Published values can arrive later. Pending means a matching actual has not been received. Surprise = source actual minus consensus, where units match; percentage readings use percentage-point differences. AI research claims are labeled separately. The feed does not provide verified revisions or post-release market reactions.</p>
+      <details class="feed-note">
+        <summary>How this feed works</summary>
+        <p class="accuracy-note">The app checks for updates every minute while this calendar is visible; the free source is checked at most every two minutes. Published values can arrive later. Pending means a matching actual has not been received. Surprise = source actual minus consensus, where units match; percentage readings use percentage-point differences. AI research claims are labeled separately. The feed does not provide verified revisions or post-release market reactions.</p>
+      </details>
       <details id="calendar-accuracy-panel" class="panel accuracy-panel">
         <summary>Forecast accuracy</summary>
         <div id="accuracy-content" aria-live="polite">Loading accuracy tracker…</div>
