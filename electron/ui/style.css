@@ -54,6 +54,7 @@
   --accent-purple-glow: transparent;
 
   --accent-blue: #3b82f6;
+  --on-accent: #0b1220; /* text on a filled accent button */
 
   --chart-grid: rgba(255, 255, 255, 0.05);
   --chart-crosshair: rgba(255, 255, 255, 0.2);
@@ -66,7 +67,7 @@
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 10px;
+  --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-full: 999px;
   --bg-hover: var(--bg-card-hover);
@@ -124,6 +125,7 @@
   --accent-purple-glow: transparent;
 
   --accent-blue: #2563eb;
+  --on-accent: #ffffff;
 
   --chart-grid: rgba(15, 23, 42, 0.06);
   --chart-crosshair: rgba(15, 23, 42, 0.2);
@@ -2151,12 +2153,15 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .last-updated-badge:hover { background: transparent; box-shadow: none; }
 .last-updated-badge .update-val { color: var(--text-secondary); font-size: 11px; font-weight: 500; }
 .shortcut-symbol { font-size: 15px; font-weight: 500; }
-.btn-primary, .btn-secondary, .btn-icon { min-height: 34px; border-radius: 6px; font-size: 12px; font-weight: 500; }
-.btn-primary { background: #356cd0; border-color: #5084e0; color: #fff; box-shadow: none; }
-.btn-primary:hover:not(:disabled) { background: #4078dd; box-shadow: none; }
-.btn-secondary { background: var(--bg-card); border-color: var(--border); }
+/* Buttons: one filled primary per page for its main action, outline for secondary actions, ghost for minor ones. */
+.btn-primary, .btn-secondary, .btn-ghost, .btn-icon { min-height: 34px; border-radius: 6px; font-size: 12px; font-weight: 500; }
+.btn-primary { background: var(--accent-cyan); border-color: var(--accent-cyan); color: var(--on-accent); font-weight: 600; box-shadow: none; }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); box-shadow: none; }
+.btn-secondary { background: transparent; border-color: var(--border); }
+.btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; background: transparent; border: 1px solid transparent; color: var(--text-secondary); }
+.btn-ghost:hover:not(:disabled) { background: var(--bg-card-hover); color: var(--text-highlight); }
 .btn-icon { background: transparent; }
-.btn-secondary svg, .btn-primary svg, .btn-icon svg { width: 14px; height: 14px; }
+.btn-secondary svg, .btn-primary svg, .btn-ghost svg, .btn-icon svg { width: 14px; height: 14px; }
 :focus-visible { outline: 2px solid var(--border-focus); outline-offset: 3px; }
 .search-input-box { min-height: 34px; border-radius: 6px; background: var(--bg-inset); }
 .search-input-box input { font-size: 12px; }
@@ -2172,7 +2177,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .panel, .pair-card, .kpi-card, .detail-panel, .playbook-section { box-shadow: none; }
 .panel:hover { border-color: var(--border-card); }
 .panel-header { padding: 16px 18px; background: var(--bg-surface); }
-.panel-title { font-size: 14px; font-weight: 600; }
+.panel-title { font-size: 13px; font-weight: 600; }
 .panel-subtitle { color: var(--text-secondary); font-size: 12px; }
 .kpi-grid { gap: 12px; margin-bottom: 20px; }
 .kpi-card { padding: 14px 16px; border-radius: var(--radius-md); }
@@ -2276,7 +2281,6 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
 .ta-controls, .ta-actions { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
 .ta-controls label { display:flex; align-items:center; gap:10px; color:var(--text-secondary); font-size:12px; }
 .ta-controls select { color:var(--text-main); background:var(--bg-card); border:1px solid var(--border); border-radius:5px; padding:7px 10px; }
-#ta-analyze { color:var(--accent-cyan); border-color:var(--accent-cyan-border); background:var(--accent-cyan-bg); }
 .ta-actions button:disabled { opacity:.45; cursor:not-allowed; }
 .ta-workspace { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:18px; align-items:start; }
 .ta-chart-panel, .ta-insights-panel { border:1px solid var(--border); border-radius:8px; background:var(--bg-card); overflow:hidden; }
@@ -2581,3 +2585,28 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
     align-items: stretch;
   }
 }
+
+/* --------------------------------------------------------------------------
+   BADGES: one tinted-pill style. Colour encodes state only:
+   good = green, warning = amber, bad = red, info = blue.
+   -------------------------------------------------------------------------- */
+.badge-pill, .kpi-pill, .source-status, .playbook-bias, .regime-badge, .ta-feed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.source-status, .ta-feed-badge { background: var(--bg-inset); color: var(--text-secondary); }
+.source-status[data-state="good"], .ta-feed-badge[data-state="live"] { background: var(--bullish-bg); color: var(--bullish); }
+.source-status[data-state="warning"] { background: var(--neutral-bg); color: var(--neutral); }
+.source-status[data-state="manual"] { background: var(--accent-cyan-bg); color: var(--accent-cyan); }
+.ta-feed-badge[data-state="stale"] { background: var(--bearish-bg); color: var(--bearish); }

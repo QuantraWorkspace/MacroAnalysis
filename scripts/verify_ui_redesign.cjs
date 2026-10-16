@@ -275,7 +275,44 @@ async function headlineCardChecks({ check, openWindow, run, wait }) {
   win.destroy();
 }
 
-const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks];
+
+// Shared component styles: one badge style, one button hierarchy, one panel shape, in both themes.
+async function polishChecks({ check, openWindow, run }) {
+  for (const theme of ['dark', 'light']) {
+    const win = await openWindow({ theme });
+    const result = await run(win, `(() => {
+      const first = selector => document.querySelector(selector);
+      const style = selector => getComputedStyle(first(selector));
+      const probe = css => { const el = document.createElement('i'); el.style.cssText = css; document.body.appendChild(el); const value = getComputedStyle(el); const out = { color: value.color, background: value.backgroundColor }; el.remove(); return out; };
+      const badges = ['.source-status', '.kpi-pill', '.badge-pill', '.playbook-bias', '.regime-badge', '.ta-feed-badge'].map(selector => ({
+        selector,
+        found: Boolean(first(selector)),
+        radius: first(selector) ? parseFloat(style(selector).borderTopLeftRadius) : 0,
+        border: first(selector) ? style(selector).borderTopWidth : '',
+      }));
+      const accent = probe('background: var(--accent-cyan)').background;
+      const onAccent = probe('color: var(--on-accent)').color;
+      return {
+        badges,
+        analyzeIsPrimary: first('#ta-analyze').classList.contains('btn-primary'),
+        primary: { background: style('.btn-primary').backgroundColor, color: style('.btn-primary').color, accent, onAccent },
+        secondaryBackground: style('#ta-journal').backgroundColor,
+        ghosts: [...document.querySelectorAll('.btn-ghost')].map(el => el.id).sort(),
+        panel: { radius: style('.panel').borderTopLeftRadius, shadow: style('.panel').boxShadow },
+        kpiRadius: style('.kpi-card').borderTopLeftRadius,
+        panelTitle: style('.panel-title').fontSize,
+      };
+    })()`);
+    const bad = result.badges.filter(b => !b.found || b.radius < 100 || b.border !== '0px');
+    check(`badges (${theme}): all six badge classes are borderless pills`, bad.length === 0, JSON.stringify(bad));
+    check(`buttons (${theme}): Analyze & mark POI is the filled primary`, result.analyzeIsPrimary && result.primary.background === result.primary.accent && result.primary.color === result.primary.onAccent, JSON.stringify(result.primary));
+    check(`buttons (${theme}): secondary is an outline, minor actions are ghost`, result.secondaryBackground === 'rgba(0, 0, 0, 0)' && result.ghosts.join(',') === 'exo-reset-btn,sim-reset-btn,ta-reset-chart,ta-zoom-in,ta-zoom-out', JSON.stringify({ background: result.secondaryBackground, ghosts: result.ghosts }));
+    check(`panels (${theme}): 8px radius, no shadow, 13px titles`, result.panel.radius === '8px' && result.kpiRadius === '8px' && result.panel.shadow === 'none' && result.panelTitle === '13px', JSON.stringify(result));
+    win.destroy();
+  }
+}
+
+const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks, polishChecks];
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
