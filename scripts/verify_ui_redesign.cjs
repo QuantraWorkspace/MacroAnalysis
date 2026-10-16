@@ -428,7 +428,50 @@ async function calendarNoteChecks({ check, openWindow, run }) {
   win.destroy();
 }
 
-const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks, polishChecks, scorecardChecks, calendarNoteChecks];
+
+// Cleanup and accessibility: no dead shell CSS, readable text in both themes.
+async function finalChecks({ check, openWindow, run }) {
+  for (const theme of ['dark', 'light']) {
+    const win = await openWindow({ theme });
+    const result = await run(win, `(() => {
+      const dead = [];
+      const scan = rules => { for (const rule of rules) { if (rule.cssRules) scan(rule.cssRules); if (rule.selectorText && /masthead|nav-tab|terminal-statusbar|brand-section/.test(rule.selectorText)) dead.push(rule.selectorText); } };
+      for (const sheet of document.styleSheets) scan(sheet.cssRules);
+
+      const channels = css => (css.match(/[\\d.]+/g) || []).slice(0, 4).map(Number);
+      const composite = (top, bottom) => { const a = top[3] === undefined ? 1 : top[3]; return [0, 1, 2].map(i => top[i] * a + bottom[i] * (1 - a)); };
+      const backdrop = el => {
+        const layers = [];
+        for (let node = el; node; node = node.parentElement) {
+          const c = channels(getComputedStyle(node).backgroundColor);
+          if (c.length && (c[3] === undefined || c[3] > 0)) layers.push(c);
+        }
+        let color = [255, 255, 255];
+        for (const layer of layers.reverse()) color = composite(layer, color);
+        return color;
+      };
+      const luminance = rgb => { const [r, g, b] = rgb.map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+
+      const targets = ['.nav-item:not(.active)', '.nav-item.active', '.nav-group-label', '.nav-item kbd', '.breadcrumb span', '.side-status small', '.side-status b',
+        '#overview-source-status', '.page-intro p', '.kpi-label', '.kpi-desc', '.kpi-pill', '.briefing-context', '.briefing-grid p', '.sc-sub', '.sc-name strong', '.badge-pill', '.playbook-bias'];
+      const low = [];
+      for (const selector of targets) {
+        const el = document.querySelector(selector);
+        if (!el) { low.push(selector + ': not found'); continue; }
+        const fg = channels(getComputedStyle(el).color).slice(0, 3);
+        const value = ratio(fg, backdrop(el));
+        if (value < 4.5) low.push(selector + ' ' + value.toFixed(2));
+      }
+      return { dead, low };
+    })()`);
+    check(`cleanup (${theme}): no stylesheet rules left for the old masthead, tabs or status bar`, result.dead.length === 0, result.dead.join(' | '));
+    check(`contrast (${theme}): shell, caption, card and scorecard text is at least 4.5:1`, result.low.length === 0, result.low.join(' | '));
+    win.destroy();
+  }
+}
+
+const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks, polishChecks, scorecardChecks, calendarNoteChecks, finalChecks];
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
