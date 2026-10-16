@@ -328,9 +328,19 @@
     // -------------------------------------------------------------------------
     // NAVIGATION & TAB SWITCHING
     // -------------------------------------------------------------------------
+    // Sidebar order drives the keyboard shortcuts: key N opens the Nth item.
+    const VIEW_META = {
+        cockpit: { group: 'Macro', label: 'Overview', key: '1' },
+        observatory: { group: 'Macro', label: 'Indicators', key: '2' },
+        calendar: { group: 'Macro', label: 'Calendar', key: '3' },
+        exogenous: { group: 'Gold', label: 'XAU/USD value', key: '4' },
+        technical: { group: 'Gold', label: 'Technical analysis', key: '5' },
+        accuracy: { group: 'Review', label: 'Accuracy', key: '6' },
+        workspace: { group: 'Review', label: 'My workspace', key: '7' }
+    };
     function switchView(targetView) {
         state.view = targetView;
-        document.querySelectorAll('.nav-tab-btn').forEach(b => {
+        document.querySelectorAll('.nav-item').forEach(b => {
             const active = b.dataset.view === targetView;
             b.classList.toggle('active', active);
             if (active)
@@ -339,6 +349,11 @@
                 b.removeAttribute('aria-current');
         });
         document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === `view-${targetView}`));
+        const meta = VIEW_META[targetView];
+        if (meta) {
+            $('crumb-group').textContent = meta.group;
+            $('crumb-page').textContent = meta.label;
+        }
         if (targetView === 'cockpit')
             renderCockpit();
         if (targetView === 'exogenous')
@@ -362,40 +377,26 @@
         }
     }
     function initNavigation() {
-        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        document.querySelectorAll('.nav-item').forEach(btn => {
             btn.addEventListener('click', () => switchView(btn.dataset.view));
         });
-        // Keyboard Shortcuts (1-4 for tabs, R for refresh, E for export, T for theme)
+        // The sidebar status opens the Data sources panel at the bottom of Overview.
+        $('sidebar-status').addEventListener('click', () => {
+            switchView('cockpit');
+            const panel = document.querySelector('.source-health-panel');
+            if (panel) {
+                panel.open = true;
+                panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+        // Keyboard Shortcuts (1-7 for views in sidebar order, R for refresh, T for theme, ? for help)
         document.addEventListener('keydown', e => {
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')
                 return;
-            if (e.key === '1') {
+            const shortcutView = Object.keys(VIEW_META).find(view => VIEW_META[view].key === e.key);
+            if (shortcutView) {
                 e.preventDefault();
-                switchView('calendar');
-            }
-            if (e.key === '2') {
-                e.preventDefault();
-                switchView('cockpit');
-            }
-            if (e.key === '3') {
-                e.preventDefault();
-                switchView('exogenous');
-            }
-            if (e.key === '4') {
-                e.preventDefault();
-                switchView('observatory');
-            }
-            if (e.key === '5') {
-                e.preventDefault();
-                switchView('technical');
-            }
-            if (e.key === '6') {
-                e.preventDefault();
-                switchView('accuracy');
-            }
-            if (e.key === '7') {
-                e.preventDefault();
-                switchView('workspace');
+                switchView(shortcutView);
             }
             if (e.key === 'r' || e.key === 'R') {
                 if (!e.metaKey && !e.ctrlKey) {
@@ -931,6 +932,12 @@
         for (const id of ['overview-source-status', 'indicators-source-status'])
             if ($(id))
                 $(id).textContent = macro;
+        if ($('sidebar-status')) {
+            $('sidebar-status').dataset.state = flagged.length ? 'warning' : 'good';
+            $('side-status-health').textContent = flagged.length
+                ? `${flagged.length} source${flagged.length === 1 ? '' : 's'} need${flagged.length === 1 ? 's' : ''} attention`
+                : 'No sources need attention';
+        }
         if ($('fx-source-status'))
             $('fx-source-status').textContent = 'Indicative XAUS gold feed · US macro readings follow the selected cutoff.';
         if ($('calendar-source-status')) {

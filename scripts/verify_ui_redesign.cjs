@@ -45,7 +45,91 @@ async function baselineChecks({ check, openWindow, run, wait }) {
   win.destroy();
 }
 
-const GROUPS = [baselineChecks];
+
+// Sidebar, top bar, breadcrumb, shortcuts and the sidebar status button.
+async function shellChecks({ check, openWindow, run, wait }) {
+  const win = await openWindow();
+  const shell = await run(win, `(() => {
+    const q = selector => document.querySelector(selector);
+    return {
+      groups: [...document.querySelectorAll('.nav-group')].map(group => ({
+        label: group.querySelector('.nav-group-label')?.textContent.trim(),
+        views: [...group.querySelectorAll('.nav-item')].map(item => item.dataset.view),
+      })),
+      hints: [...document.querySelectorAll('.nav-item kbd')].map(kbd => kbd.textContent.trim()),
+      activeView: q('.nav-item.active')?.dataset.view,
+      currentView: q('.nav-item[aria-current="page"]')?.dataset.view,
+      sidebarWidth: q('.sidebar')?.getBoundingClientRect().width,
+      topbarHeight: q('.topbar')?.getBoundingClientRect().height,
+      sidebarPosition: q('.sidebar') && getComputedStyle(q('.sidebar')).position,
+      topbarPosition: q('.topbar') && getComputedStyle(q('.topbar')).position,
+      oldChrome: Boolean(q('.masthead, .terminal-statusbar')),
+      crumb: [q('#crumb-group')?.textContent, q('#crumb-page')?.textContent],
+      shortcuts: [...document.querySelectorAll('#shortcuts-modal .shortcut-row')].slice(0, 7)
+        .map(row => [...row.children].map(cell => cell.textContent.trim()).join(' ')),
+    };
+  })()`);
+  check('shell: three nav groups in the agreed order', JSON.stringify(shell.groups) === JSON.stringify([
+    { label: 'Macro', views: ['cockpit', 'observatory', 'calendar'] },
+    { label: 'Gold', views: ['exogenous', 'technical'] },
+    { label: 'Review', views: ['accuracy', 'workspace'] },
+  ]), JSON.stringify(shell.groups));
+  check('shell: shortcut hints 1-7 follow sidebar order', shell.hints.join('') === '1234567', shell.hints.join(','));
+  check('shell: Calendar is the landing view and marked current', shell.activeView === 'calendar' && shell.currentView === 'calendar', `${shell.activeView}/${shell.currentView}`);
+  check('shell: sidebar is 208px wide and sticky', shell.sidebarWidth === 208 && shell.sidebarPosition === 'sticky', `${shell.sidebarWidth}/${shell.sidebarPosition}`);
+  check('shell: top bar is 44px high and sticky', shell.topbarHeight === 44 && shell.topbarPosition === 'sticky', `${shell.topbarHeight}/${shell.topbarPosition}`);
+  check('shell: old masthead and status bar are gone', !shell.oldChrome);
+  check('shell: breadcrumb starts at Macro > Calendar', shell.crumb.join('>') === 'Macro>Calendar', shell.crumb.join('>'));
+  check('shell: shortcuts dialog lists views in sidebar order', JSON.stringify(shell.shortcuts) === JSON.stringify([
+    'Overview 1', 'Indicators 2', 'Calendar 3', 'XAU/USD relative value 4', 'Technical analysis 5', 'Accuracy dashboard 6', 'My workspace 7',
+  ]), JSON.stringify(shell.shortcuts));
+
+  const keyMap = [['1', 'cockpit', 'Macro>Overview'], ['2', 'observatory', 'Macro>Indicators'], ['3', 'calendar', 'Macro>Calendar'],
+    ['4', 'exogenous', 'Gold>XAU/USD value'], ['5', 'technical', 'Gold>Technical analysis'], ['6', 'accuracy', 'Review>Accuracy'], ['7', 'workspace', 'Review>My workspace']];
+  for (const [key, view, crumb] of keyMap) {
+    await run(win, `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true }))`);
+    await wait(300);
+    const state = await run(win, `({
+      active: document.getElementById('view-${view}').classList.contains('active'),
+      item: document.querySelector('.nav-item.active')?.dataset.view,
+      crumb: document.getElementById('crumb-group').textContent + '>' + document.getElementById('crumb-page').textContent,
+    })`);
+    check(`shortcut ${key} opens ${view} and updates the breadcrumb`, state.active && state.item === view && state.crumb === crumb, JSON.stringify(state));
+  }
+
+  const status = await run(win, `(() => {
+    const button = document.getElementById('sidebar-status');
+    return { exists: Boolean(button), text: button?.textContent.replace(/\\s+/g, ' ').trim(), state: button?.dataset.state };
+  })()`);
+  check('status: sidebar footer shows source health and macro data time', status.exists && /(need(s)? attention|No sources need attention)/.test(status.text) && /Macro data/.test(status.text), JSON.stringify(status));
+  await run(win, "document.getElementById('sidebar-status').click()");
+  await wait(500);
+  const opened = await run(win, `({
+    view: document.getElementById('view-cockpit').classList.contains('active'),
+    panelOpen: document.querySelector('.source-health-panel')?.open,
+  })`);
+  check('status: clicking it opens Overview with Data sources expanded', opened.view && opened.panelOpen === true, JSON.stringify(opened));
+  const errors = await run(win, 'window.__errs');
+  check('shell: no uncaught errors', errors.length === 0, JSON.stringify(errors));
+  win.destroy();
+
+  const narrow = await openWindow({ width: 820, height: 800 });
+  const rail = await run(narrow, `(() => ({
+    width: document.querySelector('.sidebar').getBoundingClientRect().width,
+    labelsHidden: [...document.querySelectorAll('.nav-label')].every(label => getComputedStyle(label).display === 'none'),
+    clocks: getComputedStyle(document.querySelector('.topbar .world-clocks')).display,
+  }))()`);
+  check('responsive: sidebar collapses to a 56px icon rail below 900px', rail.width === 56 && rail.labelsHidden && rail.clocks !== 'none', JSON.stringify(rail));
+  for (const view of ['calendar', 'cockpit', 'observatory']) {
+    await run(narrow, `quantraTerminal.switchView('${view}')`);
+    await wait(300);
+    const overflow = await run(narrow, 'document.documentElement.scrollWidth - document.documentElement.clientWidth');
+    check(`responsive: no horizontal page scroll at 820px (${view})`, overflow <= 0, `${overflow}px wider than the window`);
+  }
+  narrow.destroy();
+}
+
+const GROUPS = [baselineChecks, shellChecks];
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
