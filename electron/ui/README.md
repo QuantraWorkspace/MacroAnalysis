@@ -84,7 +84,7 @@ The tracker shows mean absolute error, bias (prediction minus actual), and match
 
 ## Workspace layout
 
-The navigation separates Calendar, Overview, FX matrix, and Indicators. Data timestamps and market clocks sit in a supporting status row. Forecast accuracy is below the calendar; AI forecasts expand beneath the indicator workspace. Both dark and light themes use neutral surfaces, consistent table spacing, and keyboard focus outlines. Core header controls remain visible without the remote icon library; typography uses local font fallbacks without a blocking font download.
+The sidebar groups the views as Macro (Overview, Indicators, Calendar), Gold (XAU/USD value, Technical analysis) and Review (Accuracy, My workspace); keys 1–7 open them in that order. The top bar shows the current page, the market clocks and the Refresh, theme and shortcut buttons. Data freshness is the status button at the bottom of the sidebar; it opens Data sources & freshness at the bottom of Overview. On Overview the FX and rates headline cards show the playbook headline for the regime in the Regime card and follow the what-if simulation. Forecast accuracy is below the calendar; AI forecasts expand beneath the indicator workspace. Both dark and light themes use neutral surfaces, consistent table spacing, and keyboard focus outlines. Core header controls remain visible without the remote icon library; typography uses local font fallbacks without a blocking font download.
 
 
 ### Live gold technical analysis
@@ -115,7 +115,7 @@ Macro regime, USD scorecard, gold macro context and playbooks remain unscored. T
 
 **My workspace** (shortcut 7) saves a macro watchlist, a preferred gold-chart timeframe, and optional high-impact release reminders. The watchlist appears in Overview and links directly to each indicator or the preferred gold chart. Reminders are in-app messages, evaluated while the terminal is open; stale schedules are excluded and reminders are deduplicated in local browser storage. No background notification delivery is provided.
 
-The scorecard shows each driver's formula, group weight, reference period, previous-period change, and contribution to the USD total. All individual scores are clamped to −10…+10. Contribution calculations use the full available group even when rows are filtered. Active growth/inflation simulations are labeled because observed row contributions do not reproduce the simulated total. GDP is labeled annualized rather than year-over-year.
+The scorecard shows each driver's reference period and previous-period change on its row; expand a row with ▸ for its formula, group weight, and contribution to the USD total. All individual scores are clamped to −10…+10. Contribution calculations use the full available group even when rows are filtered. Active growth/inflation simulations are labeled because observed row contributions do not reproduce the simulated total. GDP is labeled annualized rather than year-over-year.
 
 Calendar **Actual** and **Surprise** columns use provider values. Forex Factory's free weekly JSON supplies the schedule, consensus and previous readings; its public calendar page supplies released actuals without an API key. The backend checks that page at most once every two minutes while the calendar is being requested, independently of the 15-minute schedule cache. The open calendar checks the backend every minute and when the app regains focus. Provider publication delays can add to that interval; this is not a guaranteed real-time feed.
 

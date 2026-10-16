@@ -328,9 +328,19 @@
     // -------------------------------------------------------------------------
     // NAVIGATION & TAB SWITCHING
     // -------------------------------------------------------------------------
+    // Sidebar order drives the keyboard shortcuts: key N opens the Nth item.
+    const VIEW_META = {
+        cockpit: { group: 'Macro', label: 'Overview', key: '1' },
+        observatory: { group: 'Macro', label: 'Indicators', key: '2' },
+        calendar: { group: 'Macro', label: 'Calendar', key: '3' },
+        exogenous: { group: 'Gold', label: 'XAU/USD value', key: '4' },
+        technical: { group: 'Gold', label: 'Technical analysis', key: '5' },
+        accuracy: { group: 'Review', label: 'Accuracy', key: '6' },
+        workspace: { group: 'Review', label: 'My workspace', key: '7' }
+    };
     function switchView(targetView) {
         state.view = targetView;
-        document.querySelectorAll('.nav-tab-btn').forEach(b => {
+        document.querySelectorAll('.nav-item').forEach(b => {
             const active = b.dataset.view === targetView;
             b.classList.toggle('active', active);
             if (active)
@@ -339,6 +349,11 @@
                 b.removeAttribute('aria-current');
         });
         document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === `view-${targetView}`));
+        const meta = VIEW_META[targetView];
+        if (meta) {
+            $('crumb-group').textContent = meta.group;
+            $('crumb-page').textContent = meta.label;
+        }
         if (targetView === 'cockpit')
             renderCockpit();
         if (targetView === 'exogenous')
@@ -362,40 +377,26 @@
         }
     }
     function initNavigation() {
-        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        document.querySelectorAll('.nav-item').forEach(btn => {
             btn.addEventListener('click', () => switchView(btn.dataset.view));
         });
-        // Keyboard Shortcuts (1-4 for tabs, R for refresh, E for export, T for theme)
+        // The sidebar status opens the Data sources panel at the bottom of Overview.
+        $('sidebar-status').addEventListener('click', () => {
+            switchView('cockpit');
+            const panel = document.querySelector('.source-health-panel');
+            if (panel) {
+                panel.open = true;
+                panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+        // Keyboard Shortcuts (1-7 for views in sidebar order, R for refresh, T for theme, ? for help)
         document.addEventListener('keydown', e => {
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')
                 return;
-            if (e.key === '1') {
+            const shortcutView = Object.keys(VIEW_META).find(view => VIEW_META[view].key === e.key);
+            if (shortcutView) {
                 e.preventDefault();
-                switchView('calendar');
-            }
-            if (e.key === '2') {
-                e.preventDefault();
-                switchView('cockpit');
-            }
-            if (e.key === '3') {
-                e.preventDefault();
-                switchView('exogenous');
-            }
-            if (e.key === '4') {
-                e.preventDefault();
-                switchView('observatory');
-            }
-            if (e.key === '5') {
-                e.preventDefault();
-                switchView('technical');
-            }
-            if (e.key === '6') {
-                e.preventDefault();
-                switchView('accuracy');
-            }
-            if (e.key === '7') {
-                e.preventDefault();
-                switchView('workspace');
+                switchView(shortcutView);
             }
             if (e.key === 'r' || e.key === 'R') {
                 if (!e.metaKey && !e.ctrlKey) {
@@ -928,9 +929,18 @@
         const flagged = DATA.series.filter(s => sourceHealth(s).state === 'warning');
         const manual = DATA.series.filter(s => s.status === 'manual_snapshot');
         const macro = `Macro data · ${DATA.series.length} indicators · ${flagged.length} need attention · ${manual.length} manual snapshots · retrieved ${formatTimestamp(DATA.refreshedAt)}`;
-        for (const id of ['overview-source-status', 'indicators-source-status'])
-            if ($(id))
+        for (const id of ['overview-source-status', 'indicators-source-status']) {
+            if ($(id)) {
                 $(id).textContent = macro;
+                $(id).dataset.state = flagged.length ? 'warning' : '';
+            }
+        }
+        if ($('sidebar-status')) {
+            $('sidebar-status').dataset.state = flagged.length ? 'warning' : 'good';
+            $('side-status-health').textContent = flagged.length
+                ? `${flagged.length} source${flagged.length === 1 ? '' : 's'} need${flagged.length === 1 ? 's' : ''} attention`
+                : 'No sources need attention';
+        }
         if ($('fx-source-status'))
             $('fx-source-status').textContent = 'Indicative XAUS gold feed · US macro readings follow the selected cutoff.';
         if ($('calendar-source-status')) {
@@ -943,6 +953,7 @@
                 : calendarData
                     ? `${calendarData.source || 'Calendar provider'} · schedule ${calendarData.stale ? 'cached / stale' : 'retrieved'} ${formatTimestamp(calendarData.fetchedAt)} · ${actuals}${actualsTime}${warning ? ` · ${warning}` : ''} · times shown in your local timezone`
                     : 'Calendar · waiting for provider';
+            $('calendar-source-status').dataset.state = calendarData?.error ? 'error' : (calendarData?.stale || warning) ? 'warning' : '';
         }
         if ($('source-health-content'))
             $('source-health-content').innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map(s => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || '—')}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || '') ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || 'Source')} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -979,8 +990,12 @@
       <article><h3>What changed</h3>${contributors.map(i => { const s = DATA.series.find(s => s.id === i.id); const r = s && summary(s); return `<p><strong>${escape(i.name)}</strong> · ${number(i.contribution, 1)} score points${r?.last ? `<br><span class="accuracy-note">${escape(dateLabel(r.last[0]))} · ${r.delta === null || r.delta === undefined ? 'No prior comparison' : escape(deltaLabel(s, r.delta))}</span>` : ''}</p>`; }).join('') || '<p>No indicator contributions available.</p>'}</article>
       <article><h3>Upcoming releases · 7 days</h3>${upcoming.map(e => `<p><strong>${escape(e.title)}</strong><br>${escape(formatTimestamp(e.date))} · ${escape(e.impact || 'Impact unspecified')}<br><span class="accuracy-note">Consensus ${escape(e.consensus || 'Unavailable')}</span></p>`).join('') || `<p>${calendarData?.error ? 'Calendar unavailable.' : calendarData ? 'No scheduled releases in the available feed for this window.' : 'Loading calendar…'}</p>`}</article>
       <article><h3>Gold context</h3><p>${gold ? `${escape(gold.timeframe)} gold feed · ${goldCurrent ? 'recently received' : 'stale / unavailable'}` : 'Gold feed connecting…'}</p><p>${technical ? `${escape(technical.bias.toUpperCase())} gold analysis · ${escape(technical.timeframe)} · ${techCurrent ? 'matches latest closed candle' : 'earlier candle snapshot'}<br><span class="accuracy-note">Analyzed ${escape(formatTimestamp(technical.analyzedAt))}</span>` : 'Gold analysis starts when you click Analyze & mark POI.'}</p><p class="accuracy-note">XAU/USD relative value shows observed US macro drivers. Macro readings and chart analysis can cover different periods.</p></article>
-      </div><div class="briefing-conflicts"><strong>Signals to reconcile</strong><p>${conflicts.length ? conflicts.map(escape).join('<br>') : 'No explicit disagreement detected among the available rule-based signals. This does not establish predictive confidence.'}</p></div><div class="briefing-links"><button class="btn-secondary" data-open-view="calendar">View calendar</button><button class="btn-secondary" data-open-view="technical">Open gold chart</button><button class="btn-secondary" data-open-view="accuracy">Review accuracy</button></div>`;
-        container.querySelectorAll('[data-open-view]').forEach(button => button.addEventListener('click', () => switchView(button.dataset.openView)));
+      </div>${conflicts.length ? `<div class="briefing-alert"><strong>Signals to reconcile</strong><p>${conflicts.map(escape).join('<br>')}</p></div>` : `<p class="briefing-note accuracy-note">No explicit disagreement detected among the available rule-based signals. This does not establish predictive confidence.</p>`}`;
+        const actions = $('briefing-actions');
+        if (actions) {
+            actions.innerHTML = '<button class="btn-secondary" data-open-view="calendar">View calendar</button><button class="btn-secondary" data-open-view="technical">Open gold chart</button><button class="btn-secondary" data-open-view="accuracy">Review accuracy</button>';
+            actions.querySelectorAll('[data-open-view]').forEach(button => button.addEventListener('click', () => switchView(button.dataset.openView)));
+        }
         renderSourceStatus();
         renderWatchlist();
         checkReleaseReminders();
@@ -1014,11 +1029,27 @@
         $('kpi-score-pill').className = `kpi-pill ${calc.stancePill}`;
         $('kpi-score-desc').textContent = calc.stanceDesc;
         $('kpi-score-card').className = `kpi-card ${calc.cardClass}`;
-        $('kpi-score-meter').style.width = `${Math.min(100, Math.max(5, (calc.netScore + 100) / 2))}%`;
+        const meterHalf = Math.min(50, Math.abs(calc.netScore) / 2);
+        $('kpi-score-meter').style.width = `${meterHalf}%`;
+        $('kpi-score-meter').style.left = `${calc.netScore >= 0 ? 50 : 50 - meterHalf}%`;
+        $('kpi-score-meter').style.background = calc.netScore >= 0 ? 'var(--bullish)' : 'var(--bearish)';
         $('kpi-regime-val').textContent = calc.regimeName.split(':')[1]?.trim() || calc.regimeName;
         $('kpi-regime-pill').textContent = calc.regimeName.split(':')[0]?.trim() || 'REGIME';
         $('kpi-regime-pill').className = `kpi-pill ${calc.regimePill}`;
         $('kpi-regime-desc').textContent = calc.regimeDesc;
+        // FX and rates cards mirror the playbook for the same regime as the Regime card (including a what-if simulation).
+        const regimeTag = (calc.regimeName.split(':')[0] || 'Regime').trim();
+        const regimePlaybook = playbookFor(calc.regimeId);
+        [['fx', 'Foreign Exchange'], ['rates', 'Fixed Income']].forEach(([key, assetName]) => {
+            const entry = regimePlaybook.find(card => card.asset.includes(assetName));
+            if (!entry)
+                return;
+            $(`kpi-${key}-val`).textContent = biasLabel(entry.bias);
+            $(`kpi-${key}-pill`).textContent = `${regimeTag} playbook`;
+            $(`kpi-${key}-pill`).className = `kpi-pill ${entry.bClass}`;
+            $(`kpi-${key}-desc`).textContent = entry.text;
+            $(`kpi-${key}-desc`).title = entry.text;
+        });
         $('scorecard-total-badge').textContent = `Net: ${(calc.netScore >= 0 ? '+' : '') + calc.netScore.toFixed(1)} / 100`;
         $('regime-coord-badge').textContent = `Growth ${calc.growthAvg >= 0 ? '+' : ''}${calc.growthAvg.toFixed(1)} · Infl ${calc.inflAvg >= 0 ? '+' : ''}${calc.inflAvg.toFixed(1)}`;
         $('cockpit-regime-title').textContent = calc.regimeName;
@@ -1057,16 +1088,19 @@
                 const source = DATA.series.find(s => s.id === item.id);
                 const readings = source && summary(source);
                 const contribution = scoreContribution(calc, item);
+                const health = source ? sourceHealth(source) : null;
                 const color = item.score > 0.5 ? 'var(--bullish)' : item.score < -0.5 ? 'var(--bearish)' : 'var(--neutral)';
-                const valStr = number(item.val, item.unit.startsWith('%') ? 2 : 1) + ' ' + item.unit;
+                const valStr = number(item.val, item.unit.startsWith('%') ? 2 : 1);
                 const widthPct = Math.min(50, Math.abs(item.score) * 5);
                 const leftPct = item.score >= 0 ? 50 : 50 - widthPct;
+                const asOf = readings?.last ? dateLabel(readings.last[0]) : 'No reading';
+                const change = readings?.delta === null || readings?.delta === undefined ? '—' : deltaLabel(source, readings.delta);
                 html += `<tr class="scorecard-row-interactive" data-id="${item.id}" title="Click to view full history chart in Observatory">
-          <td>
-            <strong>${escape(item.name)}</strong>
-            <span class="date-sub">${escape(item.group)}</span>${DATA.series.find(s => s.id === item.id) ? sourceBadge(DATA.series.find(s => s.id === item.id)) : ''}
+          <td class="sc-name">
+            <button type="button" class="sc-toggle" title="Show calculation" aria-expanded="false" aria-controls="sc-detail-${item.id}" aria-label="Show calculation for ${escape(item.name)}"><span aria-hidden="true">▸</span></button>
+            <strong>${escape(item.name)}</strong>${health?.state === 'warning' ? `<span class="sc-flag" role="img" aria-label="${escape(health.label)}" title="${escape(health.label)}"></span>` : ''}
           </td>
-          <td style="font-family: var(--font-mono); font-weight: 700; color: var(--text-highlight);">${valStr}<span class="date-sub">${readings?.last ? escape(dateLabel(readings.last[0])) : 'No reading'} · ${readings?.delta === null || readings?.delta === undefined ? 'No comparison' : escape(deltaLabel(source, readings.delta))}</span></td>
+          <td class="sc-num">${escape(valStr)}&nbsp;<span class="sc-unit">${escape(item.unit)}</span><span class="sc-sub">${escape(asOf)} · ${escape(change)}</span></td>
           <td>
             <div class="score-bar-wrap">
               <span class="score-pill" style="color: ${color};">${item.score >= 0 ? '+' : ''}${item.score.toFixed(1)}</span>
@@ -1074,11 +1108,17 @@
                 <div class="score-bar-fill" style="left: ${leftPct}%; width: ${widthPct}%; background: ${color};"></div>
               </div>
             </div>
-            <span class="date-sub">${contribution >= 0 ? '+' : ''}${number(contribution, 2)} USD points · ${number(scoreWeights[item.group] * 100, 0)}% group weight</span><span class="date-sub">${escape(scoreRules[item.id] || '')} · clamped −10…+10</span>
           </td>
-          <td>
-            <span class="badge-pill" style="font-size: 10px; margin-right: 6px; font-weight: 700;">${escape(item.state)}</span>
-            <span style="color: var(--text-secondary); font-size: 11px;">${escape(item.comment)}</span>
+          <td><span class="badge-pill">${escape(item.state)}</span></td>
+        </tr>
+        <tr class="scorecard-detail-row" id="sc-detail-${item.id}" hidden>
+          <td colspan="4">
+            <dl class="sc-detail">
+              <div><dt>Formula</dt><dd>${escape(scoreRules[item.id] || '—')} · clamped −10…+10</dd></div>
+              <div><dt>USD contribution</dt><dd>${contribution >= 0 ? '+' : ''}${number(contribution, 2)} USD points · ${number(scoreWeights[item.group] * 100, 0)}% group weight</dd></div>
+              <div><dt>Insight</dt><dd>${escape(item.comment)}</dd></div>
+              <div><dt>Source</dt><dd>${source ? sourceBadge(source) : '—'}</dd></div>
+            </dl>
           </td>
         </tr>`;
             });
@@ -1092,6 +1132,15 @@
             row.addEventListener('click', () => {
                 state.selected = row.dataset.id;
                 switchView('observatory');
+            });
+        });
+        // The ▸ toggle expands the calculation under its row without opening the indicator.
+        document.querySelectorAll('.sc-toggle').forEach(toggle => {
+            toggle.addEventListener('click', event => {
+                event.stopPropagation();
+                const open = toggle.getAttribute('aria-expanded') !== 'true';
+                toggle.setAttribute('aria-expanded', String(open));
+                $(toggle.getAttribute('aria-controls')).hidden = !open;
             });
         });
     }
@@ -1177,34 +1226,45 @@
     `;
     }
     // Tactical Asset Class Playbooks
+    const PLAYBOOKS = {
+        reflation: [
+            { asset: '<i data-lucide="arrow-right-left" style="width: 14px; height: 14px; color: var(--bullish);"></i> Foreign Exchange (FX)', bias: 'BEARISH USD / LONG CARRY', bClass: 'bg-bullish', text: 'Pro-cyclical high-beta FX outperformance: Long AUD, CAD, and NZD against funding currencies (JPY, CHF). USD softens as global growth outside the US accelerates.' },
+            { asset: '<i data-lucide="trending-down" style="width: 14px; height: 14px; color: var(--bearish);"></i> Fixed Income & Yield Curve', bias: 'BEAR STEEPENER', bClass: 'bg-bearish', text: 'Underweight duration across 10Y/30Y Treasuries. Yields rise aggressively driven by rising real growth expectations and breakeven inflation.' },
+            { asset: '<i data-lucide="trending-up" style="width: 14px; height: 14px; color: var(--bullish);"></i> Equities & Sectors', bias: 'OVERWEIGHT VALUE & CYCLICALS', bClass: 'bg-bullish', text: 'Financials, Industrials, Materials, and Energy lead market alpha. Small-caps (Russell 2000) outperform megacap tech on accelerating economic demand.' },
+            { asset: '<i data-lucide="database" style="width: 14px; height: 14px; color: var(--bullish);"></i> Commodities', bias: 'STRONGLY BULLISH', bClass: 'bg-bullish', text: 'Industrial metals (Copper, Iron Ore) and Crude Oil surge on global supply-demand tightness. Broad commodity index long is prime trade.' }
+        ],
+        stagflation: [
+            { asset: '<i data-lucide="arrow-right-left" style="width: 14px; height: 14px; color: var(--bullish);"></i> Foreign Exchange (FX)', bias: 'BULLISH USD / SHORT CARRY', bClass: 'bg-bullish', text: 'Long USD on yield preservation and international cash liquidity. Short low-yielding G10 currencies (JPY, EUR, CHF) squeezed by higher global commodity import bills.' },
+            { asset: '<i data-lucide="trending-down" style="width: 14px; height: 14px; color: var(--bearish);"></i> Fixed Income & Yield Curve', bias: 'BEAR FLATTENER / SHORT BONDS', bClass: 'bg-bearish', text: '2Y yields press higher as central banks maintain restrictive terminal rates. Term premium rises; hold short-duration T-Bills and floating rates.' },
+            { asset: '<i data-lucide="trending-up" style="width: 14px; height: 14px; color: var(--neutral);"></i> Equities & Sectors', bias: 'DEFENSIVE / QUALITY POSTURE', bClass: 'bg-neutral', text: 'Underweight high-PE growth tech vulnerable to discount rate surges. Overweight Healthcare, Consumer Staples, and cash-rich dividend aristocrats.' },
+            { asset: '<i data-lucide="database" style="width: 14px; height: 14px; color: var(--bullish);"></i> Commodities', bias: 'BULLISH ENERGY & GOLD', bClass: 'bg-bullish', text: 'Crude oil and natural gas benefit from structural supply constraints. Gold outperforms as a premier hedge against currency debasement and real stagflation.' }
+        ],
+        deflation: [
+            { asset: '<i data-lucide="arrow-right-left" style="width: 14px; height: 14px; color: var(--neutral);"></i> Foreign Exchange (FX)', bias: 'LONG SAFE HAVENS', bClass: 'bg-neutral', text: 'Buy defensive safe havens: Long JPY (unwinding of global carry trades), Long CHF, and USD cash. Avoid commodity currencies (AUD, CAD, NZD).' },
+            { asset: '<i data-lucide="trending-down" style="width: 14px; height: 14px; color: var(--bullish);"></i> Fixed Income & Yield Curve', bias: 'BULL STEEPENER / BUY 10Y/30Y', bClass: 'bg-bullish', text: 'Maximum long duration exposure. Benchmark 10Y and 30Y Treasury yields plummet as the market prices rapid emergency policy rate cuts.' },
+            { asset: '<i data-lucide="trending-up" style="width: 14px; height: 14px; color: var(--bearish);"></i> Equities & Sectors', bias: 'UNDERWEIGHT EQUITIES', bClass: 'bg-bearish', text: 'Severe earnings contraction and multiple compression. Rotate capital strictly into defensive utilities or cash equivalents.' },
+            { asset: '<i data-lucide="database" style="width: 14px; height: 14px; color: var(--bearish);"></i> Commodities', bias: 'STRONGLY BEARISH COMMODITIES', bClass: 'bg-bearish', text: 'Sell Copper, WTI Crude, and Industrial Metals. Disinflationary demand collapse cripples physical commodity consumption.' }
+        ],
+        goldilocks: [
+            { asset: '<i data-lucide="arrow-right-left" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i> Foreign Exchange (FX)', bias: 'SOFT USD / RISK-ON FX', bClass: 'bg-cyan', text: 'Strong global risk sentiment favors high-yielding carry trades and growth currencies (AUD/USD, EUR/USD). Modest USD weakness.' },
+            { asset: '<i data-lucide="trending-down" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i> Fixed Income & Yield Curve', bias: 'BULL FLATTENER / STABLE YIELDS', bClass: 'bg-cyan', text: 'Yields stabilize as inflation normalizes. Attractive carry in investment-grade corporate credit and municipal bonds.' },
+            { asset: '<i data-lucide="trending-up" style="width: 14px; height: 14px; color: var(--bullish);"></i> Equities & Sectors', bias: 'STRONGLY BULLISH TECH & GROWTH', bClass: 'bg-bullish', text: 'Prime sweet-spot for equities: Nasdaq 100, S&P 500, semiconductor leaders, and growth stocks expand multiples in an ideal non-inflationary boom.' },
+            { asset: '<i data-lucide="database" style="width: 14px; height: 14px; color: var(--neutral);"></i> Commodities', bias: 'SELECTIVE / RANGE-BOUND', bClass: 'bg-neutral', text: 'Industrial metals post moderate gains; Gold and energy remain range-bound without urgent inflation or panic hedging demand.' }
+        ]
+    };
+    // "BEARISH USD / LONG CARRY" -> "Bearish USD / long carry"
+    const BIAS_ACRONYMS = new Set(['USD', 'FX', '10Y/30Y']);
+    function biasLabel(bias) {
+        const words = String(bias).split(' ').map(word => BIAS_ACRONYMS.has(word) ? word : word.toLowerCase());
+        if (words[0] && !BIAS_ACRONYMS.has(words[0]))
+            words[0] = words[0].charAt(0).toUpperCase() + words[0].slice(1);
+        return words.join(' ');
+    }
+    function playbookFor(regimeId) {
+        return PLAYBOOKS[regimeId] || PLAYBOOKS.reflation;
+    }
     function renderPlaybooks(regimeId) {
-        const playbooks = {
-            reflation: [
-                { asset: '<i data-lucide="arrow-right-left" style="width: 14px; height: 14px; color: var(--bullish);"></i> Foreign Exchange (FX)', bias: 'BEARISH USD / LONG CARRY', bClass: 'bg-bullish', text: 'Pro-cyclical high-beta FX outperformance: Long AUD, CAD, and NZD against funding currencies (JPY, CHF). USD softens as global growth outside the US accelerates.' },
-                { asset: '<i data-lucide="trending-down" style="width: 14px; height: 14px; color: var(--bearish);"></i> Fixed Income & Yield Curve', bias: 'BEAR STEEPENER', bClass: 'bg-bearish', text: 'Underweight duration across 10Y/30Y Treasuries. Yields rise aggressively driven by rising real growth expectations and breakeven inflation.' },
-                { asset: '<i data-lucide="trending-up" style="width: 14px; height: 14px; color: var(--bullish);"></i> Equities & Sectors', bias: 'OVERWEIGHT VALUE & CYCLICALS', bClass: 'bg-bullish', text: 'Financials, Industrials, Materials, and Energy lead market alpha. Small-caps (Russell 2000) outperform megacap tech on accelerating economic demand.' },
-                { asset: '<i data-lucide="database" style="width: 14px; height: 14px; color: var(--bullish);"></i> Commodities', bias: 'STRONGLY BULLISH', bClass: 'bg-bullish', text: 'Industrial metals (Copper, Iron Ore) and Crude Oil surge on global supply-demand tightness. Broad commodity index long is prime trade.' }
-            ],
-            stagflation: [
-                { asset: '<i data-lucide="arrow-right-left" style="width: 14px; height: 14px; color: var(--bullish);"></i> Foreign Exchange (FX)', bias: 'BULLISH USD / SHORT CARRY', bClass: 'bg-bullish', text: 'Long USD on yield preservation and international cash liquidity. Short low-yielding G10 currencies (JPY, EUR, CHF) squeezed by higher global commodity import bills.' },
-                { asset: '<i data-lucide="trending-down" style="width: 14px; height: 14px; color: var(--bearish);"></i> Fixed Income & Yield Curve', bias: 'BEAR FLATTENER / SHORT BONDS', bClass: 'bg-bearish', text: '2Y yields press higher as central banks maintain restrictive terminal rates. Term premium rises; hold short-duration T-Bills and floating rates.' },
-                { asset: '<i data-lucide="trending-up" style="width: 14px; height: 14px; color: var(--neutral);"></i> Equities & Sectors', bias: 'DEFENSIVE / QUALITY POSTURE', bClass: 'bg-neutral', text: 'Underweight high-PE growth tech vulnerable to discount rate surges. Overweight Healthcare, Consumer Staples, and cash-rich dividend aristocrats.' },
-                { asset: '<i data-lucide="database" style="width: 14px; height: 14px; color: var(--bullish);"></i> Commodities', bias: 'BULLISH ENERGY & GOLD', bClass: 'bg-bullish', text: 'Crude oil and natural gas benefit from structural supply constraints. Gold outperforms as a premier hedge against currency debasement and real stagflation.' }
-            ],
-            deflation: [
-                { asset: '<i data-lucide="arrow-right-left" style="width: 14px; height: 14px; color: var(--neutral);"></i> Foreign Exchange (FX)', bias: 'LONG SAFE HAVENS', bClass: 'bg-neutral', text: 'Buy defensive safe havens: Long JPY (unwinding of global carry trades), Long CHF, and USD cash. Avoid commodity currencies (AUD, CAD, NZD).' },
-                { asset: '<i data-lucide="trending-down" style="width: 14px; height: 14px; color: var(--bullish);"></i> Fixed Income & Yield Curve', bias: 'BULL STEEPENER / BUY 10Y/30Y', bClass: 'bg-bullish', text: 'Maximum long duration exposure. Benchmark 10Y and 30Y Treasury yields plummet as the market prices rapid emergency policy rate cuts.' },
-                { asset: '<i data-lucide="trending-up" style="width: 14px; height: 14px; color: var(--bearish);"></i> Equities & Sectors', bias: 'UNDERWEIGHT EQUITIES', bClass: 'bg-bearish', text: 'Severe earnings contraction and multiple compression. Rotate capital strictly into defensive utilities or cash equivalents.' },
-                { asset: '<i data-lucide="database" style="width: 14px; height: 14px; color: var(--bearish);"></i> Commodities', bias: 'STRONGLY BEARISH COMMODITIES', bClass: 'bg-bearish', text: 'Sell Copper, WTI Crude, and Industrial Metals. Disinflationary demand collapse cripples physical commodity consumption.' }
-            ],
-            goldilocks: [
-                { asset: '<i data-lucide="arrow-right-left" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i> Foreign Exchange (FX)', bias: 'SOFT USD / RISK-ON FX', bClass: 'bg-cyan', text: 'Strong global risk sentiment favors high-yielding carry trades and growth currencies (AUD/USD, EUR/USD). Modest USD weakness.' },
-                { asset: '<i data-lucide="trending-down" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i> Fixed Income & Yield Curve', bias: 'BULL FLATTENER / STABLE YIELDS', bClass: 'bg-cyan', text: 'Yields stabilize as inflation normalizes. Attractive carry in investment-grade corporate credit and municipal bonds.' },
-                { asset: '<i data-lucide="trending-up" style="width: 14px; height: 14px; color: var(--bullish);"></i> Equities & Sectors', bias: 'STRONGLY BULLISH TECH & GROWTH', bClass: 'bg-bullish', text: 'Prime sweet-spot for equities: Nasdaq 100, S&P 500, semiconductor leaders, and growth stocks expand multiples in an ideal non-inflationary boom.' },
-                { asset: '<i data-lucide="database" style="width: 14px; height: 14px; color: var(--neutral);"></i> Commodities', bias: 'SELECTIVE / RANGE-BOUND', bClass: 'bg-neutral', text: 'Industrial metals post moderate gains; Gold and energy remain range-bound without urgent inflation or panic hedging demand.' }
-            ]
-        };
-        const cards = playbooks[regimeId] || playbooks.reflation;
+        const cards = playbookFor(regimeId);
         $('playbook-cards').innerHTML = cards.map(c => `
       <div class="playbook-card">
         <div class="playbook-card-header">

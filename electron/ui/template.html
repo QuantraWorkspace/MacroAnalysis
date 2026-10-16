@@ -11,67 +11,93 @@
 <body>
   <script>if (window.electronAPI) document.body.classList.add("desktop-app");</script>
 
-  <!-- Masthead Navigation & Desktop Control Bar -->
-  <header class="masthead">
-    <!-- Brand Identity & Terminal Beacon -->
-    <div class="brand-section">
-      <div class="brand-glyph" title="Quantra Macro Terminal">
-        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+  <!-- App shell: sidebar navigation + top bar. Order here drives the keyboard shortcuts (1-7). -->
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Terminal navigation">
+      <div class="side-drag" aria-hidden="true"></div>
+      <div class="side-brand">
+        <div class="brand-glyph" title="Quantra Macro Terminal">
+          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">QUANTRA</span>
+          <span class="brand-tag">Macro Workstation</span>
+        </div>
       </div>
-      <div class="brand-text">
-        <span class="brand-title">QUANTRA</span>
-        <span class="brand-tag">Macro Workstation</span>
+
+      <nav class="side-nav" aria-label="Terminal views">
+        <div class="nav-group" role="group" aria-labelledby="nav-group-macro">
+          <div class="nav-group-label" id="nav-group-macro">Macro</div>
+          <button class="nav-item" data-view="cockpit" id="tab-cockpit" title="Overview (1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            <span class="nav-label">Overview</span><kbd>1</kbd>
+          </button>
+          <button class="nav-item" data-view="observatory" id="tab-observatory" title="Indicators (2)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            <span class="nav-label">Indicators</span><kbd>2</kbd>
+          </button>
+          <button class="nav-item active" data-view="calendar" id="tab-calendar" aria-current="page" title="Calendar (3)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span class="nav-label">Calendar</span><kbd>3</kbd>
+          </button>
+        </div>
+        <div class="nav-group" role="group" aria-labelledby="nav-group-gold">
+          <div class="nav-group-label" id="nav-group-gold">Gold</div>
+          <button class="nav-item" data-view="exogenous" id="tab-exogenous" title="XAU/USD value (4)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
+            <span class="nav-label">XAU/USD value</span><kbd>4</kbd>
+          </button>
+          <button class="nav-item" data-view="technical" id="tab-technical" title="Technical analysis (5)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v4"/><rect x="7" y="9" width="4" height="6" rx="1"/><path d="M9 15v2"/><path d="M17 3v2"/><rect x="15" y="5" width="4" height="8" rx="1"/><path d="M17 13v3"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></svg>
+            <span class="nav-label">Technical analysis</span><kbd>5</kbd>
+          </button>
+        </div>
+        <div class="nav-group" role="group" aria-labelledby="nav-group-review">
+          <div class="nav-group-label" id="nav-group-review">Review</div>
+          <button class="nav-item" data-view="accuracy" id="tab-accuracy" title="Accuracy (6)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            <span class="nav-label">Accuracy</span><kbd>6</kbd>
+          </button>
+          <button class="nav-item" data-view="workspace" id="tab-workspace" title="My workspace (7)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+            <span class="nav-label">My workspace</span><kbd>7</kbd>
+          </button>
+        </div>
+      </nav>
+
+      <button id="sidebar-status" class="side-status" type="button" data-state="" title="Open data sources and freshness">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="status-text">
+          <b id="side-status-health">Checking sources…</b>
+          <small>Macro data <span class="update-val" id="masthead-updated-val">--</span></small>
+        </span>
+      </button>
+    </aside>
+
+  <div class="app-main">
+    <header class="topbar">
+      <nav class="breadcrumb" aria-label="Current page">
+        <span id="crumb-group">Macro</span>
+        <span class="crumb-sep" aria-hidden="true">›</span>
+        <span id="crumb-page" aria-current="page">Calendar</span>
+      </nav>
+      <span class="topbar-spacer"></span>
+      <div class="world-clocks" id="world-clocks" title="Financial center times">
+        <div class="clock-item"><strong>UTC</strong><span class="time-val" id="clock-utc">--:--</span></div>
+        <div class="clock-item"><strong>New York</strong><span class="time-val" id="clock-ny">--:--</span></div>
+        <div class="clock-item"><strong>London</strong><span class="time-val" id="clock-lon">--:--</span></div>
       </div>
-    </div>
-
-    <!-- Segmented Navigation Tabs -->
-    <nav class="nav-tabs" aria-label="Terminal Views">
-      <button class="nav-tab-btn active" data-view="calendar" id="tab-calendar" aria-current="page" title="Economic Calendar">
-        <span>Calendar</span>
-      </button>
-      <button class="nav-tab-btn" data-view="cockpit" id="tab-cockpit" title="Trader Cockpit">
-        <span>Overview</span>
-      </button>
-      <button class="nav-tab-btn" data-view="exogenous" id="tab-exogenous" title="XAU/USD relative value">
-        <span>XAU/USD value</span>
-      </button>
-      <button class="nav-tab-btn" data-view="observatory" id="tab-observatory" title="Indicator Monitor">
-        <span>Indicators</span>
-      </button>
-      <button class="nav-tab-btn" data-view="technical" id="tab-technical" title="Gold technical analysis"><span>Technical analysis</span></button>
-      <button class="nav-tab-btn" data-view="accuracy" id="tab-accuracy" title="Accuracy dashboard"><span>Accuracy</span></button>
-      <button class="nav-tab-btn" data-view="workspace" id="tab-workspace" title="Watchlist and paper journal"><span>My workspace</span></button>
-    </nav>
-
-    <!-- Masthead Right Actions & World Clocks -->
-    <div class="masthead-actions">
-      <!-- Quick Actions -->
       <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
         <svg id="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg>
         <span>Refresh</span>
       </button>
-
       <button id="theme-toggle" aria-label="Toggle color theme" class="btn-icon" title="Toggle Dark / Light Theme (Hotkey: T)">
         <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
       </button>
       <button id="shortcuts-btn" aria-label="Keyboard shortcuts" class="btn-icon" title="Keyboard Shortcuts (?)">
         <span aria-hidden="true" class="shortcut-symbol">?</span>
       </button>
-    </div>
-  </header>
-
-  <div class="terminal-statusbar" aria-label="Data and market clocks">
-    <div class="last-updated-badge" id="masthead-last-updated" title="Latest saved macro observations">
-      <span class="update-label">Macro data</span>
-      <span class="update-val" id="masthead-updated-val">--</span>
-    </div>
-    <div class="world-clocks" id="world-clocks" title="Financial center times">
-      <div class="clock-item"><strong>UTC</strong><span class="time-val" id="clock-utc">--:--</span></div>
-      <div class="clock-item"><strong>New York</strong><span class="time-val" id="clock-ny">--:--</span></div>
-      <div class="clock-item"><strong>London</strong><span class="time-val" id="clock-lon">--:--</span></div>
-    </div>
-  </div>
-
+    </header>
 
   <main>
     <section id="view-technical" class="view-section" aria-label="Gold technical analysis">
@@ -80,12 +106,12 @@
         <div class="ta-controls">
           <label class="ta-timeframe-control" for="ta-timeframe">Timeframe <select id="ta-timeframe"><option value="5m">5 min</option><option value="15m">15 min</option><option value="1h" selected>1 hour</option><option value="4h">4 hours</option><option value="1d">Daily</option></select></label>
         </div>
-        <div class="ta-actions"><button id="ta-analyze" class="btn-secondary" disabled>Analyze & mark POI</button><button id="ta-journal" class="btn-secondary" disabled>Journal this analysis</button></div>
+        <div class="ta-actions"><button id="ta-analyze" class="btn-primary" disabled>Analyze & mark POI</button><button id="ta-journal" class="btn-secondary" disabled>Journal this analysis</button></div>
       </div>
       <div class="ta-workspace">
         <div class="ta-chart-panel">
           <div class="ta-panel-heading"><h3>Gold chart</h3><span>Drag to move · Scroll to zoom</span></div>
-          <div class="ta-chart-controls" aria-label="Chart controls"><button id="ta-zoom-in" class="btn-secondary" aria-label="Zoom in">+</button><button id="ta-zoom-out" class="btn-secondary" aria-label="Zoom out">−</button><button id="ta-reset-chart" class="btn-secondary">Reset view</button></div>
+          <div class="ta-chart-controls" aria-label="Chart controls"><button id="ta-zoom-in" class="btn-ghost" aria-label="Zoom in">+</button><button id="ta-zoom-out" class="btn-ghost" aria-label="Zoom out">−</button><button id="ta-reset-chart" class="btn-ghost">Reset view</button></div>
           <div id="ta-chart" class="ta-chart" tabindex="0" aria-label="Gold chart. Drag to move, scroll to zoom. Arrow keys move through candles; plus and minus zoom; Home resets."><div class="ta-empty"><span class="ta-empty-symbol" aria-hidden="true">⌁</span><strong>Your gold chart starts here</strong><span>Live market data connects automatically.</span></div></div>
           <div class="ta-feed-strip"><span id="ta-feed-badge" class="ta-feed-badge" data-state="offline">Connecting</span><p id="ta-feed-status" role="status">Loading gold candles automatically…</p></div>
         </div>
@@ -120,69 +146,59 @@
       </div>
 
       <div id="overview-source-status" class="data-source-strip" role="status"></div>
-      <section class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><span>Across your terminal</span></div><div id="daily-briefing-content"></div></section>
-      <section class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
-      <details class="panel source-health-panel"><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
       <!-- Top KPI Metric Strip -->
       <div class="kpi-grid">
-        <div class="kpi-card bullish" id="kpi-score-card">
+        <div class="kpi-card neutral" id="kpi-score-card">
           <div class="kpi-label-row">
-            <span class="kpi-label">USD Endogenous Bias</span>
-            <span class="kpi-pill bg-bullish" id="kpi-score-pill">HAWKISH</span>
+            <span class="kpi-label">USD endogenous bias</span>
+            <span class="kpi-pill bg-neutral" id="kpi-score-pill">--</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value text-bullish" id="kpi-score-val">+31.5</span>
-            <span class="kpi-sub">/ 100 Scale</span>
+            <span class="kpi-value" id="kpi-score-val">--</span>
+            <span class="kpi-sub">/ 100</span>
           </div>
-          <div class="kpi-meter-track">
-            <div class="kpi-meter-fill" id="kpi-score-meter" style="width: 65%;"></div>
+          <div class="kpi-meter-track" role="img" aria-label="USD score on a scale from -100 to +100">
+            <div class="kpi-meter-fill" id="kpi-score-meter"></div>
           </div>
-          <div class="kpi-desc" id="kpi-score-desc">Persistent core inflation and restrictive yields maintain a strong USD carry advantage.</div>
+          <div class="kpi-desc" id="kpi-score-desc"></div>
         </div>
 
-        <div class="kpi-card accent" id="kpi-regime-card">
+        <div class="kpi-card" id="kpi-regime-card">
           <div class="kpi-label-row">
-            <span class="kpi-label">Macro Regime</span>
-            <span class="kpi-pill bg-cyan" id="kpi-regime-pill">Q1 REFLATION</span>
+            <span class="kpi-label">Macro regime</span>
+            <span class="kpi-pill bg-cyan" id="kpi-regime-pill">--</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value" id="kpi-regime-val" style="font-size: 21px;">Reflation / Expansion</span>
+            <span class="kpi-value is-text" id="kpi-regime-val">--</span>
           </div>
-          <div class="kpi-meter-track">
-            <div class="kpi-meter-fill" style="width: 80%; background: var(--accent-cyan);"></div>
-          </div>
-          <div class="kpi-desc" id="kpi-regime-desc">Both economic growth momentum and price pressures expanding concurrently.</div>
+          <div class="kpi-desc" id="kpi-regime-desc"></div>
         </div>
 
-        <div class="kpi-card purple" id="kpi-fx-card">
+        <div class="kpi-card" id="kpi-fx-card">
           <div class="kpi-label-row">
-            <span class="kpi-label">Tactical FX Posture</span>
-            <span class="kpi-pill bg-cyan">CARRY LONG</span>
+            <span class="kpi-label">Tactical FX posture</span>
+            <span class="kpi-pill bg-cyan" id="kpi-fx-pill">--</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value" style="font-size: 20px;">Long USD vs JPY/EUR</span>
+            <span class="kpi-value is-text" id="kpi-fx-val">--</span>
           </div>
-          <div class="kpi-meter-track">
-            <div class="kpi-meter-fill" style="width: 72%; background: var(--accent-purple);"></div>
-          </div>
-          <div class="kpi-desc">Transatlantic 10Y yield spread (+60 bps vs Bunds, +360 bps vs JGB) anchors persistent dollar roll yield.</div>
+          <div class="kpi-desc" id="kpi-fx-desc"></div>
         </div>
 
-        <div class="kpi-card bearish" id="kpi-rates-card">
+        <div class="kpi-card" id="kpi-rates-card">
           <div class="kpi-label-row">
-            <span class="kpi-label">Rates & Duration</span>
-            <span class="kpi-pill bg-bearish">BEAR FLATTENER</span>
+            <span class="kpi-label">Rates &amp; duration</span>
+            <span class="kpi-pill bg-cyan" id="kpi-rates-pill">--</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value text-bearish" style="font-size: 20px;">Underweight Duration</span>
+            <span class="kpi-value is-text" id="kpi-rates-val">--</span>
           </div>
-          <div class="kpi-meter-track">
-            <div class="kpi-meter-fill" style="width: 60%; background: var(--bearish);"></div>
-          </div>
-          <div class="kpi-desc">Upstream PPI pipeline pressure and continuous Fed QT balance sheet runoff elevate benchmark term premium.</div>
+          <div class="kpi-desc" id="kpi-rates-desc"></div>
         </div>
       </div>
 
+      <section class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
+      <section class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
       <!-- Cockpit Main Split Grid -->
       <div class="cockpit-grid">
         <!-- Left: Interactive Macro Regime Quadrant Matrix -->
@@ -216,7 +232,7 @@
                     <input type="range" id="sim-infl" min="-10" max="10" step="0.5" value="4.3" style="width: 80px;">
                     <span id="sim-infl-val" style="font-family: var(--font-mono); width: 32px;">+4.3</span>
                   </div>
-                  <button id="sim-reset-btn" class="btn-secondary" style="font-size: 10px; padding: 3px 8px;">Reset Actual</button>
+                  <button id="sim-reset-btn" class="btn-ghost" style="font-size: 10px; padding: 3px 8px;">Reset Actual</button>
                 </div>
               </div>
 
@@ -265,10 +281,10 @@
               <table class="scorecard-table">
                 <thead>
                   <tr>
-                    <th>Driver / Indicator</th>
-                    <th>Latest Observation</th>
-                    <th>Quant Score (-10 to +10)</th>
-                    <th>Macro Stance & Insight</th>
+                    <th>Driver</th>
+                    <th class="sc-num">Latest</th>
+                    <th>Score (−10 to +10)</th>
+                    <th>Stance</th>
                   </tr>
                 </thead>
                 <tbody id="scorecard-rows"></tbody>
@@ -297,6 +313,8 @@
 
         <div class="playbook-grid" id="playbook-cards"></div>
       </div>
+
+      <details class="panel source-health-panel"><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
     </section>
 
     <!-- ====================================================================
@@ -330,7 +348,7 @@
             <input type="range" id="exo-spread-slider" min="-150" max="150" step="25" value="0">
             <span id="exo-spread-val">0 bps</span>
           </div>
-          <button id="exo-reset-btn" class="btn-secondary">Reset</button>
+          <button id="exo-reset-btn" class="btn-ghost">Reset</button>
         </div>
       </div>
 
@@ -341,10 +359,10 @@
          VIEW 4: MACRO OBSERVATORY (ENHANCED)
          ==================================================================== -->
     <section id="view-observatory" class="view-section" aria-label="Indicator Monitor">
-      <div id="indicators-source-status" class="data-source-strip" role="status"></div>
       <div class="section-top-bar">
         <div class="page-intro"><h2 class="page-title">Indicator monitor</h2><p>Explore macro trends, historical readings, and percentile ranks.</p></div>
       </div>
+      <div id="indicators-source-status" class="data-source-strip" role="status"></div>
       <!-- Intelligent Engine Forecast Panel -->
 
 
@@ -465,7 +483,6 @@
          VIEW 5: ECONOMIC CALENDAR
          ==================================================================== -->
     <section id="view-calendar" class="view-section active" aria-label="Economic Calendar">
-      <div id="calendar-source-status" class="data-source-strip" role="status"></div>
       <div class="section-top-bar">
         <div class="page-intro">
           <h2 class="page-title">
@@ -480,6 +497,7 @@
           <span class="update-val" id="cal-updated-val">Live Feed</span>
         </div>
       </div>
+      <div id="calendar-source-status" class="data-source-strip" role="status"></div>
 
 
 
@@ -533,17 +551,17 @@
             <table class="cal-table">
               <thead>
                 <tr>
-                  <th style="width: 140px;">Date / time</th>
+                  <th style="width: 132px;">Date / time</th>
                   <th style="min-width: 220px;">Release</th>
-                  <th style="width: 85px;">Impact</th>
-                  <th style="width: 85px;">Previous</th>
-                  <th style="width: 85px;">Consensus</th>
-                  <th style="width: 100px;">Actual</th>
-                  <th style="width: 110px;">Surprise</th>
-                  <th style="width: 130px;">AI estimate</th>
-                  <th style="width: 85px;" title="AI prediction outcome from the post-release analysis">Status</th>
-                  <th style="width: 110px;">Gold bias</th>
-                  <th style="width: 120px; text-align: right;">Research</th>
+                  <th style="width: 76px;">Impact</th>
+                  <th style="width: 74px;">Previous</th>
+                  <th style="width: 80px;">Consensus</th>
+                  <th style="width: 84px;">Actual</th>
+                  <th style="width: 88px;">Surprise</th>
+                  <th style="width: 120px;">AI estimate</th>
+                  <th style="width: 72px;" title="AI prediction outcome from the post-release analysis">Status</th>
+                  <th style="width: 98px;">Gold bias</th>
+                  <th style="width: 112px; text-align: right;">Research</th>
                 </tr>
               </thead>
               <tbody id="calendar-rows">
@@ -554,7 +572,10 @@
         </div>
       </div>
 
-      <p class="accuracy-note">The app checks for updates every minute while this calendar is visible; the free source is checked at most every two minutes. Published values can arrive later. Pending means a matching actual has not been received. Surprise = source actual minus consensus, where units match; percentage readings use percentage-point differences. AI research claims are labeled separately. The feed does not provide verified revisions or post-release market reactions.</p>
+      <details class="feed-note">
+        <summary>How this feed works</summary>
+        <p class="accuracy-note">The app checks for updates every minute while this calendar is visible; the free source is checked at most every two minutes. Published values can arrive later. Pending means a matching actual has not been received. Surprise = source actual minus consensus, where units match; percentage readings use percentage-point differences. AI research claims are labeled separately. The feed does not provide verified revisions or post-release market reactions.</p>
+      </details>
       <details id="calendar-accuracy-panel" class="panel accuracy-panel">
         <summary>Forecast accuracy</summary>
         <div id="accuracy-content" aria-live="polite">Loading accuracy tracker…</div>
@@ -578,6 +599,8 @@
       </div>
     </footer>
   </main>
+  </div>
+  </div>
 
   <!-- Keyboard Shortcuts Modal Dialog -->
   <div class="modal-backdrop" id="shortcuts-modal">
@@ -589,10 +612,10 @@
         </h3>
         <button id="close-shortcuts-modal" class="btn-icon" style="width: 26px; height: 26px;">✕</button>
       </div>
-      <div class="shortcut-row"><span>Calendar</span><span class="kbd">1</span></div>
-      <div class="shortcut-row"><span>Overview</span><span class="kbd">2</span></div>
-      <div class="shortcut-row"><span>XAU/USD relative value</span><span class="kbd">3</span></div>
-      <div class="shortcut-row"><span>Indicators</span><span class="kbd">4</span></div>
+      <div class="shortcut-row"><span>Overview</span><span class="kbd">1</span></div>
+      <div class="shortcut-row"><span>Indicators</span><span class="kbd">2</span></div>
+      <div class="shortcut-row"><span>Calendar</span><span class="kbd">3</span></div>
+      <div class="shortcut-row"><span>XAU/USD relative value</span><span class="kbd">4</span></div>
       <div class="shortcut-row"><span>Technical analysis</span><span class="kbd">5</span></div>
       <div class="shortcut-row"><span>Accuracy dashboard</span><span class="kbd">6</span></div>
       <div class="shortcut-row"><span>My workspace</span><span class="kbd">7</span></div>
