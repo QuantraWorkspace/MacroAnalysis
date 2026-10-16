@@ -249,7 +249,7 @@ async function headlineCardChecks({ check, openWindow, run, wait }) {
 
   // Playbook regime tabs are for browsing; the headline cards keep showing the live regime.
   const before = await read();
-  await run(win, "document.querySelector('.regime-switch-btn[data-regime=\"deflation\"]').click()");
+  await run(win, `(() => { const live = quantraTerminal.computeMacroCalculations().regimeId; [...document.querySelectorAll('.regime-switch-btn')].find(button => button.dataset.regime !== 'actual' && button.dataset.regime !== live).click(); })()`);
   await wait(300);
   const after = await read();
   check('cards: browsing another playbook tab does not change them', JSON.stringify(before.fx) === JSON.stringify(after.fx) && JSON.stringify(before.rates) === JSON.stringify(after.rates) && after.playbook.fx !== before.playbook.fx, JSON.stringify({ before, after }));

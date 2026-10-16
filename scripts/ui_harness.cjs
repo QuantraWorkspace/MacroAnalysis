@@ -30,10 +30,17 @@ function composePreview() {
   const built = fs.readFileSync(path.join(UI_DIR, 'index.html'), 'utf8');
   const match = built.match(/<script>const DATA = ([\s\S]*?);<\/script>/);
   if (!match) throw new Error('Could not find the embedded DATA payload in electron/ui/index.html');
+  // Source freshness depends on the clock, so pin it: the first two series look stale ("Refresh due") and the rest were
+  // just retrieved, whatever the age of the committed snapshot. Observation age is not pinned: the checks assume the
+  // data's latest observations are under 100 days old (rebuild index.html after refreshing data).
+  const data = JSON.parse(match[1]);
+  const now = Date.now();
+  data.series.forEach((series, index) => { series.retrievedAt = new Date(index < 2 ? now - 30 * 86400000 : now).toISOString(); });
+  const dataJson = JSON.stringify(data).replace(/</g, '\\u003c'); // same escaping as scripts/build_dashboard.py
   const read = file => fs.readFileSync(path.join(UI_DIR, file), 'utf8');
   const errorGuard = '<script>window.__errs=[];window.addEventListener("error",e=>__errs.push(e.message));window.addEventListener("unhandledrejection",e=>__errs.push(String(e.reason)));</script>';
   const html = read('template.html')
-    .replace('/*__DATA__*/', () => match[1])
+    .replace('/*__DATA__*/', () => dataJson)
     .replace('/*__STYLE__*/', () => read('style.css'))
     .replace('/*__SCRIPT__*/', () => read('app.js'))
     .replace('<head>', () => '<head>' + errorGuard);
