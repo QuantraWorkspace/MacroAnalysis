@@ -146,9 +146,6 @@
       </div>
 
       <div id="overview-source-status" class="data-source-strip" role="status"></div>
-      <section class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><span>Across your terminal</span></div><div id="daily-briefing-content"></div></section>
-      <section class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
-      <details class="panel source-health-panel"><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
       <!-- Top KPI Metric Strip -->
       <div class="kpi-grid">
         <div class="kpi-card bullish" id="kpi-score-card">
@@ -209,6 +206,8 @@
         </div>
       </div>
 
+      <section class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
+      <section class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
       <!-- Cockpit Main Split Grid -->
       <div class="cockpit-grid">
         <!-- Left: Interactive Macro Regime Quadrant Matrix -->
@@ -323,6 +322,8 @@
 
         <div class="playbook-grid" id="playbook-cards"></div>
       </div>
+
+      <details class="panel source-health-panel"><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
     </section>
 
     <!-- ====================================================================

@@ -2313,14 +2313,22 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
 .source-status[data-state="warning"] { color:var(--neutral); }
 .source-status[data-state="good"] { color:var(--bullish); }
 .daily-briefing, .source-health-panel { margin-bottom:18px; }
-#daily-briefing-content { padding:0 18px 18px; }
-.briefing-context { color:var(--text-muted); font-size:11px; padding:0 0 14px; }
-.briefing-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.briefing-grid article { background:var(--bg-inset); border:1px solid var(--border); border-radius:8px; padding:16px; }
-.briefing-grid h3, .analytics-section h3 { margin:0 0 10px; color:var(--text-highlight); font-size:13px; }
-.briefing-grid p, .briefing-conflicts p { font-size:12px; line-height:1.7; margin:8px 0; }
-.briefing-conflicts { margin-top:12px; padding:14px 16px; border:1px solid var(--border); border-radius:8px; font-size:12px; }
-.briefing-links { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+.source-health-panel { scroll-margin-top:60px; }
+#daily-briefing-content { padding:0; }
+.briefing-context { padding:10px 18px; border-bottom:1px solid var(--border); color:var(--text-muted); font-size:11px; }
+.briefing-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0; }
+.briefing-grid article { padding:16px 18px; background:transparent; border:0; border-bottom:1px solid var(--border); border-radius:0; }
+.briefing-grid article:nth-child(odd) { border-right:1px solid var(--border); }
+.briefing-grid article:nth-last-child(-n+2) { border-bottom:0; }
+.briefing-grid h3 { margin:0 0 8px; color:var(--text-highlight); font-size:12px; font-weight:600; }
+.analytics-section h3 { margin:0 0 10px; color:var(--text-highlight); font-size:13px; }
+.briefing-grid p { margin:6px 0; font-size:12px; line-height:1.6; }
+.briefing-alert { padding:12px 18px; border-top:1px solid var(--neutral-border); background:var(--neutral-bg); font-size:12px; }
+.briefing-alert strong { color:var(--neutral); font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
+.briefing-alert p { margin:4px 0 0; line-height:1.6; }
+.briefing-note { margin:0; padding:12px 18px; border-top:1px solid var(--border); font-size:11px; }
+.panel-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.panel-actions .btn-secondary { min-height:28px; padding:4px 10px; font-size:11px; }
 .source-health-panel summary { padding:16px; cursor:pointer; font-size:13px; }
 #source-health-content { padding:0 16px 16px; }
 #analytics-content { padding:20px; }
@@ -2332,14 +2340,15 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
 .analytics-section:last-child { border-bottom:0; }
 .analytics-section details { margin-top:16px; }
 .analytics-section summary { cursor:pointer; }
-@media(max-width:680px) { .briefing-grid, .analytics-summary { grid-template-columns:1fr; } #analytics-content { padding:14px; } .briefing-links button { flex:1; } }
+@media(max-width:680px) { .briefing-grid, .analytics-summary { grid-template-columns:1fr; } #analytics-content { padding:14px; } .panel-actions .btn-secondary { flex:1; } .briefing-grid article:nth-child(odd) { border-right:0; } .briefing-grid article:nth-last-child(-n+2) { border-bottom:1px solid var(--border); } .briefing-grid article:last-child { border-bottom:0; } }
 
 .saved-watchlist { margin-bottom:18px; }
-#watchlist-content { padding:0 18px 18px; }
-.watchlist-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
-.watchlist-card { text-align:left; display:flex; flex-direction:column; gap:8px; padding:16px; border:1px solid var(--border); border-radius:8px; background:var(--bg-inset); color:var(--text-secondary); cursor:pointer; }
-.watchlist-card strong { color:var(--text-highlight); font-size:20px; }
-.watchlist-card small { line-height:1.5; }
+#watchlist-content { padding:14px 18px 16px; }
+.watchlist-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(176px,1fr)); gap:8px; }
+.watchlist-card { text-align:left; display:flex; flex-direction:column; gap:4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-inset); color:var(--text-secondary); font-size:12px; cursor:pointer; }
+.watchlist-card:hover { border-color:var(--border-hover); background:var(--bg-card-hover); }
+.watchlist-card strong { color:var(--text-highlight); font:600 16px/1.2 var(--font-mono); }
+.watchlist-card small { color:var(--text-muted); font-size:11px; line-height:1.4; }
 .watchlist-card:focus-visible { outline:2px solid var(--accent-cyan); }
 #workspace-content { padding:20px; }
 .workspace-section { padding:8px 0 24px; margin-bottom:18px; border-bottom:1px solid var(--border); }

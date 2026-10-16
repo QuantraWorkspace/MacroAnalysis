@@ -174,7 +174,44 @@ async function pageHeaderChecks({ check, openWindow, run, wait }) {
   win.destroy();
 }
 
-const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks];
+
+// Overview page order, the flat Daily briefing, and what is visible on the first screen.
+async function overviewChecks({ check, openWindow, run, wait }) {
+  const win = await openWindow();
+  await run(win, "quantraTerminal.switchView('cockpit')");
+  await wait(700);
+  const order = await run(win, `(() => {
+    const keys = ['section-top-bar', 'data-source-strip', 'kpi-grid', 'daily-briefing', 'saved-watchlist', 'cockpit-grid', 'playbook-section', 'source-health-panel'];
+    return [...document.getElementById('view-cockpit').children].map(el => keys.find(key => el.classList.contains(key)) || el.tagName);
+  })()`);
+  check('overview: sections are in the agreed order', order.join(' > ') === 'section-top-bar > data-source-strip > kpi-grid > daily-briefing > saved-watchlist > cockpit-grid > playbook-section > source-health-panel', order.join(' > '));
+
+  const briefing = await run(win, `(() => {
+    const article = document.querySelector('#daily-briefing-content .briefing-grid article');
+    const style = getComputedStyle(article);
+    return {
+      radius: style.borderTopLeftRadius,
+      background: style.backgroundColor,
+      articles: document.querySelectorAll('#daily-briefing-content .briefing-grid article').length,
+      oldLinks: document.querySelectorAll('.briefing-links, .briefing-conflicts').length,
+      actions: [...document.querySelectorAll('#briefing-actions button')].map(b => b.dataset.openView),
+      alertOrNote: document.querySelectorAll('#daily-briefing-content .briefing-alert, #daily-briefing-content .briefing-note').length,
+      inHeader: Boolean(document.querySelector('.daily-briefing .ta-panel-heading #briefing-actions')),
+    };
+  })()`);
+  check('briefing: four flat cells, no card chrome', briefing.articles === 4 && briefing.radius === '0px' && briefing.background === 'rgba(0, 0, 0, 0)', JSON.stringify(briefing));
+  check('briefing: quick actions live in the panel header', briefing.inHeader && briefing.actions.join(',') === 'calendar,technical,accuracy' && briefing.oldLinks === 0, JSON.stringify(briefing));
+  check('briefing: exactly one of alert row or no-conflict note', briefing.alertOrNote === 1, JSON.stringify(briefing));
+
+  await run(win, "document.querySelector('#briefing-actions [data-open-view=\"calendar\"]').click()");
+  await wait(300);
+  check('briefing: View calendar opens the calendar', await run(win, "document.getElementById('view-calendar').classList.contains('active')"));
+  const errors = await run(win, 'window.__errs');
+  check('overview: no uncaught errors', errors.length === 0, JSON.stringify(errors));
+  win.destroy();
+}
+
+const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks];
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
