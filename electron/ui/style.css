@@ -553,6 +553,7 @@ button:disabled {
 .app-main { min-width: 0; display: flex; flex-direction: column; }
 /* `main` has auto side margins, which would size it to its content inside a flex column. */
 .app-main > main { width: 100%; }
+html { scroll-padding-top: 44px; } /* keeps scrollIntoView targets clear of the sticky top bar */
 
 .sidebar {
   position: sticky;
@@ -661,9 +662,9 @@ button:disabled {
   .nav-item { justify-content: center; padding: 0; }
   .side-status { width: 36px; margin: 0 10px 12px; padding: 10px 0; justify-content: center; }
   .status-dot { margin-top: 0; }
-  .topbar { padding: 0 16px; }
   .topbar .world-clocks .clock-item:not(:first-child) { display: none; }
 }
+@media (max-width: 840px) { .topbar { padding: 0 16px; } }
 
 /* --------------------------------------------------------------------------
    LAYOUT & CONTAINER
@@ -1611,7 +1612,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   border-radius: var(--radius-lg);
   padding: 22px;
   position: sticky;
-  top: 76px;
+  top: 56px;
   box-shadow: var(--shadow-md);
 }
 

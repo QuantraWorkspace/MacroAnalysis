@@ -103,14 +103,17 @@ async function shellChecks({ check, openWindow, run, wait }) {
   })()`);
   check('status: sidebar footer shows source health and macro data time', status.exists && /(need(s)? attention|No sources need attention)/.test(status.text) && /Macro data/.test(status.text), JSON.stringify(status));
   await run(win, "document.getElementById('sidebar-status').click()");
-  await wait(500);
+  await wait(1200);
   const opened = await run(win, `({
     view: document.getElementById('view-cockpit').classList.contains('active'),
     panelOpen: document.querySelector('.source-health-panel')?.open,
+    summaryTop: document.querySelector('.source-health-panel summary').getBoundingClientRect().top,
   })`);
-  check('status: clicking it opens Overview with Data sources expanded', opened.view && opened.panelOpen === true, JSON.stringify(opened));
+  check('status: clicking it opens Overview with Data sources expanded', opened.view && opened.panelOpen === true && opened.summaryTop >= 44, JSON.stringify(opened));
   const errors = await run(win, 'window.__errs');
   check('shell: no uncaught errors', errors.length === 0, JSON.stringify(errors));
+  const detailTop = await run(win, "getComputedStyle(document.querySelector('.detail-panel')).top");
+  check('shell: indicator detail panel sticks just below the 44px top bar', detailTop === '56px', String(detailTop));
   win.destroy();
 
   const narrow = await openWindow({ width: 820, height: 800 });
@@ -126,7 +129,15 @@ async function shellChecks({ check, openWindow, run, wait }) {
     const overflow = await run(narrow, 'document.documentElement.scrollWidth - document.documentElement.clientWidth');
     check(`responsive: no horizontal page scroll at 820px (${view})`, overflow <= 0, `${overflow}px wider than the window`);
   }
+  const PADDING_PROBE = "({ topbar: getComputedStyle(document.querySelector('.topbar')).paddingLeft, main: getComputedStyle(document.querySelector('main')).paddingLeft })";
+  const pad820 = await run(narrow, PADDING_PROBE);
+  check('responsive: top bar padding matches the page padding at 820px', pad820.topbar === pad820.main, JSON.stringify(pad820));
   narrow.destroy();
+
+  const mid = await openWindow({ width: 860, height: 800 });
+  const pad860 = await run(mid, PADDING_PROBE);
+  check('responsive: top bar padding matches the page padding at 860px', pad860.topbar === pad860.main, JSON.stringify(pad860));
+  mid.destroy();
 }
 
 const GROUPS = [baselineChecks, shellChecks];
