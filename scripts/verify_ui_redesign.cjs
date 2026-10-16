@@ -410,6 +410,21 @@ async function calendarNoteChecks({ check, openWindow, run }) {
     return { release: Math.round(table.querySelectorAll('thead th')[1].getBoundingClientRect().width), needs: box.scrollWidth, shows: box.clientWidth };
   })()`);
   check('calendar: Release column is at least 180px wide at 1440px and the table fits its panel', table.release >= 180 && table.needs <= table.shows, JSON.stringify(table));
+  // The offline harness has no calendar rows, so inject one built like renderCalendar's: a released event whose actual is not published.
+  const spill = await run(win, `(() => {
+    const row = document.createElement('tr');
+    row.className = 'cal-row';
+    row.innerHTML =
+      '<td class="cal-cell-datetime"><div class="cal-date-label">Fri, Oct 2</div><div class="cal-time-sub"><span>08:30 AM</span><span class="cal-countdown-released">Scheduled time passed</span></div></td>' +
+      '<td class="cal-cell-event"><a href="#" class="cal-event-title">Non-Farm Employment Change</a><div class="cal-event-meta"><span class="cal-currency-tag">USD</span></div></td>' +
+      '<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+    document.querySelector('#calendar-rows').appendChild(row);
+    const label = row.querySelector('.cal-countdown-released').getBoundingClientRect();
+    const cell = row.querySelector('.cal-cell-datetime').getBoundingClientRect();
+    row.remove();
+    return { labelRight: Math.round(label.right * 10) / 10, cellRight: Math.round(cell.right * 10) / 10, spill: Math.round((label.right - cell.right) * 10) / 10 };
+  })()`);
+  check('calendar: "Scheduled time passed" stays inside the Date column', spill.labelRight <= spill.cellRight + 0.5, JSON.stringify(spill));
   win.destroy();
 }
 

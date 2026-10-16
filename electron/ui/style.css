@@ -2642,3 +2642,5 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
 .feed-note { margin: 12px 0 0; font-size: 12px; }
 .feed-note summary { width: fit-content; color: var(--text-secondary); cursor: pointer; }
 .feed-note p { max-width: 900px; margin-top: 8px; }
+/* The Date column is narrow; let the label wrap instead of spilling into the Release cell. */
+.cal-countdown-released { white-space: normal; }
