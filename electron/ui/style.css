@@ -2610,3 +2610,6 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
 .source-status[data-state="warning"] { background: var(--neutral-bg); color: var(--neutral); }
 .source-status[data-state="manual"] { background: var(--accent-cyan-bg); color: var(--accent-cyan); }
 .ta-feed-badge[data-state="stale"] { background: var(--bearish-bg); color: var(--bearish); }
+
+/* Long source labels wrap instead of widening table cells. */
+.source-status { max-width: 100%; white-space: normal; }

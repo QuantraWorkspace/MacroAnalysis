@@ -277,7 +277,7 @@ async function headlineCardChecks({ check, openWindow, run, wait }) {
 
 
 // Shared component styles: one badge style, one button hierarchy, one panel shape, in both themes.
-async function polishChecks({ check, openWindow, run }) {
+async function polishChecks({ check, openWindow, run, wait }) {
   for (const theme of ['dark', 'light']) {
     const win = await openWindow({ theme });
     const result = await run(win, `(() => {
@@ -308,8 +308,34 @@ async function polishChecks({ check, openWindow, run }) {
     check(`buttons (${theme}): Analyze & mark POI is the filled primary`, result.analyzeIsPrimary && result.primary.background === result.primary.accent && result.primary.color === result.primary.onAccent, JSON.stringify(result.primary));
     check(`buttons (${theme}): secondary is an outline, minor actions are ghost`, result.secondaryBackground === 'rgba(0, 0, 0, 0)' && result.ghosts.join(',') === 'exo-reset-btn,sim-reset-btn,ta-reset-chart,ta-zoom-in,ta-zoom-out', JSON.stringify({ background: result.secondaryBackground, ghosts: result.ghosts }));
     check(`panels (${theme}): 8px radius, no shadow, 13px titles`, result.panel.radius === '8px' && result.kpiRadius === '8px' && result.panel.shadow === 'none' && result.panelTitle === '13px', JSON.stringify(result));
+    const extra = await run(win, `(() => {
+      const channels = css => (css.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+      const luminance = rgb => { const [r, g, b] = rgb.map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+      const probe = css => { const el = document.createElement('i'); el.style.cssText = css; document.body.appendChild(el); const value = getComputedStyle(el); const out = { color: value.color }; el.remove(); return out; };
+      const primary = getComputedStyle(document.querySelector('.btn-primary'));
+      const ghost = getComputedStyle(document.querySelector('.btn-ghost'));
+      const good = document.querySelector('.source-status[data-state="good"]');
+      return {
+        primaryContrast: ratio(channels(primary.color), channels(primary.backgroundColor)),
+        onAccentDiffersFromText: probe('color: var(--on-accent)').color !== getComputedStyle(document.body).color,
+        ghost: { background: ghost.backgroundColor, border: ghost.borderTopColor },
+        good: good ? { background: getComputedStyle(good).backgroundColor, color: getComputedStyle(good).color, bullish: probe('color: var(--bullish)').color } : null,
+      };
+    })()`);
+    check(`buttons (${theme}): primary text is readable on the accent (at least 4.5:1) and --on-accent is defined`, extra.primaryContrast >= 4.5 && extra.onAccentDiffersFromText, JSON.stringify(extra));
+    check(`buttons (${theme}): ghost buttons are transparent`, extra.ghost.background === 'rgba(0, 0, 0, 0)' && extra.ghost.border === 'rgba(0, 0, 0, 0)', JSON.stringify(extra.ghost));
+    check(`badges (${theme}): a good-state source badge keeps its green tint`, extra.good && extra.good.background !== 'rgba(0, 0, 0, 0)' && extra.good.color === extra.good.bullish, JSON.stringify(extra.good));
     win.destroy();
   }
+
+  // Pills must wrap rather than widen table cells at a small window.
+  const small = await openWindow({ width: 1180, height: 900 });
+  await run(small, "quantraTerminal.switchView('observatory')");
+  await wait(600);
+  const overflow = await run(small, "(() => { const box = document.querySelector('.indicators-table').closest('.table-scroll'); return box.scrollWidth - box.clientWidth; })()");
+  check('badges: source pills do not widen the Indicators table at 1180px', overflow <= 0, `${overflow}px of sideways scroll`);
+  small.destroy();
 }
 
 const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks, polishChecks];
