@@ -109,7 +109,7 @@ async function shellChecks({ check, openWindow, run, wait }) {
     panelOpen: document.querySelector('.source-health-panel')?.open,
     summaryTop: document.querySelector('.source-health-panel summary').getBoundingClientRect().top,
   })`);
-  check('status: clicking it opens Overview with Data sources expanded', opened.view && opened.panelOpen === true && opened.summaryTop >= 44, JSON.stringify(opened));
+  check('status: clicking it opens Overview with Data sources expanded', opened.view && opened.panelOpen === true && opened.summaryTop >= 44 && opened.summaryTop <= 80, JSON.stringify(opened));
   const errors = await run(win, 'window.__errs');
   check('shell: no uncaught errors', errors.length === 0, JSON.stringify(errors));
   const detailTop = await run(win, "getComputedStyle(document.querySelector('.detail-panel')).top");
@@ -244,6 +244,10 @@ async function headlineCardChecks({ check, openWindow, run, wait }) {
   await wait(300);
   now = await read();
   check('cards: follow a simulated regime (growth -5, inflation +4 is Q2)', now.regimePill === 'Q2' && now.fx.pill === 'Q2 playbook' && same(now.fx, 'Bullish USD / short carry') && same(now.rates, 'Bear flattener / short bonds'), JSON.stringify(now));
+  await run(win, `for (const [id, value] of [['sim-growth', '-10'], ['sim-infl', '-10']]) { const input = document.getElementById(id); input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  await wait(300);
+  now = await read();
+  check('meter: a negative score fills the bar to the left of the zero mark', now.score < 0 && Math.abs(now.meterLeft + now.meterWidth - 50) < 0.01 && Math.abs(now.meterWidth - Math.abs(now.score) / 2) < 0.01, JSON.stringify(now));
   await run(win, "document.getElementById('sim-reset-btn').click()");
   await wait(300);
 
@@ -358,10 +362,18 @@ async function scorecardChecks({ check, openWindow, run, wait }) {
   check('scorecard: four columns (Driver, Latest, Score, Stance)', table.headers.length === 4 && table.headers[0] === 'Driver' && table.headers[1] === 'Latest' && /^Score/.test(table.headers[2]) && table.headers[3] === 'Stance', JSON.stringify(table.headers));
   const fit = await run(win, `(() => { const box = document.querySelector('.scorecard-table').closest('.table-scroll'); return { scroll: box.scrollWidth, visible: box.clientWidth }; })()`);
   check('scorecard: all columns fit the panel at 1440px (no sideways scroll)', fit.scroll <= fit.visible, `table needs ${fit.scroll}px, panel shows ${fit.visible}px`);
+  const laptop = await openWindow({ width: 1366, height: 800 });
+  await run(laptop, "quantraTerminal.switchView('cockpit')");
+  await wait(700);
+  const laptopFit = await run(laptop, `(() => { const box = document.querySelector('.scorecard-table').closest('.table-scroll'); return { needs: box.scrollWidth, shows: box.clientWidth }; })()`);
+  check('scorecard: all columns fit the panel at 1366px (a common laptop width)', laptopFit.needs <= laptopFit.shows, JSON.stringify(laptopFit));
+  laptop.destroy();
   check('scorecard: every driver row is compact (52px or less)', table.rows >= 10 && table.tallest <= 52, `${table.rows} rows, tallest ${table.tallest}px`);
   check('scorecard: every row has a collapsed detail toggle and a score bar', table.toggles === table.rows && table.bars === table.rows, JSON.stringify(table));
   const sub = await run(win, "document.querySelector('#scorecard-rows .scorecard-row-interactive td.sc-num .sc-sub').textContent.trim()");
   check('scorecard: reference period and change stay visible on the row', /^[A-Z][a-z]{2} \d{4} · /.test(sub), sub);
+  const valueGap = await run(win, "document.querySelector('#scorecard-rows .scorecard-row-interactive td.sc-num').firstChild.nodeValue");
+  check('scorecard: value and unit are separated by a space', /\s$/.test(valueGap), JSON.stringify(valueGap));
   check('scorecard: sources needing attention are flagged on the row', table.flags > 0, JSON.stringify(table));
 
   await run(win, "document.querySelector('#scorecard-rows .sc-toggle').click()");
@@ -454,14 +466,13 @@ async function finalChecks({ check, openWindow, run }) {
       const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 
       const targets = ['.nav-item:not(.active)', '.nav-item.active', '.nav-group-label', '.nav-item kbd', '.breadcrumb span', '.side-status small', '.side-status b',
-        '#overview-source-status', '.page-intro p', '.kpi-label', '.kpi-desc', '.kpi-pill', '.briefing-context', '.briefing-grid p', '.sc-sub', '.sc-name strong', '.badge-pill', '.playbook-bias'];
+        '#overview-source-status', '.page-intro p', '.kpi-label', '.kpi-desc', '.kpi-pill', '.briefing-context', '.briefing-grid p', '.sc-sub', '.sc-name strong', '.badge-pill', '.playbook-bias', '.sc-detail dt', '.sc-unit'];
       const low = [];
       for (const selector of targets) {
-        const el = document.querySelector(selector);
-        if (!el) { low.push(selector + ': not found'); continue; }
-        const fg = channels(getComputedStyle(el).color).slice(0, 3);
-        const value = ratio(fg, backdrop(el));
-        if (value < 4.5) low.push(selector + ' ' + value.toFixed(2));
+        const found = [...document.querySelectorAll(selector)];
+        if (!found.length) { low.push(selector + ': not found'); continue; }
+        const min = Math.min(...found.map(el => ratio(channels(getComputedStyle(el).color).slice(0, 3), backdrop(el))));
+        if (min < 4.5) low.push(selector + ' ' + min.toFixed(2));
       }
       return { dead, low };
     })()`);

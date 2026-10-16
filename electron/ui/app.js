@@ -990,7 +990,7 @@
       <article><h3>What changed</h3>${contributors.map(i => { const s = DATA.series.find(s => s.id === i.id); const r = s && summary(s); return `<p><strong>${escape(i.name)}</strong> · ${number(i.contribution, 1)} score points${r?.last ? `<br><span class="accuracy-note">${escape(dateLabel(r.last[0]))} · ${r.delta === null || r.delta === undefined ? 'No prior comparison' : escape(deltaLabel(s, r.delta))}</span>` : ''}</p>`; }).join('') || '<p>No indicator contributions available.</p>'}</article>
       <article><h3>Upcoming releases · 7 days</h3>${upcoming.map(e => `<p><strong>${escape(e.title)}</strong><br>${escape(formatTimestamp(e.date))} · ${escape(e.impact || 'Impact unspecified')}<br><span class="accuracy-note">Consensus ${escape(e.consensus || 'Unavailable')}</span></p>`).join('') || `<p>${calendarData?.error ? 'Calendar unavailable.' : calendarData ? 'No scheduled releases in the available feed for this window.' : 'Loading calendar…'}</p>`}</article>
       <article><h3>Gold context</h3><p>${gold ? `${escape(gold.timeframe)} gold feed · ${goldCurrent ? 'recently received' : 'stale / unavailable'}` : 'Gold feed connecting…'}</p><p>${technical ? `${escape(technical.bias.toUpperCase())} gold analysis · ${escape(technical.timeframe)} · ${techCurrent ? 'matches latest closed candle' : 'earlier candle snapshot'}<br><span class="accuracy-note">Analyzed ${escape(formatTimestamp(technical.analyzedAt))}</span>` : 'Gold analysis starts when you click Analyze & mark POI.'}</p><p class="accuracy-note">XAU/USD relative value shows observed US macro drivers. Macro readings and chart analysis can cover different periods.</p></article>
-      </div>${conflicts.length ? `<div class="briefing-alert" role="status"><strong>Signals to reconcile</strong><p>${conflicts.map(escape).join('<br>')}</p></div>` : `<p class="briefing-note accuracy-note">No explicit disagreement detected among the available rule-based signals. This does not establish predictive confidence.</p>`}`;
+      </div>${conflicts.length ? `<div class="briefing-alert"><strong>Signals to reconcile</strong><p>${conflicts.map(escape).join('<br>')}</p></div>` : `<p class="briefing-note accuracy-note">No explicit disagreement detected among the available rule-based signals. This does not establish predictive confidence.</p>`}`;
         const actions = $('briefing-actions');
         if (actions) {
             actions.innerHTML = '<button class="btn-secondary" data-open-view="calendar">View calendar</button><button class="btn-secondary" data-open-view="technical">Open gold chart</button><button class="btn-secondary" data-open-view="accuracy">Review accuracy</button>';
@@ -1097,10 +1097,10 @@
                 const change = readings?.delta === null || readings?.delta === undefined ? '—' : deltaLabel(source, readings.delta);
                 html += `<tr class="scorecard-row-interactive" data-id="${item.id}" title="Click to view full history chart in Observatory">
           <td class="sc-name">
-            <button type="button" class="sc-toggle" aria-expanded="false" aria-controls="sc-detail-${item.id}" aria-label="Show calculation for ${escape(item.name)}"><span aria-hidden="true">▸</span></button>
+            <button type="button" class="sc-toggle" title="Show calculation" aria-expanded="false" aria-controls="sc-detail-${item.id}" aria-label="Show calculation for ${escape(item.name)}"><span aria-hidden="true">▸</span></button>
             <strong>${escape(item.name)}</strong>${health?.state === 'warning' ? `<span class="sc-flag" role="img" aria-label="${escape(health.label)}" title="${escape(health.label)}"></span>` : ''}
           </td>
-          <td class="sc-num">${escape(valStr)}<span class="sc-unit">${escape(item.unit)}</span><span class="sc-sub">${escape(asOf)} · ${escape(change)}</span></td>
+          <td class="sc-num">${escape(valStr)}&nbsp;<span class="sc-unit">${escape(item.unit)}</span><span class="sc-sub">${escape(asOf)} · ${escape(change)}</span></td>
           <td>
             <div class="score-bar-wrap">
               <span class="score-pill" style="color: ${color};">${item.score >= 0 ? '+' : ''}${item.score.toFixed(1)}</span>
