@@ -140,7 +140,41 @@ async function shellChecks({ check, openWindow, run, wait }) {
   mid.destroy();
 }
 
-const GROUPS = [baselineChecks, shellChecks];
+
+// Same page header on every view, and source banners reduced to one-line captions.
+async function pageHeaderChecks({ check, openWindow, run, wait }) {
+  const win = await openWindow();
+  const headers = await run(win, `${JSON.stringify(VIEWS)}.map(view => {
+    const section = document.getElementById('view-' + view);
+    const bar = section.querySelector(':scope > .section-top-bar');
+    return { view, ok: Boolean(bar && bar.querySelector(':scope > .page-intro > h2.page-title')) };
+  })`);
+  check('header: every view opens with .section-top-bar > .page-intro > h2.page-title', headers.every(h => h.ok), JSON.stringify(headers.filter(h => !h.ok)));
+
+  const captions = await run(win, `['overview', 'fx', 'indicators', 'calendar'].map(name => {
+    const caption = document.getElementById(name + '-source-status');
+    const style = getComputedStyle(caption);
+    return {
+      name,
+      followsHeader: caption.previousElementSibling?.classList.contains('section-top-bar'),
+      border: style.borderTopWidth,
+      background: style.backgroundColor,
+      state: caption.dataset.state || '',
+      text: caption.textContent.slice(0, 40),
+    };
+  })`);
+  check('captions: each source line sits directly under its page header', captions.every(c => c.followsHeader), JSON.stringify(captions));
+  check('captions: plain text, not a bordered box', captions.every(c => c.border === '0px' && c.background === 'rgba(0, 0, 0, 0)'), JSON.stringify(captions));
+  const byName = Object.fromEntries(captions.map(c => [c.name, c]));
+  check('captions: calendar failure reads as an error', byName.calendar.state === 'error' && /^Calendar unavailable/.test(byName.calendar.text), JSON.stringify(byName.calendar));
+  check('captions: macro caption warns when sources need attention', byName.overview.state === 'warning' && byName.indicators.state === 'warning', JSON.stringify([byName.overview, byName.indicators]));
+
+  const titleSize = await run(win, "getComputedStyle(document.querySelector('#view-cockpit .page-title')).fontSize");
+  check('header: page title is 22px', titleSize === '22px', titleSize);
+  win.destroy();
+}
+
+const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks];
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });

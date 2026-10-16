@@ -884,7 +884,12 @@
     const flagged = DATA.series.filter(s => sourceHealth(s).state === 'warning');
     const manual = DATA.series.filter(s => s.status === 'manual_snapshot');
     const macro = `Macro data · ${DATA.series.length} indicators · ${flagged.length} need attention · ${manual.length} manual snapshots · retrieved ${formatTimestamp(DATA.refreshedAt)}`;
-    for (const id of ['overview-source-status', 'indicators-source-status']) if ($(id)) $(id).textContent = macro;
+    for (const id of ['overview-source-status', 'indicators-source-status']) {
+      if ($(id)) {
+        $(id).textContent = macro;
+        $(id).dataset.state = flagged.length ? 'warning' : '';
+      }
+    }
     if ($('sidebar-status')) {
       $('sidebar-status').dataset.state = flagged.length ? 'warning' : 'good';
       $('side-status-health').textContent = flagged.length
@@ -902,6 +907,7 @@
         : calendarData
           ? `${calendarData.source || 'Calendar provider'} · schedule ${calendarData.stale ? 'cached / stale' : 'retrieved'} ${formatTimestamp(calendarData.fetchedAt)} · ${actuals}${actualsTime}${warning ? ` · ${warning}` : ''} · times shown in your local timezone`
           : 'Calendar · waiting for provider';
+      $('calendar-source-status').dataset.state = calendarData?.error ? 'error' : (calendarData?.stale || warning) ? 'warning' : '';
     }
     if ($('source-health-content')) $('source-health-content').innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map(s => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || '—')}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || '') ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || 'Source')} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join('')}</tbody></table></div>`;
   }
