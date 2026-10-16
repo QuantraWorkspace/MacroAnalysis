@@ -21,6 +21,7 @@ FRED = {
     'jobs': ('PAYEMS', 'change'), 'm2': ('M2SL', 'yoy'),
     'fedfunds': ('FEDFUNDS', 'level'), 'treasury': ('GS10', 'level'),
     'fedassets': ('WALCL', 'trillions'), 'tips': ('DFII10', 'level'),
+    'usd': ('TWEXBGSMTH', 'level'),
 }
 
 # FRED-only series not present in the Excel archive workbook.
@@ -30,6 +31,13 @@ SUPPLEMENTAL = {
         sheet='DFII10', transform='level', unit='%', decimals=2,
         url='https://fred.stlouisfed.org/series/DFII10',
         note='Market yield on 10-year Treasury inflation-indexed securities (TIPS). Monthly points use the last published daily reading in each completed calendar month. Lower real yields reduce the opportunity cost of holding gold.',
+        points=[], step=1, skipped=0, gaps=[],
+    ),
+    'usd': dict(
+        id='usd', group='Monetary conditions', name='Broad USD index',
+        sheet='TWEXBGSMTH', transform='level', unit='index', decimals=2,
+        url='https://fred.stlouisfed.org/series/TWEXBGSMTH',
+        note='Trade-weighted broad US dollar index (goods), monthly. A firmer dollar typically pressures gold priced in USD; a softer dollar supports it.',
         points=[], step=1, skipped=0, gaps=[],
     ),
 }
@@ -141,6 +149,7 @@ def transformed(old, source, series_id, transform):
         'treasury':'Monthly average 10-year Treasury constant-maturity yield, in percent, from GS10. This replaces the workbook’s undocumented aggregation of weekly data.',
         'sentiment':'University of Michigan consumer sentiment index as available through FRED. Provider publication lag can differ from the latest survey release.',
         'tips':'Market yield on 10-year Treasury inflation-indexed securities (TIPS / DFII10). Monthly points use the last published daily reading in each completed calendar month. Lower real yields reduce gold’s opportunity cost.',
+        'usd':'Trade-weighted broad US dollar index (goods) from TWEXBGSMTH. Used with TIPS real yields for the monthly XAU/USD macro bias.',
     }
     s['note'] = notes.get(s['id'],s['note'].replace('supplied ','').replace('workbook Sources tab','source-series mapping').replace('from column B, ','').replace('Source levels','Underlying levels'))
     return s

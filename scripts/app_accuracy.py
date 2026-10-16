@@ -7,6 +7,7 @@ import json
 import math
 import secrets
 from technical_structure import SECONDS
+from gold_bias import compute_from_series, classify_return, monthly_gold_returns, calendar_month
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / '.local' / 'analytics' / 'outcomes.json'
@@ -16,7 +17,10 @@ def ledger():
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     with LEDGER.with_suffix('.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        data = json.loads(LEDGER.read_text()) if LEDGER.exists() else {'version': 1, 'indicators': {}, 'technical': {}}
+        data = json.loads(LEDGER.read_text()) if LEDGER.exists() else {'version': 1, 'indicators': {}, 'technical': {}, 'goldBias': {}}
+        data.setdefault('indicators', {})
+        data.setdefault('technical', {})
+        data.setdefault('goldBias', {})
         yield data
         temp = LEDGER.with_suffix('.tmp')
         temp.write_text(json.dumps(data, allow_nan=False))
@@ -65,7 +69,10 @@ def observe_market(market):
     Zone interactions are descriptive, not trades or a win-rate estimate. When
     a bar touches and invalidates a zone, no intrabar order is inferred.
     """
-    if market.get('stale') or not LEDGER.exists(): return
+    if market.get('stale'): return
+    if market.get('timeframe') == '1d':
+        observe_gold_bias(market)
+    if not LEDGER.exists(): return
     timeframe=market['timeframe']
     with ledger() as store:
         for row in store['technical'].values():
@@ -97,7 +104,85 @@ def observe_market(market):
                 row['lastEvaluatedAt']=c['time']
 
 
+def freeze_gold_bias(payload=None, data=None):
+    """Freeze one monthly gold bias. First freeze for a month wins."""
+    result = payload
+    if result is None and data and data.get('mode') == 'current':
+        result = compute_from_series(data.get('series') or [])
+    if not isinstance(result, dict):
+        raise ValueError('Invalid gold bias snapshot.')
+    month = result.get('month')
+    bias = result.get('bias')
+    if not isinstance(month, str) or not month or bias not in ('bullish', 'bearish', 'choppy', 'unavailable'):
+        raise ValueError('Invalid gold bias snapshot.')
+    if bias == 'unavailable' or not finite(result.get('net')):
+        return None
+    # Require at least one primary gold driver so thin snapshots do not create ledger noise.
+    driver_ids = {item.get('id') for item in (result.get('items') or []) if isinstance(item, dict)}
+    if 'tips' not in driver_ids and 'usd' not in driver_ids:
+        return None
+    with ledger() as store:
+        if month in store['goldBias']:
+            return store['goldBias'][month]
+        row = dict(
+            month=month, bias=bias, label=result.get('label') or bias.upper(),
+            net=float(result['net']), source=result.get('source') or 'observed',
+            frozenAt=result.get('frozenAt') or datetime.now(timezone.utc).isoformat(),
+            items=[{k: item.get(k) for k in ('id', 'name', 'value', 'change', 'score')}
+                   for item in (result.get('items') or []) if isinstance(item, dict)][:12],
+            actualBias=None, actualReturn=None, hit=None, scoredAt=None)
+        store['goldBias'][month] = row
+        return row
+
+
+def observe_gold_bias(market):
+    """Score frozen monthly biases once the calendar month has completed."""
+    if market.get('stale') or market.get('timeframe') != '1d':
+        return
+    returns = monthly_gold_returns(market.get('closedCandles') or market.get('candles') or [])
+    if not returns or not LEDGER.exists():
+        return
+    current = calendar_month()
+    with ledger() as store:
+        for month, row in store['goldBias'].items():
+            if row.get('actualBias') is not None or month >= current:
+                continue
+            ret = returns.get(month)
+            actual = classify_return(ret)
+            if actual is None:
+                continue
+            row.update(actualBias=actual, actualReturn=ret, hit=(row.get('bias') == actual),
+                       scoredAt=datetime.now(timezone.utc).isoformat())
+
+
+def gold_bias_report(rows):
+    scored = [r for r in rows if r.get('actualBias') is not None]
+    pending = [r for r in rows if r.get('actualBias') is None]
+    hits = sum(1 for r in scored if r.get('hit'))
+    return dict(
+        scored=len(scored), pending=len(pending),
+        hitRate=(hits / len(scored)) if scored else None,
+        events=sorted(rows, key=lambda r: r['month'], reverse=True)[:36])
+
+
 def report(data=None):
+    if data and data.get('mode') == 'current':
+        try:
+            freeze_gold_bias(data=data)
+        except ValueError:
+            pass
+    # Score completed months when daily gold history is available.
+    try:
+        pending = False
+        if LEDGER.exists():
+            with ledger() as store:
+                current = calendar_month()
+                pending = any(month < current and row.get('actualBias') is None for month, row in store['goldBias'].items())
+        if pending:
+            from gold_market_data import fetch_gold
+            fetch_gold('1d')  # observe_market scores completed gold-bias months
+    except Exception:
+        pass
     if LEDGER.exists():
         with ledger() as store:
             if data and data.get('mode') == 'current':
@@ -111,7 +196,8 @@ def report(data=None):
                         row.update(actual=actual, actualRecordedAt=datetime.now(timezone.utc).isoformat(), actualRetrievedAt=observed, source=s.get('url'))
             indicators=list(store['indicators'].values())
             technical=[{k:v for k,v in row.items() if k != 'inputs'} for row in store['technical'].values()]
-    else: indicators=[];technical=[]
+            gold_rows=list(store['goldBias'].values())
+    else: indicators=[];technical=[];gold_rows=[]
     groups={}
     for row in indicators:
         key=(row['id'],row['unit'])
@@ -125,9 +211,21 @@ def report(data=None):
         scored=sum(g['scored'] for g in groups.values()),pending=sum(g['pending'] for g in groups.values()),
         events=sorted(indicators,key=lambda r:r['predictedAt'],reverse=True)[:100]),
         technical=dict(total=len(technical),events=sorted(technical,key=lambda r:r['analyzedAt'],reverse=True)[:50]),
+        goldBias=gold_bias_report(gold_rows),
         generatedAt=datetime.now(timezone.utc).isoformat())
 
 if __name__=='__main__':
-    from database import get_macro_snapshot
-    try: print(json.dumps(report(get_macro_snapshot('current')),allow_nan=False))
-    except Exception: print(json.dumps({'error':'Accuracy dashboard could not read saved outcomes.'}))
+    import sys
+    action = sys.argv[1] if len(sys.argv) > 1 else 'report'
+    try:
+        if action == 'freeze-gold-bias':
+            payload = json.loads(sys.stdin.read(20000) or '{}')
+            row = freeze_gold_bias(payload=payload)
+            print(json.dumps({'success': True, 'row': row}, allow_nan=False))
+        else:
+            from database import get_macro_snapshot
+            print(json.dumps(report(get_macro_snapshot('current')), allow_nan=False))
+    except ValueError as error:
+        print(json.dumps({'error': str(error)}))
+    except Exception:
+        print(json.dumps({'error': 'Accuracy dashboard could not read saved outcomes.'}))

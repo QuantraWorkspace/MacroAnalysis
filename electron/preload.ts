@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getWorkspace: () => invokeCurrentHandler('workspace', 'macro:workspace'),
   saveWorkspace: (payload) => invokeCurrentHandler('workspace', 'macro:workspace', payload),
   getAnalytics: () => invokeCurrentHandler('analytics', 'macro:get-analytics'),
+  freezeGoldBias: (payload) => ipcRenderer.invoke('macro:freeze-gold-bias', payload),
   getAccuracy: () => ipcRenderer.invoke('macro:get-accuracy'),
   recordActual: (eventId, actual, sourceUrl) => ipcRenderer.invoke('macro:record-actual', eventId, actual, sourceUrl),
   getCalendar: () => ipcRenderer.invoke('macro:get-calendar'),

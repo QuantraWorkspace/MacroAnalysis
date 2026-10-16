@@ -957,11 +957,14 @@
       if (result.error) throw new Error(result.error);
       const metric = value => value === null || value === undefined ? '—' : number(value, 3);
       const c = result.calendar, m = result.indicators, t = result.technical;
-      container.innerHTML = `<div class="analytics-summary"><article><span>Calendar forecasts</span><strong>${c.scored} scored</strong><small>${c.pending} pending · compared with consensus</small></article><article><span>Indicator forecasts</span><strong>${m.scored} scored</strong><small>${m.pending} pending · compared with persistence</small></article><article><span>Technical analysis</span><strong>${t.total} snapshots</strong><small>Zone interactions tracked; no trade win rate</small></article></div>
+      const g = result.goldBias || { scored: 0, pending: 0, hitRate: null, events: [] };
+      const hitRate = g.hitRate === null || g.hitRate === undefined ? '—' : `${number(g.hitRate * 100, 0)}%`;
+      container.innerHTML = `<div class="analytics-summary"><article><span>Calendar forecasts</span><strong>${c.scored} scored</strong><small>${c.pending} pending · compared with consensus</small></article><article><span>Indicator forecasts</span><strong>${m.scored} scored</strong><small>${m.pending} pending · compared with persistence</small></article><article><span>Gold monthly bias</span><strong>${hitRate} hit rate</strong><small>${g.scored} scored · ${g.pending} pending</small></article><article><span>Technical analysis</span><strong>${t.total} snapshots</strong><small>Zone interactions tracked; no trade win rate</small></article></div>
       <section class="analytics-section"><h3>Economic calendar</h3><p class="accuracy-note">First eligible pre-release prediction and first recorded actual are frozen. Actuals may be provider or user recorded; first-release vintage is not guaranteed. Comparisons use matched releases.</p>${c.groups.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Release</th><th>Scored</th><th>AI MAE</th><th>Bias</th><th>Paired AI / consensus MAE</th></tr></thead><tbody>${c.groups.map(g=>`<tr><td>${escape(g.title)}</td><td>${g.count}</td><td>${metric(g.mae)} ${escape(g.unit)}</td><td>${metric(g.bias)} ${escape(g.unit)}</td><td>${metric(g.pairedModelMae)} / ${metric(g.consensusMae)} · ${g.consensusCount} matched</td></tr>`).join('')}</tbody></table></div>` : '<p>No scored calendar forecasts yet. Analyze an upcoming numeric release before its scheduled time to begin tracking.</p>'}<button id="analytics-open-calendar" class="btn-secondary">Calendar outcomes & source entries</button></section>
       <section class="analytics-section"><h3>Indicator forecasts</h3><p class="accuracy-note">Tracking begins with newly generated forecasts. The first estimate per indicator and target is frozen. Actuals are frozen on first observation by this tracker from downloaded data, which may already include revisions. Legacy forecasts are not retroactively scored. MAE and bias use each indicator’s displayed units; values across units are not pooled. Derived payroll levels are marked and are not independent forecasts.</p>${m.groups.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Unit</th><th>Scored / pending</th><th>AI MAE</th><th>Persistence MAE</th><th>Bias</th></tr></thead><tbody>${m.groups.map(g=>`<tr><td>${escape(g.name)}${g.derived ? ' · derived' : ''}</td><td>${escape(g.unit)}</td><td>${g.scored} / ${g.pending}</td><td>${metric(g.mae)}</td><td>${metric(g.baselineMae)}</td><td>${metric(g.bias)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No tracked indicator forecasts yet. Generate forecasts in Indicators to begin.</p>'}${m.events.length ? `<details><summary>Saved estimates and outcomes · latest 100</summary><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator / target</th><th>Frozen at</th><th>Estimate / baseline</th><th>First observed actual</th></tr></thead><tbody>${m.events.map(r=>`<tr><td>${escape(r.name)}<br>${escape(r.targetDate)}</td><td>${escape(formatTimestamp(r.predictedAt))}</td><td>${metric(r.estimate)} / ${metric(r.baseline)} ${escape(r.unit)}</td><td>${r.actual === null ? 'Pending' : `${metric(r.actual)} ${escape(r.unit)}<br>${escape(formatTimestamp(r.actualRecordedAt))}`}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</section>
+      <section class="analytics-section"><h3>Gold monthly bias</h3><p class="accuracy-note">First bias freeze for each calendar month is kept. After the month ends, daily gold closes classify the outcome as bullish (≥ +1%), bearish (≤ −1%), or choppy. Hit rate is directional agreement only — not a trade P&amp;L.</p>${g.events.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Month</th><th>Frozen bias</th><th>Score</th><th>Gold return</th><th>Actual / hit</th></tr></thead><tbody>${g.events.map(r=>`<tr><td>${escape(monthName(r.month))}</td><td>${escape(r.label || r.bias)}</td><td>${r.net >= 0 ? '+' : ''}${number(r.net, 1)}</td><td>${r.actualReturn === null || r.actualReturn === undefined ? 'Pending' : `${r.actualReturn >= 0 ? '+' : ''}${number(r.actualReturn, 2)}%`}</td><td>${r.actualBias ? `${escape(r.actualBias)}${r.hit ? ' · hit' : ' · miss'}` : 'Pending'}</td></tr>`).join('')}</tbody></table></div>` : '<p>No frozen monthly gold biases yet. Open XAU/USD relative value to freeze this month’s bias.</p>'}</section>
       <section class="analytics-section"><h3>Technical zone outcomes</h3><p class="accuracy-note">Snapshots are saved only when you request analysis. The connected feed evaluates later closed candles that began after the analysis completed. A touch means price overlapped the zone; invalidation means a close beyond its boundary. These are descriptive outcomes, not profitable trades. Missing candle coverage is flagged. Earlier analyses are not imported.</p>${t.events.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Analyzed / timeframe</th><th>Bias</th><th>Zones</th><th>Later bars / coverage</th></tr></thead><tbody>${t.events.map(r=>`<tr><td>${escape(formatTimestamp(r.analyzedAt))}<br>${escape(r.timeframe)}</td><td>${escape(r.bias)}</td><td>${r.zones.length ? r.zones.map(z=>`${escape(z.label)}: ${escape(z.outcome)}${z.firstTouch ? ` · touched ${escape(formatTimestamp(z.firstTouch))}` : ''}${z.invalidatedAt ? ` · invalidated ${escape(formatTimestamp(z.invalidatedAt))}` : ''}`).join('<br>') : 'No zones identified'}</td><td>${r.evaluatedBars} · ${escape(r.coverage)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No saved technical snapshots yet. Click Analyze & mark POI on the gold chart to begin.</p>'}</section>
-      <section class="analytics-section"><h3>Coverage & interpretation</h3><p>Macro regime, USD scorecard, gold macro context and tactical playbooks have no validated outcome score yet. Their scores are model inputs and scenarios, not measured probabilities.</p><p class="accuracy-note">Small samples do not establish predictive skill. No overall “AI accuracy percentage” is shown because release estimates, indicator readings and zone interactions measure different things.</p></section>`;
+      <section class="analytics-section"><h3>Coverage & interpretation</h3><p>Macro regime, USD scorecard and tactical playbooks still have no validated outcome score. Gold monthly bias now tracks directional hit rate after each month closes.</p><p class="accuracy-note">Small samples do not establish predictive skill. Calendar, indicator, gold-bias and zone metrics measure different things and are not pooled into one accuracy percentage.</p></section>`;
       $('analytics-open-calendar').addEventListener('click', () => { switchView('calendar'); $('calendar-accuracy-panel').open = true; $('calendar-accuracy-panel').scrollIntoView({behavior:'smooth'}); });
     } catch (err) { container.textContent = `Accuracy dashboard unavailable: ${err.message}`; }
   }
@@ -1252,21 +1255,27 @@
   // -------------------------------------------------------------------------
   // VIEW 2: XAU/USD RELATIVE VALUE
   // -------------------------------------------------------------------------
-  // Real yield first — strongest classic gold macro driver — then policy rate, liquidity, and inflation.
-  const GOLD_BIAS_DRIVERS = ['tips', 'fedfunds', 'treasury', 'cpi', 'core_cpi', 'm2'];
+  // Real yields + USD first; levels blended with month-over-month changes.
+  const GOLD_BIAS_DRIVERS = ['tips', 'usd', 'fedfunds', 'treasury', 'cpi', 'core_cpi', 'm2'];
 
-  function scoreGoldDrivers(readings) {
+  function scoreGoldDrivers(readings, changes = {}) {
     const hasTips = readings.tips !== null && readings.tips !== undefined;
+    const hasUsd = readings.usd !== null && readings.usd !== undefined;
     const specs = [
-      { id: 'tips', name: '10Y TIPS real yield', weight: 0.40, score: v => clamp((1.0 - v) * 3.0) },
-      { id: 'fedfunds', name: 'Fed Funds', weight: 0.15, score: v => clamp((2.25 - v) * 2.2) },
-      { id: 'treasury', name: '10-year Treasury', weight: hasTips ? 0.10 : 0.22, score: v => clamp((2.5 - v) * 2.4) },
-      { id: 'cpi', name: 'CPI', weight: hasTips ? 0.075 : 0.175, score: v => clamp((v - 2.0) * 1.5) },
-      { id: 'core_cpi', name: 'Core CPI', weight: hasTips ? 0.075 : 0.175, score: v => clamp((v - 2.0) * 1.5) },
-      { id: 'm2', name: 'M2 growth', weight: 0.20, score: v => clamp((v - 4.5) * 1.6) }
+      { id: 'tips', name: '10Y TIPS real yield', weight: 0.32, level: v => clamp((1.0 - v) * 3.0), change: d => clamp(-d * 8.0) },
+      { id: 'usd', name: 'Broad USD index', weight: 0.28, level: v => clamp((120.0 - v) / 4.0), change: d => clamp(-d * 1.8) },
+      { id: 'fedfunds', name: 'Fed Funds', weight: 0.12, level: v => clamp((2.25 - v) * 2.2), change: d => clamp(-d * 6.0) },
+      { id: 'm2', name: 'M2 growth', weight: 0.12, level: v => clamp((v - 4.5) * 1.6), change: d => clamp(d * 2.0) },
+      { id: 'treasury', name: '10-year Treasury', weight: hasTips ? 0.08 : 0.16, level: v => clamp((2.5 - v) * 2.4), change: d => clamp(-d * 5.0) },
+      { id: 'cpi', name: 'CPI', weight: (hasTips || hasUsd) ? 0.04 : 0.12, level: v => clamp((v - 2.0) * 1.5), change: d => clamp(d * 3.0) },
+      { id: 'core_cpi', name: 'Core CPI', weight: (hasTips || hasUsd) ? 0.04 : 0.12, level: v => clamp((v - 2.0) * 1.5), change: d => clamp(d * 3.0) }
     ];
-    const items = specs.filter(s => readings[s.id] !== null && readings[s.id] !== undefined)
-      .map(s => ({ id: s.id, name: s.name, value: readings[s.id], score: s.score(readings[s.id]), weight: s.weight }));
+    const items = specs.filter(s => readings[s.id] !== null && readings[s.id] !== undefined).map(s => {
+      const level = s.level(readings[s.id]);
+      const delta = changes[s.id];
+      const score = delta === null || delta === undefined ? level : (0.45 * level + 0.55 * s.change(delta));
+      return { id: s.id, name: s.name, value: readings[s.id], change: delta ?? null, score, weight: s.weight };
+    });
     if (!items.length) return { items: [], net: null };
     const weightSum = items.reduce((sum, item) => sum + item.weight, 0);
     const net = items.reduce((sum, item) => sum + item.score * (item.weight / weightSum), 0);
@@ -1274,9 +1283,9 @@
   }
 
   function classifyGoldBias(net) {
-    if (net === null) return { bias: 'unavailable', label: 'UNAVAILABLE', pill: 'bg-neutral', desc: 'Need real yields, US rates, inflation, or liquidity readings at this cutoff.' };
-    if (net >= 1.5) return { bias: 'bullish', label: 'BULLISH', pill: 'bg-bullish', desc: 'Lower real opportunity cost and/or firmer liquidity support favor gold vs USD this month.' };
-    if (net <= -1.5) return { bias: 'bearish', label: 'BEARISH', pill: 'bg-bearish', desc: 'Higher real yields / tighter financial conditions weigh on gold vs USD this month.' };
+    if (net === null) return { bias: 'unavailable', label: 'UNAVAILABLE', pill: 'bg-neutral', desc: 'Need real yields, USD, rates, inflation, or liquidity readings at this cutoff.' };
+    if (net >= 1.5) return { bias: 'bullish', label: 'BULLISH', pill: 'bg-bullish', desc: 'Falling real yields / softer dollar and supportive liquidity favor gold vs USD this month.' };
+    if (net <= -1.5) return { bias: 'bearish', label: 'BEARISH', pill: 'bg-bearish', desc: 'Rising real yields / firmer dollar or tighter conditions weigh on gold vs USD this month.' };
     return { bias: 'choppy', label: 'CHOPPY', pill: 'bg-neutral', desc: 'Gold drivers are mixed; expect range-bound / two-way conditions rather than a clean trend.' };
   }
 
@@ -1285,7 +1294,8 @@
     const ranked = [...items].sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).slice(0, 2);
     return ranked.map(item => {
       const tilt = item.score > 0.5 ? 'supports gold' : item.score < -0.5 ? 'pressures gold' : 'is near neutral';
-      return `${item.name} ${tilt} (${item.score >= 0 ? '+' : ''}${number(item.score, 1)})`;
+      const move = item.change === null || item.change === undefined ? '' : ` · Δ ${item.change >= 0 ? '+' : ''}${number(item.change, 2)}`;
+      return `${item.name} ${tilt} (${item.score >= 0 ? '+' : ''}${number(item.score, 1)}${move})`;
     }).join('; ') + '.';
   }
 
@@ -1312,8 +1322,11 @@
   function computeGoldMonthlyBias() {
     const targetMonth = currentCalendarMonth();
     const observedReadings = {};
+    const changes = {};
     GOLD_BIAS_DRIVERS.forEach(id => {
-      observedReadings[id] = getLatestIndicatorPair(id).curr;
+      const pair = getLatestIndicatorPair(id);
+      observedReadings[id] = pair.curr;
+      changes[id] = pair.curr !== null && pair.prev !== null ? pair.curr - pair.prev : null;
     });
     if (observedReadings.tips === null) {
       const tip = tipsBenchmark();
@@ -1347,7 +1360,7 @@
       }
     }
 
-    const scores = scoreGoldDrivers(readings);
+    const scores = scoreGoldDrivers(readings, changes);
     const bias = classifyGoldBias(scores.net);
     return {
       ...bias,
@@ -1358,10 +1371,35 @@
     };
   }
 
+  async function freezeGoldBiasSnapshot(bias) {
+    if (!bias || bias.bias === 'unavailable' || bias.net === null) return;
+    const payload = {
+      month: bias.month,
+      bias: bias.bias,
+      label: bias.label,
+      net: bias.net,
+      source: bias.source,
+      frozenAt: new Date().toISOString(),
+      items: bias.items.map(item => ({ id: item.id, name: item.name, value: item.value, change: item.change, score: item.score }))
+    };
+    try {
+      if (window.electronAPI?.freezeGoldBias) {
+        await window.electronAPI.freezeGoldBias(payload);
+      } else if (service.connected && service.csrf) {
+        await fetch('/api/gold-bias/freeze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf },
+          body: JSON.stringify(payload)
+        });
+      }
+    } catch (e) {}
+  }
+
   function renderExogenous() {
     const market = terminalInsights.gold;
     const last = market?.candles?.at(-1);
     const bias = computeGoldMonthlyBias();
+    freezeGoldBiasSnapshot(bias);
     const month = monthName(bias.month);
     const scoreText = bias.net === null ? '—' : `${bias.net >= 0 ? '+' : ''}${number(bias.net, 1)}`;
     const priceLine = last
@@ -1391,7 +1429,7 @@
         : 'neutral';
       const tiltLabel = tilt === 'support' ? 'Supports' : tilt === 'pressure' ? 'Pressures' : 'Neutral';
       return `<div class="gold-driver-row" data-tilt="${tilt}">
-        <div class="gold-driver-name">${escape(name)}${id === 'tips' ? '<span class="date-sub">Primary gold driver</span>' : ''}</div>
+        <div class="gold-driver-name">${escape(name)}${id === 'tips' || id === 'usd' ? `<span class="date-sub">${id === 'tips' ? 'Primary · real yield' : 'Primary · dollar'}</span>` : ''}</div>
         <div class="gold-driver-value">${valueText}</div>
         <div class="gold-driver-meta">${metaText}</div>
         <div class="gold-driver-tilt">${tiltLabel}</div>
@@ -1676,7 +1714,7 @@
       service.connected = true;
       service.keyConfigured = true;
       service.model = 'Intelligent Engine';
-      $('connection-status').innerHTML = '<span style="color: var(--bullish);">● Desktop Terminal Ready · Local FRED & Intelligent Engine Connected</span>';
+      $('connection-status').innerHTML = '<span style="color: var(--bullish);">● Quantra Terminal Ready · Local FRED & Intelligent Engine Connected</span>';
       $('refresh').disabled = false;
       $('predict').disabled = false;
 

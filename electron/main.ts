@@ -236,6 +236,7 @@ function createWindow() {
     height: 920,
     minWidth: 1100,
     minHeight: 720,
+    title: 'Quantra Terminal',
     icon: path.join(__dirname, '..', 'assets', 'AppIcon.icns'),
     backgroundColor: '#07090e',
     titleBarStyle: 'hiddenInset',
@@ -391,6 +392,13 @@ function registerIpcHandlers() {
       return JSON.parse(stdout);
     } catch { return { error: 'Accuracy dashboard is unavailable.' }; }
   });
+  ipcMain.handle('macro:freeze-gold-bias', async (_event, payload) => {
+    try {
+      const command = execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'app_accuracy.py'), 'freeze-gold-bias'], { timeout: 15000, maxBuffer: 1000000 });
+      command.child.stdin.end(JSON.stringify(payload || {}));
+      return JSON.parse((await command).stdout);
+    } catch { return { error: 'Gold bias could not be frozen.' }; }
+  });
   ipcMain.handle('macro:get-accuracy', () => calendarCommand('accuracy'));
   ipcMain.handle('macro:record-actual', (_event, eventId, actual, sourceUrl) => {
     if (typeof actual !== 'string' || actual.length > 100 || typeof sourceUrl !== 'string' || sourceUrl.length > 2000) return { error: 'Invalid actual or source URL.' };
@@ -477,6 +485,7 @@ print(json.dumps(res))
 
 // App lifecycle
 app.whenReady().then(() => {
+  app.setName('Quantra Terminal');
   ensureDataFile();
   registerIpcHandlers();
   if (process.env.QUANTRA_IPC_SMOKE_TEST !== '1') createWindow();

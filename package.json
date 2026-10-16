@@ -1,5 +1,6 @@
 {
-  "name": "macro-analysis",
+  "name": "quantra-terminal",
+  "productName": "Quantra Terminal",
   "version": "1.0.0",
   "private": true,
   "main": "electron/main.js",

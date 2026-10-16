@@ -176,6 +176,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(report())
             except (ValueError, TypeError) as error:
                 return self.reply({'error': str(error)}, 400)
+        if path=='/api/gold-bias/freeze':
+            from app_accuracy import freeze_gold_bias
+            try:
+                row = freeze_gold_bias(payload=body)
+                return self.reply({'success': True, 'row': row})
+            except ValueError as error:
+                return self.reply({'error': str(error)}, 400)
+            except Exception:
+                return self.reply({'error': 'Gold bias could not be frozen.'}, 503)
         if path not in ('/api/refresh','/api/forecast'):
             return self.reply({'error':'Not found'},404)
         if not LOCK.acquire(blocking=False):
