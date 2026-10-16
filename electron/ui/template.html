@@ -148,61 +148,52 @@
       <div id="overview-source-status" class="data-source-strip" role="status"></div>
       <!-- Top KPI Metric Strip -->
       <div class="kpi-grid">
-        <div class="kpi-card bullish" id="kpi-score-card">
+        <div class="kpi-card neutral" id="kpi-score-card">
           <div class="kpi-label-row">
-            <span class="kpi-label">USD Endogenous Bias</span>
-            <span class="kpi-pill bg-bullish" id="kpi-score-pill">HAWKISH</span>
+            <span class="kpi-label">USD endogenous bias</span>
+            <span class="kpi-pill bg-neutral" id="kpi-score-pill">--</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value text-bullish" id="kpi-score-val">+31.5</span>
-            <span class="kpi-sub">/ 100 Scale</span>
+            <span class="kpi-value" id="kpi-score-val">--</span>
+            <span class="kpi-sub">/ 100</span>
           </div>
-          <div class="kpi-meter-track">
-            <div class="kpi-meter-fill" id="kpi-score-meter" style="width: 65%;"></div>
+          <div class="kpi-meter-track" role="img" aria-label="USD score on a scale from -100 to +100">
+            <div class="kpi-meter-fill" id="kpi-score-meter"></div>
           </div>
-          <div class="kpi-desc" id="kpi-score-desc">Persistent core inflation and restrictive yields maintain a strong USD carry advantage.</div>
+          <div class="kpi-desc" id="kpi-score-desc"></div>
         </div>
 
-        <div class="kpi-card accent" id="kpi-regime-card">
+        <div class="kpi-card" id="kpi-regime-card">
           <div class="kpi-label-row">
-            <span class="kpi-label">Macro Regime</span>
-            <span class="kpi-pill bg-cyan" id="kpi-regime-pill">Q1 REFLATION</span>
+            <span class="kpi-label">Macro regime</span>
+            <span class="kpi-pill bg-cyan" id="kpi-regime-pill">--</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value" id="kpi-regime-val" style="font-size: 21px;">Reflation / Expansion</span>
+            <span class="kpi-value is-text" id="kpi-regime-val">--</span>
           </div>
-          <div class="kpi-meter-track">
-            <div class="kpi-meter-fill" style="width: 80%; background: var(--accent-cyan);"></div>
-          </div>
-          <div class="kpi-desc" id="kpi-regime-desc">Both economic growth momentum and price pressures expanding concurrently.</div>
+          <div class="kpi-desc" id="kpi-regime-desc"></div>
         </div>
 
-        <div class="kpi-card purple" id="kpi-fx-card">
+        <div class="kpi-card" id="kpi-fx-card">
           <div class="kpi-label-row">
-            <span class="kpi-label">Tactical FX Posture</span>
-            <span class="kpi-pill bg-cyan">CARRY LONG</span>
+            <span class="kpi-label">Tactical FX posture</span>
+            <span class="kpi-pill bg-cyan" id="kpi-fx-pill">--</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value" style="font-size: 20px;">Long USD vs JPY/EUR</span>
+            <span class="kpi-value is-text" id="kpi-fx-val">--</span>
           </div>
-          <div class="kpi-meter-track">
-            <div class="kpi-meter-fill" style="width: 72%; background: var(--accent-purple);"></div>
-          </div>
-          <div class="kpi-desc">Transatlantic 10Y yield spread (+60 bps vs Bunds, +360 bps vs JGB) anchors persistent dollar roll yield.</div>
+          <div class="kpi-desc" id="kpi-fx-desc"></div>
         </div>
 
-        <div class="kpi-card bearish" id="kpi-rates-card">
+        <div class="kpi-card" id="kpi-rates-card">
           <div class="kpi-label-row">
-            <span class="kpi-label">Rates & Duration</span>
-            <span class="kpi-pill bg-bearish">BEAR FLATTENER</span>
+            <span class="kpi-label">Rates &amp; duration</span>
+            <span class="kpi-pill bg-cyan" id="kpi-rates-pill">--</span>
           </div>
           <div class="kpi-value-row">
-            <span class="kpi-value text-bearish" style="font-size: 20px;">Underweight Duration</span>
+            <span class="kpi-value is-text" id="kpi-rates-val">--</span>
           </div>
-          <div class="kpi-meter-track">
-            <div class="kpi-meter-fill" style="width: 60%; background: var(--bearish);"></div>
-          </div>
-          <div class="kpi-desc">Upstream PPI pipeline pressure and continuous Fed QT balance sheet runoff elevate benchmark term premium.</div>
+          <div class="kpi-desc" id="kpi-rates-desc"></div>
         </div>
       </div>
 

@@ -211,7 +211,71 @@ async function overviewChecks({ check, openWindow, run, wait }) {
   win.destroy();
 }
 
-const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks];
+
+// Headline cards: FX and rates mirror the playbook for the regime shown in the Regime card; the score meter is centred on zero.
+async function headlineCardChecks({ check, openWindow, run, wait }) {
+  const win = await openWindow();
+  await run(win, "quantraTerminal.switchView('cockpit')");
+  await wait(700);
+  const read = () => run(win, `(() => {
+    const text = id => document.getElementById(id).textContent.trim();
+    const biasAt = index => document.querySelectorAll('#playbook-cards .playbook-bias')[index]?.textContent.trim();
+    const meter = document.getElementById('kpi-score-meter');
+    return {
+      score: parseFloat(text('kpi-score-val')),
+      regimePill: text('kpi-regime-pill'),
+      fx: { value: text('kpi-fx-val'), pill: text('kpi-fx-pill'), desc: text('kpi-fx-desc') },
+      rates: { value: text('kpi-rates-val'), pill: text('kpi-rates-pill'), desc: text('kpi-rates-desc') },
+      playbook: { fx: biasAt(0), rates: biasAt(1) },
+      meterWidth: parseFloat(meter.style.width),
+      meterLeft: parseFloat(meter.style.left),
+    };
+  })()`);
+
+  let now = await read();
+  const same = (card, bias) => card.value.toLowerCase() === (bias || '').toLowerCase();
+  check('cards: FX and rates headlines equal the playbook headlines for the live regime', same(now.fx, now.playbook.fx) && same(now.rates, now.playbook.rates), JSON.stringify(now));
+  check('cards: pills name the regime playbook they come from', now.fx.pill === `${now.regimePill} playbook` && now.rates.pill === `${now.regimePill} playbook`, JSON.stringify(now));
+  const staticText = await run(win, "/Bunds|JGB|Underweight Duration|Long USD vs JPY/.test(document.getElementById('kpi-fx-card').textContent + document.getElementById('kpi-rates-card').textContent)");
+  check('cards: hard-coded FX and rates text is gone', staticText === false);
+
+  // What-if simulation moves the Regime card, so the FX and rates cards must follow it.
+  await run(win, `for (const [id, value] of [['sim-growth', '-5'], ['sim-infl', '4']]) { const input = document.getElementById(id); input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }`);
+  await wait(300);
+  now = await read();
+  check('cards: follow a simulated regime (growth -5, inflation +4 is Q2)', now.regimePill === 'Q2' && now.fx.pill === 'Q2 playbook' && same(now.fx, 'Bullish USD / short carry') && same(now.rates, 'Bear flattener / short bonds'), JSON.stringify(now));
+  await run(win, "document.getElementById('sim-reset-btn').click()");
+  await wait(300);
+
+  // Playbook regime tabs are for browsing; the headline cards keep showing the live regime.
+  const before = await read();
+  await run(win, "document.querySelector('.regime-switch-btn[data-regime=\"deflation\"]').click()");
+  await wait(300);
+  const after = await read();
+  check('cards: browsing another playbook tab does not change them', JSON.stringify(before.fx) === JSON.stringify(after.fx) && JSON.stringify(before.rates) === JSON.stringify(after.rates) && after.playbook.fx !== before.playbook.fx, JSON.stringify({ before, after }));
+  await run(win, "document.querySelector('.regime-switch-btn[data-regime=\"actual\"]').click()");
+
+  const expectedWidth = Math.abs(before.score) / 2;
+  const expectedLeft = before.score >= 0 ? 50 : 50 - expectedWidth;
+  check('meter: bar is centred on zero and scaled to the -100..+100 score', Math.abs(before.meterWidth - expectedWidth) < 0.01 && Math.abs(before.meterLeft - expectedLeft) < 0.01, JSON.stringify(before));
+  const structure = await run(win, `({
+    meters: document.querySelectorAll('.kpi-card .kpi-meter-track').length,
+    scoreIsStaticGreen: document.getElementById('kpi-score-val').classList.contains('text-bullish'),
+  })`);
+  check('cards: only the score card has a meter, and its number is not hard-coded green', structure.meters === 1 && !structure.scoreIsStaticGreen, JSON.stringify(structure));
+
+  const screen = await run(win, `({
+    height: window.innerHeight,
+    kpiBottom: document.querySelector('#view-cockpit .kpi-grid').getBoundingClientRect().bottom,
+    briefingBottom: document.querySelector('#view-cockpit .daily-briefing').getBoundingClientRect().bottom,
+  })`);
+  check('overview: headline cards and the whole briefing fit on the first screen (900px window)', screen.kpiBottom <= screen.height && screen.briefingBottom <= screen.height, JSON.stringify(screen));
+  const errors = await run(win, 'window.__errs');
+  check('cards: no uncaught errors', errors.length === 0, JSON.stringify(errors));
+  win.destroy();
+}
+
+const GROUPS = [baselineChecks, shellChecks, pageHeaderChecks, overviewChecks, headlineCardChecks];
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
