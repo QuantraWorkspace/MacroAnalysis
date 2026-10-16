@@ -123,6 +123,16 @@ Results are matched by currency, exact event name and UTC release timestamp. Fut
 
 Surprise is actual minus consensus with compatible units; percentages are expressed as percentage-point differences. Scaled counts such as K and M are normalized. Missing or incompatible inputs show a dash. The first observed provider actual is frozen for forecast scoring; later values displayed in the calendar may include revisions. The feed does not supply verified first-release vintages or post-release market-price reactions.
 
+### Export an event analysis
+
+Open an event's **View Details** or **Post-Mortem**, then choose **Export Excel** or **Export PDF**. Desktop exports open a native Save dialog; browser exports download the file. A saved analysis is required, and exporting never generates another AI report or refreshes the provider feed.
+
+Both formats include the scheduled release, previous and consensus readings, AI estimate, latest locally saved calendar actual, AI-reported actual labeled separately, outcome, gold direction, full research text and source links. Timestamps include their timezone. Existing evidence warnings and the distinction between grounded references and background reading are retained. Excel prose is stored as literal text; PDF reports wrap and paginate longer analyses.
+
+Python dependencies are listed in the project-root `requirements.txt`; install them with `python3 -m pip install -r requirements.txt` on a new setup. Fully quit and reopen Electron after updating the export bridge; reloading its window does not update the main process. Restart the local Python server after updating browser routes.
+
+Export regression checks use `requirements-dev.txt` for PDF readback: `python3 -m unittest discover -s scripts -p 'test_analysis_export*.py'`, `node scripts/verify_analysis_export_ipc.cjs`, and `node scripts/verify_calendar_ui.cjs`.
+
 ### Paper-trading journal
 
 Record simulated XAU/USD trades in USD per troy ounce and quantities in troy ounces. **Journal this analysis** links a new entry to a saved technical snapshot. The snapshot must exist and have completed before the recorded entry. Linked metadata is copied into the trade record; future analyses cannot change it. Manual entries without an analysis are also supported.

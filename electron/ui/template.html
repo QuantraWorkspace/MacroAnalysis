@@ -541,12 +541,13 @@
                   <th style="width: 100px;">Actual</th>
                   <th style="width: 110px;">Surprise</th>
                   <th style="width: 130px;">AI estimate</th>
+                  <th style="width: 85px;" title="AI prediction outcome from the post-release analysis">Status</th>
                   <th style="width: 110px;">Gold bias</th>
                   <th style="width: 120px; text-align: right;">Research</th>
                 </tr>
               </thead>
               <tbody id="calendar-rows">
-                <tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 36px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Loading live economic events...</td></tr>
+                <tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: 36px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Loading live economic events...</td></tr>
               </tbody>
             </table>
           </div>
@@ -637,6 +638,12 @@
           <span id="modal-model-name">AI research</span>
         </div>
         <div class="modal-actions">
+          <button id="modal-export-excel-btn" class="btn-secondary modal-export-btn" disabled title="Run an analysis before exporting">
+            <i data-lucide="file-spreadsheet"></i> Export Excel
+          </button>
+          <button id="modal-export-pdf-btn" class="btn-secondary modal-export-btn" disabled title="Run an analysis before exporting">
+            <i data-lucide="file-text"></i> Export PDF
+          </button>
           <button id="modal-reanalyze-btn" class="btn-secondary" style="font-size: 11px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 5px;">
             <i data-lucide="refresh-cw" style="width: 11px; height: 11px;"></i> Re-run Analysis
           </button>

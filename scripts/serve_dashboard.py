@@ -1,9 +1,10 @@
 """Local-only dashboard server. Keys stay in the backend, outside the served folder."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from pathlib import Path
 import argparse
 import json
+import re
 import secrets
 import threading
 from live_data import OUT, refresh
@@ -31,11 +32,14 @@ class Handler(BaseHTTPRequestHandler):
         host=self.headers.get('Host','')
         return host in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}')
 
-    def reply(self,payload,status=200,mime='application/json'):
+    def reply(self,payload,status=200,mime='application/json',filename=None):
         body=json.dumps(payload,allow_nan=False).encode() if mime=='application/json' else payload
         self.send_response(status)
         self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(body)))
+        if filename is not None:
+            safe_name=re.sub(r'[^a-zA-Z0-9._-]','_',Path(filename).name)
+            self.send_header('Content-Disposition',f'attachment; filename="{safe_name}"')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Referrer-Policy','no-referrer')
@@ -59,6 +63,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(calendar())
             except ValueError as error:
                 return self.reply({'error': str(error)}, 503)
+        if path=='/api/event-research':
+            from economic_calendar import saved_report
+            event_id=parse_qs(urlsplit(self.path).query).get('eventId',[''])[0]
+            try:
+                return self.reply({'research':saved_report(event_id)})
+            except ValueError as error:
+                return self.reply({'error':str(error)},400)
+            except OSError:
+                return self.reply({'error':'Saved analysis could not be read.'},503)
         if path=='/api/analytics':
             from app_accuracy import report
             try:
@@ -120,6 +133,21 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,TypeError):
             return self.reply({'error':'Invalid JSON request'},400)
         path=urlsplit(self.path).path
+        if path=='/api/event-analysis/export':
+            from analysis_export import export_analysis
+            event_id=body.get('eventId')
+            export_format=body.get('format')
+            if not isinstance(event_id,str) or not re.fullmatch(r'[a-f0-9]{24}',event_id):
+                return self.reply({'error':'Invalid calendar event.'},400)
+            if export_format not in ('xlsx','pdf'):
+                return self.reply({'error':'Choose Excel or PDF for the export.'},400)
+            try:
+                result=export_analysis(event_id,export_format)
+                return self.reply(result['data'],mime=result['mime'],filename=result['filename'])
+            except ValueError as error:
+                return self.reply({'error':str(error)},400)
+            except Exception:
+                return self.reply({'error':'The analysis could not be exported. Please try again.'},503)
         if path=='/api/workspace':
             from workspace import write
             try: return self.reply(write(body, [s['id'] for s in current()['series']]))

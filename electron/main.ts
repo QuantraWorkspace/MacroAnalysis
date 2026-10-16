@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, net } = require('electron');
+const { app, BrowserWindow, ipcMain, net, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { exec, execFile } = require('child_process');
@@ -29,6 +29,34 @@ async function calendarCommand(action: string, eventId?: string, payload?: objec
     return JSON.parse(stdout);
   } catch {
     return { error: 'The calendar service is unavailable or timed out. Please try again.' };
+  }
+}
+
+async function exportEventAnalysis(payload) {
+  const { eventId, format } = payload || {};
+  if (typeof eventId !== 'string' || !/^[a-f0-9]{24}$/.test(eventId)) return { error: 'Invalid calendar event.' };
+  if (!['xlsx', 'pdf'].includes(format)) return { error: 'Choose Excel or PDF for the export.' };
+  try {
+    const args = [path.join(__dirname, '..', 'scripts', 'analysis_export.py'), '--event', eventId, '--format', format];
+    const { stdout } = await execFileAsync('python3', args, { timeout: 30000, maxBuffer: 15000000 });
+    const result = JSON.parse(stdout);
+    if (result.error) return { error: result.error };
+    const expectedMime = format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (result.mime !== expectedMime || typeof result.filename !== 'string' || typeof result.content !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(result.content)) throw new Error('Invalid export');
+    const filename = path.basename(result.filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!filename.endsWith(`.${format}`)) throw new Error('Invalid export name');
+    const data = Buffer.from(result.content, 'base64');
+    if (!data.length) throw new Error('Empty export');
+    const options = {
+      title: 'Export Economic Analysis', defaultPath: filename,
+      filters: [{ name: format === 'pdf' ? 'PDF document' : 'Excel workbook', extensions: [format] }],
+    };
+    const selection = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
+    if (selection.canceled || !selection.filePath) return { canceled: true };
+    await fs.promises.writeFile(selection.filePath, data);
+    return { success: true, filename: path.basename(selection.filePath) };
+  } catch {
+    return { error: 'The analysis could not be exported. Please try again.' };
   }
 }
 
@@ -208,6 +236,7 @@ function createWindow() {
     height: 920,
     minWidth: 1100,
     minHeight: 720,
+    icon: path.join(__dirname, '..', 'assets', 'AppIcon.icns'),
     backgroundColor: '#07090e',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 16 },
@@ -370,6 +399,7 @@ function registerIpcHandlers() {
   ipcMain.handle('macro:get-calendar', () => calendarCommand('calendar'));
   ipcMain.handle('macro:get-event-research', (_event, eventId) => calendarCommand('saved', eventId));
   ipcMain.handle('macro:research-event', (_event, eventId) => calendarCommand('research', eventId));
+  ipcMain.handle('macro:export-event-analysis', (_event, payload) => exportEventAnalysis(payload));
 
   // Get forecast from SQLite quantra.db
   ipcMain.handle('macro:get-forecast', async () => {
@@ -428,7 +458,7 @@ print(json.dumps(res))
 
   // Local settings key-value store
   ipcMain.handle('macro:get-setting', (_event, key) => {
-    if (key === '__quantra_runtime_capabilities__') return { workspace: true, analytics: true };
+    if (key === '__quantra_runtime_capabilities__') return { workspace: true, analytics: true, calendarExport: true };
     const settings = readSettings();
     return settings[key];
   });

@@ -9,7 +9,7 @@ async function invokeCurrentHandler(capability, channel, payload) {
         runtimeCapabilities ??= ipcRenderer.invoke('macro:get-setting', '__quantra_runtime_capabilities__').catch(() => null);
         const capabilities = await runtimeCapabilities;
         if (!capabilities?.[capability])
-            return { error: 'Fully quit the terminal (Cmd+Q), then reopen it to load the updated workspace and accuracy services. Reloading the window is not enough.' };
+            return { error: 'Fully quit the terminal (Cmd+Q), then reopen it to load the updated workspace, accuracy, and export services. Reloading the window is not enough.' };
         return await ipcRenderer.invoke(channel, ...(payload === undefined ? [] : [payload]));
     }
     catch {
@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getCalendar: () => ipcRenderer.invoke('macro:get-calendar'),
     getEventResearch: (eventId) => ipcRenderer.invoke('macro:get-event-research', eventId),
     researchEvent: (eventId) => ipcRenderer.invoke('macro:research-event', eventId),
+    exportEventAnalysis: (eventId, format) => invokeCurrentHandler('calendarExport', 'macro:export-event-analysis', { eventId, format }),
     // Local Storage & User Settings
     getSetting: (key) => ipcRenderer.invoke('macro:get-setting', key),
     saveSetting: (key, val) => ipcRenderer.invoke('macro:save-setting', key, val),

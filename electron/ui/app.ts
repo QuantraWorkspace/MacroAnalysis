@@ -412,9 +412,18 @@
     if (m) m.classList.remove('open');
   }
 
+  let activeAnalysisEventId: string | null = null;
+  let activeAnalysisHasResearch = false;
+  let analysisModalRequest = 0;
+  let exportingAnalysisFormat: 'xlsx' | 'pdf' | null = null;
+
   function closeAnalysisModal() {
     const m = $('analysis-detail-modal');
     if (m) m.classList.remove('open');
+    activeAnalysisEventId = null;
+    activeAnalysisHasResearch = false;
+    analysisModalRequest++;
+    updateAnalysisExportButtons();
   }
 
   $('shortcuts-btn').addEventListener('click', openShortcutsModal);
@@ -433,6 +442,8 @@
       if (e.target === analysisModal) closeAnalysisModal();
     });
   }
+  $('modal-export-excel-btn')?.addEventListener('click', () => exportAnalysis('xlsx'));
+  $('modal-export-pdf-btn')?.addEventListener('click', () => exportAnalysis('pdf'));
 
   // -------------------------------------------------------------------------
   // COMPUTATION ENGINE: ENDOGENOUS & MACRO REGIMES
@@ -1707,7 +1718,7 @@
 
     let refreshed = true;
     if (refresh || !calendarData) {
-      if (!calendarData) tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 30px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Fetching economic calendar...</td></tr>';
+      if (!calendarData) tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: 30px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Fetching economic calendar...</td></tr>';
       if (typeof lucide !== 'undefined') {
         try { lucide.createIcons(); } catch(e) {}
       }
@@ -1717,7 +1728,7 @@
     if (!$('accuracy-form')?.contains?.(document.activeElement)) renderAccuracy();
 
     if (calendarData.error) {
-      tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(calendarData.error)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(calendarData.error)}</td></tr>`;
       return false;
     }
     // Keep the analysis controls stable while an explicit research request is running.
@@ -1787,7 +1798,7 @@
     }
 
     if (!events.length) {
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 30px;">No scheduled events matching current filters.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: 30px;">No scheduled events matching current filters.</td></tr>';
       return refreshed;
     }
 
@@ -1842,6 +1853,7 @@
           <td id="pred-cell-${ev.id}" class="cal-cell-pred">
             <span class="cal-empty-dash">—</span>
           </td>
+          <td id="status-cell-${ev.id}" class="cal-cell-status" title="Awaiting a clear post-release AI prediction outcome."></td>
           <td id="gold-cell-${ev.id}" class="cal-cell-gold">
             <span class="cal-empty-dash">—</span>
           </td>
@@ -1867,15 +1879,12 @@
         updateResearchCell(ev.id, eventResearchCache.get(ev.id), false);
         return;
       }
-      if (window.electronAPI && window.electronAPI.getEventResearch) {
-        try {
-          const saved = await window.electronAPI.getEventResearch(ev.id);
-          const r = (saved && saved.research) ? saved.research : saved;
-          if (!activeEventResearch.has(ev.id) && r && (r.blocks || r.prediction || r.summary || r.text || r.predictedValue || r.goldDirection || r.actualValue)) {
-            updateResearchCell(ev.id, saved, false);
-          }
-        } catch {}
-      }
+      try {
+        const saved = await getSavedEventResearch(ev.id);
+        if (!activeEventResearch.has(ev.id) && !eventResearchCache.has(ev.id) && hasSavedEventResearch(saved)) {
+          updateResearchCell(ev.id, saved, false);
+        }
+      } catch {}
     });
     return refreshed;
   }
@@ -2085,6 +2094,16 @@
     return '';
   }
 
+  function predictionOutcomeTone(outcome: string): 'correct' | 'incorrect' | 'unclear' {
+    const verdict = outcome.trim().replace(/^[\s*`"'\[\]-]+/, '').toLowerCase();
+    // Read the verdict, not later references to a missed consensus or another forecast.
+    if (/^(?:partially|partly|mostly|mixed|directionally|close|insufficient|unknown|unverified|pending)\b/.test(verdict)
+      || /^(?:accurate|correct|right|matched)\s+(?:but|only|directionally|in direction)\b/.test(verdict)) return 'unclear';
+    if (/^(?:inaccurate|incorrect|wrong|missed|failed|not (?:accurate|correct|right|matched)|did not match|didn't match)\b/.test(verdict)) return 'incorrect';
+    if (/^(?:accurate|correct|right|matched|exact match|exactly matched|on target|successful)\b/.test(verdict)) return 'correct';
+    return 'unclear';
+  }
+
   function extractWhyWrong(r: any): string {
     if (!r) return '';
     if (r.whyWrong && typeof r.whyWrong === 'string') return r.whyWrong.trim();
@@ -2112,6 +2131,7 @@
     const cell = $(`research-cell-${eventId}`);
     const predCell = $(`pred-cell-${eventId}`);
     const goldCell = $(`gold-cell-${eventId}`);
+    const statusCell = $(`status-cell-${eventId}`);
     const r = (researchData && researchData.research) ? researchData.research : researchData;
     if (!r) return;
     if (!r.blocks && !r.prediction && !r.summary && !r.text && !r.predictedValue && !r.goldDirection && !r.actualValue && typeof r !== 'string') return;
@@ -2123,6 +2143,18 @@
     const goldDir = extractGoldDirection(r);
     const actualVal = extractActualValue(r);
     const isPostRelease = !!(r.isPostRelease || actualVal);
+
+    if (statusCell) {
+      const event = calendarData?.events?.find(ev => ev.id === eventId);
+      const released = event?.timeKnown
+        ? Date.parse(event.date) <= Date.now()
+        : !!event?.dateET && event.dateET < new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+      const outcome = extractPredictionOutcome(r);
+      const tone = isPostRelease && released ? predictionOutcomeTone(outcome) : 'unclear';
+      statusCell.innerHTML = tone === 'unclear' ? ''
+        : `<span class="cal-status-badge ${tone === 'correct' ? 'is-right' : 'is-wrong'}">${tone === 'correct' ? 'Right' : 'Wrong'}</span>`;
+      statusCell.title = tone === 'unclear' ? 'Awaiting a clear post-release AI prediction outcome.' : `AI prediction outcome: ${outcome}`;
+    }
 
     // 1. Update AI Prediction exact value column
     if (predCell) {
@@ -2217,9 +2249,140 @@
     setTimeout(() => openAnalysisModal(eventId), 400);
   };
 
+  function hasSavedEventResearch(data: any): boolean {
+    const r = data && Object.prototype.hasOwnProperty.call(data, 'research') ? data.research : data;
+    if (typeof r === 'string') return !!r.trim();
+    return !!(r && !r.error && (
+      (Array.isArray(r.blocks) && r.blocks.length) || r.prediction || r.summary || r.text
+      || r.predictedValue || r.goldDirection || r.actualValue
+    ));
+  }
+
+  async function getSavedEventResearch(eventId: string) {
+    if (window.electronAPI) {
+      return window.electronAPI.getEventResearch ? window.electronAPI.getEventResearch(eventId) : null;
+    }
+    const response = await fetch(`/api/event-research?eventId=${encodeURIComponent(eventId)}`);
+    if (!response.ok) throw new Error('Saved analysis could not be loaded.');
+    return response.json();
+  }
+
+  function updateAnalysisExportButtons() {
+    const ready = !!activeAnalysisEventId && activeAnalysisHasResearch;
+    const busy = !!exportingAnalysisFormat;
+    for (const [format, id, label] of [
+      ['xlsx', 'modal-export-excel-btn', 'Export Excel'],
+      ['pdf', 'modal-export-pdf-btn', 'Export PDF']
+    ]) {
+      const button = $(id);
+      if (!button) continue;
+      button.disabled = !ready || busy;
+      button.title = ready ? 'Export this saved analysis' : 'Run an analysis before exporting';
+      button.setAttribute('aria-busy', exportingAnalysisFormat === format ? 'true' : 'false');
+      button.innerHTML = `<i data-lucide="${exportingAnalysisFormat === format ? 'loader-circle' : format === 'xlsx' ? 'file-spreadsheet' : 'file-text'}"${exportingAnalysisFormat === format ? ' class="spin"' : ''}></i> ${exportingAnalysisFormat === format ? 'Exporting…' : label}`;
+    }
+    if (typeof lucide !== 'undefined') {
+      try { lucide.createIcons({ root: $('analysis-detail-modal') }); } catch {}
+    }
+  }
+
+  function analysisExportFilename(disposition: string, eventId: string, format: string): string {
+    let filename = '';
+    const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    const plain = disposition.match(/filename=(?:"([^"]+)"|([^;]+))/i);
+    try { filename = encoded ? decodeURIComponent(encoded[1]) : plain ? (plain[1] || plain[2]).trim() : ''; } catch {}
+    filename = filename.replace(/[\\/\x00-\x1f\x7f]/g, '_').replace(/^\.+/, '').trim().slice(0, 180);
+    return filename && filename.toLowerCase().endsWith(`.${format}`) ? filename : `economic-analysis-${eventId}.${format}`;
+  }
+
+  async function exportAnalysis(format: 'xlsx' | 'pdf') {
+    // Capture the selected event before asynchronous work, even if the modal changes.
+    const eventId = activeAnalysisEventId;
+    if (!eventId || !activeAnalysisHasResearch || exportingAnalysisFormat) return;
+    exportingAnalysisFormat = format;
+    updateAnalysisExportButtons();
+    try {
+      if (window.electronAPI) {
+        if (!window.electronAPI.exportEventAnalysis) throw new Error('Restart the terminal to enable analysis exports.');
+        const result = await window.electronAPI.exportEventAnalysis(eventId, format);
+        if (result?.canceled) return;
+        if (result?.error || !result?.success) throw new Error(result?.error || 'The analysis could not be exported.');
+        showToast(`Saved ${result.filename || `analysis.${format}`}`, 'success', 'Analysis exported');
+      } else {
+        if (!service.csrf) {
+          const statusResponse = await fetch('/api/status');
+          if (!statusResponse.ok) throw new Error('The local server is unavailable.');
+          service.csrf = (await statusResponse.json()).csrf || '';
+        }
+        const response = await fetch('/api/event-analysis/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf },
+          body: JSON.stringify({ eventId, format })
+        });
+        if (!response.ok) {
+          const error = await response.json().catch(() => null);
+          throw new Error(error?.error || 'The analysis could not be exported.');
+        }
+        const filename = analysisExportFilename(response.headers.get('Content-Disposition') || '', eventId, format);
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        try {
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+        } finally {
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        showToast(`Download started: ${filename}`, 'success', 'Analysis exported');
+      }
+    } catch (error) {
+      showToast(error.message || 'The analysis could not be exported.', 'error', 'Export failed');
+    } finally {
+      exportingAnalysisFormat = null;
+      updateAnalysisExportButtons();
+    }
+  }
+
+  function formatAnalysisParagraph(text: string, citationsHtml: string = ''): string {
+    const inline = (value: string) => escape(sanitizeEngineText(value)).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    const parts: { kind: 'paragraph' | 'ordered' | 'unordered'; text?: string; items?: string[] }[] = [];
+    for (const paragraph of String(text || '').replace(/\r\n?/g, '\n').split(/\n\s*\n/)) {
+      const value = paragraph.trim();
+      if (!value) continue;
+      const numbered = Array.from(value.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+(?=[A-Za-z*])/g));
+      if (numbered.length > 1 && numbered.every((match, index) => Number(match[1]) === index + 1)) {
+        const intro = value.slice(0, numbered[0].index).trim();
+        if (intro) parts.push({ kind: 'paragraph', text: intro });
+        parts.push({
+          kind: 'ordered',
+          items: numbered.map((match, index) => value.slice(match.index + match[0].length, numbered[index + 1]?.index ?? value.length).trim())
+        });
+      } else {
+        const lines = value.split('\n').map(line => line.trim()).filter(Boolean);
+        if (lines.length > 1 && lines.every(line => /^[•*-]\s+/.test(line))) {
+          parts.push({ kind: 'unordered', items: lines.map(line => line.replace(/^[•*-]\s+/, '')) });
+        } else {
+          parts.push({ kind: 'paragraph', text: value });
+        }
+      }
+    }
+    return parts.map((part, index) => {
+      const references = index === parts.length - 1 ? citationsHtml : '';
+      if (part.kind === 'paragraph') return `<p class="analysis-paragraph">${inline(part.text || '')}${references}</p>`;
+      const tag = part.kind === 'ordered' ? 'ol' : 'ul';
+      return `<${tag} class="analysis-text-list">${part.items.map((item, itemIndex) => `<li>${inline(item)}${itemIndex === part.items.length - 1 ? references : ''}</li>`).join('')}</${tag}>`;
+    }).join('');
+  }
+
   async function openAnalysisModal(eventId: string) {
     const modal = $('analysis-detail-modal');
     if (!modal) return;
+    const request = ++analysisModalRequest;
+    activeAnalysisEventId = eventId;
+    activeAnalysisHasResearch = false;
+    updateAnalysisExportButtons();
 
     let ev = null;
     if (calendarData && Array.isArray(calendarData.events)) {
@@ -2229,18 +2392,24 @@
     const isPast = ev ? (ev.timeKnown ? (new Date(ev.date).getTime() <= Date.now()) : (ev.dateET ? ev.dateET < new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()) : false)) : false;
 
     let rData = eventResearchCache.get(eventId);
-    if (!rData && window.electronAPI && window.electronAPI.getEventResearch) {
+    if (!rData) {
       try {
-        rData = await window.electronAPI.getEventResearch(eventId);
-        if (rData) eventResearchCache.set(eventId, rData);
+        rData = await getSavedEventResearch(eventId);
+        if (hasSavedEventResearch(rData)) eventResearchCache.set(eventId, rData);
       } catch (e) {}
     }
+    if (request !== analysisModalRequest || activeAnalysisEventId !== eventId) return;
+    activeAnalysisHasResearch = hasSavedEventResearch(rData);
+    updateAnalysisExportButtons();
 
-    const r = (rData && rData.research) ? rData.research : rData;
+    const r = activeAnalysisHasResearch ? ((rData && rData.research) ? rData.research : rData) : null;
     const predValue = r ? extractPredictedValue(r) : '';
     const goldDir = r ? extractGoldDirection(r) : '';
     const actualVal = extractActualValue(r);
     const outcome = extractPredictionOutcome(r);
+    const outcomeTone = predictionOutcomeTone(outcome);
+    const outcomeIcon = outcomeTone === 'correct' ? 'check-circle' : outcomeTone === 'incorrect' ? 'x-circle' : 'help-circle';
+    const outcomeHeading = outcomeTone === 'correct' ? 'Prediction right' : outcomeTone === 'incorrect' ? 'Prediction wrong' : 'Outcome review';
     const whyWrong = extractWhyWrong(r);
     const isPostRelease = !!(r && (r.isPostRelease || actualVal));
 
@@ -2263,7 +2432,7 @@
         metricsEl.className = 'modal-metrics-grid is-post-release';
         metricsEl.innerHTML = `
           <div class="modal-metric-box">
-            <div class="metric-label">Market Impact</div>
+            <div class="metric-label">Impact</div>
             <div class="metric-val"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
           </div>
           <div class="modal-metric-box">
@@ -2275,18 +2444,18 @@
             <div class="metric-val text-highlight">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
           <div class="modal-metric-box highlight-cyan">
-            <div class="metric-label text-cyan">AI estimate</div>
+            <div class="metric-label text-cyan">AI forecast</div>
             <div class="metric-val text-cyan">${escape(predValue || '—')}</div>
           </div>
           <div class="modal-metric-box highlight-act">
-            <div class="metric-label text-act">Calendar actual</div>
+            <div class="metric-label text-act" title="Calendar actual from the release source">Actual</div>
             <div class="metric-val text-act">${escape(ev?.actual || 'Pending')}</div>
             ${actualVal ? `<small>Research-reported: ${escape(actualVal)} · verify source</small>` : ''}
           </div>
           <div class="modal-metric-box highlight-gold">
-            <div class="metric-label text-gold">Gold (XAU) Bias</div>
+            <div class="metric-label text-gold">Gold bias</div>
             <div class="metric-val text-gold">
-              <i data-lucide="${goldIcon}" style="width: 12px; height: 12px;"></i>
+              <i data-lucide="${goldIcon}"></i>
               <span>${escape(goldDir || 'Neutral')}</span>
             </div>
           </div>
@@ -2295,7 +2464,7 @@
         metricsEl.className = 'modal-metrics-grid';
         metricsEl.innerHTML = `
           <div class="modal-metric-box">
-            <div class="metric-label">Market Impact</div>
+            <div class="metric-label">Impact</div>
             <div class="metric-val"><span class="${impactClass}">${escape(ev ? ev.impact : '—')}</span></div>
           </div>
           <div class="modal-metric-box">
@@ -2307,16 +2476,16 @@
             <div class="metric-val text-highlight">${escape(ev ? ev.consensus || '—' : '—')}</div>
           </div>
           <div class="modal-metric-box highlight-cyan">
-            <div class="metric-label text-cyan">AI estimate</div>
+            <div class="metric-label text-cyan">AI forecast</div>
             <div class="metric-val text-cyan">
-              <i data-lucide="sparkles" style="width: 12px; height: 12px;"></i>
+              <i data-lucide="sparkles"></i>
               <span>${escape(predValue || 'Pending')}</span>
             </div>
           </div>
           <div class="modal-metric-box highlight-gold">
-            <div class="metric-label text-gold">Gold (XAU) Bias</div>
+            <div class="metric-label text-gold">Gold bias</div>
             <div class="metric-val text-gold">
-              <i data-lucide="${goldIcon}" style="width: 12px; height: 12px;"></i>
+              <i data-lucide="${goldIcon}"></i>
               <span>${escape(goldDir || 'Neutral')}</span>
             </div>
           </div>
@@ -2329,15 +2498,14 @@
       let topHeroBanner = '';
       if (isPostRelease) {
         topHeroBanner = `
-          <div class="modal-postmortem-banner">
+          <div class="modal-postmortem-banner" data-outcome="${outcomeTone}">
             <div class="banner-top-row">
               <span class="banner-title">
-                <i data-lucide="alert-triangle" style="width: 13px; height: 13px;"></i> Post-Release Forensic Error Analysis
+                <i data-lucide="${outcomeIcon}"></i> ${outcomeHeading}
               </span>
-              ${outcome ? `<span class="banner-outcome-badge">${escape(outcome)}</span>` : ''}
+              ${outcomeTone !== 'unclear' ? `<span class="banner-outcome-badge">${outcomeTone === 'correct' ? 'Right' : 'Wrong'}</span>` : ''}
             </div>
-            <div class="banner-heading">Why The Prediction Was Wrong (or Right):</div>
-            <div class="banner-text">${escape(whyWrong || 'Forensic breakdown of surprise components and leading indicator divergence below.')}</div>
+            <div class="banner-text">${outcomeTone === 'unclear' ? 'A clear prediction outcome is not available yet.' : 'The post-release analysis marked this AI forecast as ' + (outcomeTone === 'correct' ? 'right.' : 'wrong.')} Review the assessment and supporting evidence below.</div>
           </div>
         `;
       } else if (isPast) {
@@ -2345,20 +2513,28 @@
           <div class="modal-notice-banner">
             <div>
               <div class="notice-title">
-                <i data-lucide="info" style="width: 14px; height: 14px;"></i> The scheduled release time has passed.
+                <i data-lucide="info"></i> Release time has passed
               </div>
-              <div class="notice-desc">Run a research post-mortem to examine the prediction. The Actual column updates separately from release sources when a matching value becomes available.</div>
+              <div class="notice-desc">Review the AI forecast against the release. Actual values update from release sources when a matching result is available.</div>
             </div>
             <button class="cal-action-btn cal-action-postmortem" onclick="window.runPostMortem('${eventId}')">
-              <i data-lucide="zap" style="width: 12px; height: 12px;"></i>
-              <span>Analyze Why Wrong</span>
+              <i data-lucide="zap"></i>
+              <span>Review outcome</span>
             </button>
           </div>
         `;
       }
 
       if (r && Array.isArray(r.blocks) && r.blocks.length > 0) {
-        let sectionsHtml = topHeroBanner + `<div class="analysis-section-card"><p>${escape(r.evidenceWarning || (r.groundingStatus === 'grounded' ? 'Search-grounded references are attached only where the provider returned source support. Other claims remain unverified.' : 'Source support is unavailable. Treat this report as unverified analysis.'))}</p></div>`;
+        const reportText = r.blocks.filter((block: any) => block?.kind === 'paragraph').map((block: any) => String(block.text || '')).join(' ').replace(/\s+/g, ' ');
+        const includesReportText = (text: string) => !!text && reportText.includes(text.replace(/\s+/g, ' '));
+        let sectionsHtml = topHeroBanner + `<div class="analysis-evidence-note"><i data-lucide="info"></i><p>${escape(r.evidenceWarning || (r.groundingStatus === 'grounded' ? 'Search-grounded references are attached only where the provider returned source support. Other claims remain unverified.' : 'Source support is unavailable. Treat this report as unverified analysis.'))}</p></div>`;
+        if (outcome && !includesReportText(outcome)) {
+          sectionsHtml += `<section class="analysis-section-card"><div class="section-title"><i data-lucide="${outcomeIcon}"></i><span>Prediction assessment</span></div>${formatAnalysisParagraph(outcome)}</section>`;
+        }
+        if (whyWrong && !includesReportText(whyWrong)) {
+          sectionsHtml += `<section class="analysis-section-card"><div class="section-title"><i data-lucide="list-checks"></i><span>What drove the outcome</span></div>${formatAnalysisParagraph(whyWrong)}</section>`;
+        }
         let currentSectionTitle = '';
         let currentSectionIcon = 'info';
         let currentParagraphs: { text: string; citations?: number[] }[] = [];
@@ -2367,28 +2543,20 @@
           if (currentSectionTitle && currentParagraphs.length > 0) {
             const isSourceSection = currentSectionTitle.toLowerCase().includes('sources and indicators') || currentSectionTitle.toLowerCase().includes('indicators analyzed');
             const isMathSection = currentSectionTitle.toLowerCase().includes('quantitative component') || currentSectionTitle.toLowerCase().includes('component build-up') || currentSectionTitle.toLowerCase().includes('mathematical');
-            const cardStyle = isSourceSection 
-              ? 'border-left: 3px solid var(--accent-cyan); background: rgba(0, 212, 255, 0.03);' 
-              : isMathSection
-              ? 'border-left: 3px solid var(--accent-purple); background: rgba(168, 85, 247, 0.04);'
-              : '';
             sectionsHtml += `
-              <div class="analysis-section-card" style="${cardStyle}">
-                <div class="section-title" style="${isMathSection ? 'color: var(--accent-purple);' : ''}">
-                  <i data-lucide="${currentSectionIcon}" style="width: 14px; height: 14px;"></i>
+              <section class="analysis-section-card${isSourceSection ? ' analysis-source-section' : isMathSection ? ' analysis-math-section' : ''}">
+                <div class="section-title">
+                  <i data-lucide="${currentSectionIcon}"></i>
                   <span>${escape(sanitizeEngineText(currentSectionTitle))}</span>
                 </div>
                 ${currentParagraphs.map(p => {
-                  let formattedText = escape(sanitizeEngineText(p.text));
-                  if (isSourceSection) {
-                    formattedText = formattedText.replace(/^[•\-*]\s*\*\*([^*]+)\*\*:\s*/i, '<span class="citation-agency-badge" style="margin-right: 6px;">$1</span> ');
-                  }
-                  const cits = r.evidenceVersion === 1 && r.groundingStatus === 'grounded' && Array.isArray(p.citations) && p.citations.length > 0
-                    ? ` <span class="citation-inline-badge">${p.citations.map(c => `[${c}]`).join(' ')}</span>`
+                  const citationIds = Array.isArray(p.citations) ? p.citations.filter(c => Number.isInteger(c) && c > 0) : [];
+                  const cits = r.evidenceVersion === 1 && r.groundingStatus === 'grounded' && citationIds.length > 0
+                    ? ` <span class="citation-inline-badge">${citationIds.map(c => `[${c}]`).join(' ')}</span>`
                     : '';
-                  return `<p style="margin-bottom: ${isSourceSection ? '8px' : '10px'};">${formattedText}${cits}</p>`;
+                  return formatAnalysisParagraph(p.text, cits);
                 }).join('')}
-              </div>
+              </section>
             `;
           }
           currentParagraphs = [];
@@ -2426,62 +2594,66 @@
               currentSectionIcon = 'file-text';
             }
           } else if (b.kind === 'paragraph') {
-            if (currentSectionTitle) {
-              currentParagraphs.push({ text: b.text || '', citations: b.citations });
-            }
+            if (!currentSectionTitle) currentSectionTitle = 'Overview';
+            currentParagraphs.push({ text: b.text || '', citations: b.citations });
           }
         }
         flushSection();
 
         // If goldDir was extracted or inferred and not yet in a section header, add transmission card
-        if (goldDir && !sectionsHtml.toLowerCase().includes('gold direction')) {
+        if (goldDir && !r.blocks.some((block: any) => block?.kind === 'heading' && /gold|xau/i.test(block.text || ''))) {
           sectionsHtml += `
-            <div class="analysis-section-card" style="border-left: 3px solid var(--neutral);">
-              <div class="section-title" style="color: var(--neutral);">
-                <i data-lucide="coins" style="width: 14px; height: 14px;"></i>
-                <span>Gold Direction (XAU/USD) Transmission</span>
+            <section class="analysis-section-card">
+              <div class="section-title">
+                <i data-lucide="coins"></i>
+                <span>Gold transmission · XAU/USD</span>
               </div>
-              <p>Based on macroeconomic transmission channels between US yield curves, USD strength, and real interest rate expectations, the event outcome implies a <strong>${escape(goldDir)}</strong> bias for Gold (XAU/USD).</p>
-            </div>
+              <p class="analysis-paragraph">Based on macroeconomic transmission channels between US yield curves, USD strength, and real interest rate expectations, the event outcome implies a <strong>${escape(goldDir)}</strong> bias for Gold (XAU/USD).</p>
+            </section>
           `;
         }
 
         if (Array.isArray(r.sources) && r.sources.length > 0) {
           sectionsHtml += `
-            <div class="analysis-section-card">
+            <section class="analysis-section-card">
               <div class="section-title">
-                <i data-lucide="shield-check" style="width: 14px; height: 14px; color: var(--accent-cyan);"></i>
-                <span>Search-grounded References (${r.sources.length})</span>
+                <i data-lucide="shield-check"></i>
+                <span>Search references · ${r.sources.length}</span>
               </div>
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                ${r.sources.map((s: any) => `
+              <div class="analysis-citation-list">
+                ${r.sources.filter((s: any) => s && /^https?:\/\//i.test(s.url)).map((s: any) => `
                   <a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer" class="analysis-citation-link">
-                    <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+                    <div class="analysis-citation-copy">
                       <span class="citation-agency-badge">[${escape(s.id)}] ${escape(s.agency || 'Search source')}</span>
-                      <span style="font-weight: 600; color: var(--text-highlight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escape(s.title || s.url)}</span>
+                      <span class="analysis-citation-title">${escape(s.title || s.url)}</span>
+                      <span class="analysis-citation-url">${escape(s.url)}</span>
                     </div>
-                    <i data-lucide="external-link" style="width: 12px; height: 12px; flex-shrink: 0; color: var(--accent-cyan); margin-left: 8px;"></i>
+                    <i data-lucide="external-link"></i>
                   </a>
                 `).join('')}
               </div>
-            </div>
+            </section>
           `;
         }
 
         if (Array.isArray(r.backgroundSources) && r.backgroundSources.length) {
-          sectionsHtml += `<div class="analysis-section-card"><div class="section-title">Background reading · not verified claim support</div>${r.backgroundSources.filter(s => /^https:\/\//i.test(s.url)).map(s => `<p><a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.title || s.url)}</a></p>`).join('')}</div>`;
+          sectionsHtml += `<section class="analysis-section-card"><div class="section-title"><i data-lucide="book-open"></i><span>Background reading · not verified claim support</span></div><div class="analysis-citation-list">${r.backgroundSources.filter(s => s && /^https:\/\//i.test(s.url)).map(s => `<a class="analysis-citation-link" href="${escape(s.url)}" target="_blank" rel="noopener noreferrer"><span class="analysis-citation-copy"><span class="analysis-citation-title">${escape(s.title || s.url)}</span><span class="analysis-citation-url">${escape(s.url)}</span></span><i data-lucide="external-link"></i></a>`).join('')}</div></section>`;
         }
 
         bodyEl.innerHTML = sectionsHtml || '<p style="color: var(--text-muted);">No detailed report returned.</p>';
       } else if (r) {
+        const reportText = typeof r === 'string' ? r : r.prediction || r.summary || r.text || 'Analysis completed.';
         bodyEl.innerHTML = topHeroBanner + `
-          <div class="analysis-section-card">
+          ${typeof r !== 'string' ? `<div class="analysis-evidence-note"><i data-lucide="info"></i><p>${escape(r.evidenceWarning || (r.groundingStatus === 'grounded' ? 'Search-grounded references are attached only where the provider returned source support. Other claims remain unverified.' : 'Source support is unavailable. Treat this report as unverified analysis.'))}</p></div>` : ''}
+          <section class="analysis-section-card">
             <div class="section-title">
-              <i data-lucide="file-text" style="width: 14px; height: 14px;"></i>
-              <span>Intelligent Engine Report</span>
+              <i data-lucide="file-text"></i>
+              <span>Analysis report</span>
             </div>
-            <p>${formatResearchContent(r)}</p>
-          </div>
+            ${formatAnalysisParagraph(reportText)}
+          </section>
+          ${outcome && !reportText.includes(outcome) ? `<section class="analysis-section-card"><div class="section-title"><i data-lucide="${outcomeIcon}"></i><span>Prediction assessment</span></div>${formatAnalysisParagraph(outcome)}</section>` : ''}
+          ${whyWrong && !reportText.includes(whyWrong) ? `<section class="analysis-section-card"><div class="section-title"><i data-lucide="list-checks"></i><span>What drove the outcome</span></div>${formatAnalysisParagraph(whyWrong)}</section>` : ''}
         `;
       } else {
         bodyEl.innerHTML = topHeroBanner || '<p style="color: var(--text-muted); text-align: center; padding: 30px;">No research available for this event yet.</p>';
