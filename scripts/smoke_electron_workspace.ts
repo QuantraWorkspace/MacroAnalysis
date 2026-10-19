@@ -6,7 +6,7 @@ const {app,BrowserWindow} = require('electron');
 require('../electron/main.js');
 const timer=setTimeout(()=>{console.error('FAIL: desktop IPC test timed out');app.exit(1)},45000);
 app.whenReady().then(async()=>{
-  const window=new BrowserWindow({show:false,webPreferences:{preload:path.resolve(__dirname,'../electron/preload.js'),contextIsolation:true,nodeIntegration:false}});
+  const window=new BrowserWindow({show:false,webPreferences:{preload:path.resolve(__dirname,'../../electron/preload.js'),contextIsolation:true,nodeIntegration:false}});
   await window.loadURL('data:text/html,<html><body>Workspace IPC smoke test</body></html>');
   const result=await window.webContents.executeJavaScript('(async () => ({workspace: await window.electronAPI.getWorkspace(), analytics: await window.electronAPI.getAnalytics()}))()');
   assert(!result.workspace.error, result.workspace.error);

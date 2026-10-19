@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const util = require('node:util');
 const {execFileSync} = require('node:child_process');
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '../..');
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'quantra-export-ipc-'));
 process.on('exit', () => fs.rmSync(temporary, {recursive: true, force: true}));
 execFileSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['--outDir', temporary], {cwd: root});
@@ -23,7 +23,7 @@ execFile[util.promisify.custom] = async (command, args, options) => {
   return {stdout: JSON.stringify(exported)};
 };
 const electron = {
-  app: {whenReady: () => Promise.resolve(), getPath: () => '/isolated-user-data', on() {}},
+  app: {whenReady: () => Promise.resolve(), getPath: () => '/isolated-user-data', setName() {}, on() {}},
   BrowserWindow: {}, net: {},
   ipcMain: {handle: (channel, fn) => handlers.set(channel, fn)},
   dialog: {showSaveDialog: async (...args) => {dialogs.push(args); return selection}},

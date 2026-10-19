@@ -1,14 +1,14 @@
 // Shared helpers for headless UI checks and screenshots.
 //
 // Run a script that uses this file with:
-//   env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/<script>.cjs
+//   env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .local/scripts/<script>.js
 // (VS Code sets ELECTRON_RUN_AS_NODE, which makes Electron behave like plain Node; `env -u` clears it.)
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const UI_DIR = path.join(__dirname, '..', 'electron', 'ui');
+const UI_DIR = path.join(__dirname, '..', '..', 'electron', 'ui');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Keep the process alive when a check closes its window; scripts end with app.exit().
@@ -42,7 +42,7 @@ function composePreview() {
   const html = read('template.html')
     .replace('/*__DATA__*/', () => dataJson)
     .replace('/*__STYLE__*/', () => read('style.css'))
-    .replace('/*__SCRIPT__*/', () => read('app.js'))
+    .replace('/*__SCRIPT__*/', () => read('dist/renderer.js'))
     .replace('<head>', () => '<head>' + errorGuard);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quantra-ui-'));
   tempDirs.push(dir);

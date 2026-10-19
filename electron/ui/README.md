@@ -58,7 +58,9 @@ Inflation and M2 use `(current / same month last year − 1) × 100`. Payroll ch
 
 ## Rebuild
 
-`python3 scripts/build_dashboard.py` rebuilds the standalone page from saved current data, template, CSS, and JavaScript. It does not fetch new observations. `dashboard/archive.json` preserves the workbook extract. The `--archive` flag renders the workbook view; rerun without it to restore the current view.
+`npm run build` compiles Electron, builds the frontend modules, and regenerates the standalone page. The frontend entry point is `app.ts`; feature code lives in [`modules/`](modules/README.md). Edit those TypeScript sources, not the generated HTML or JavaScript. `npm run build:renderer` builds only the browser bundle, and `npm run test:renderer` checks frontend behavior without live providers or AI requests.
+
+`python3 scripts/build_dashboard.py` rebuilds the standalone page from saved current data, template, CSS, and the generated `dist/renderer.js` bundle. It rebuilds that bundle when source files change, requiring Node.js and `npm install` on a fresh setup. It does not fetch new observations. `dashboard/archive.json` preserves the workbook extract. The `--archive` flag renders the workbook view; rerun without it to restore the current view.
 
 ## References
 
@@ -131,7 +133,7 @@ Both formats include the scheduled release, previous and consensus readings, AI 
 
 Python dependencies are listed in the project-root `requirements.txt`; install them with `python3 -m pip install -r requirements.txt` on a new setup. Fully quit and reopen Electron after updating the export bridge; reloading its window does not update the main process. Restart the local Python server after updating browser routes.
 
-Export regression checks use `requirements-dev.txt` for PDF readback: `python3 -m unittest discover -s scripts -p 'test_analysis_export*.py'`, `node scripts/verify_analysis_export_ipc.cjs`, and `node scripts/verify_calendar_ui.cjs`.
+Export regression checks use `requirements-dev.txt` for PDF readback: `python3 -m unittest discover -s scripts -p 'test_analysis_export*.py'`, `node .local/scripts/verify_analysis_export_ipc.js`, and `node .local/scripts/verify_calendar_ui.js`.
 
 ### Paper-trading journal
 

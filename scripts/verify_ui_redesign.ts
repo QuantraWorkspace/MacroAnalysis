@@ -1,10 +1,10 @@
 // Headless checks for the terminal UI redesign (see
 // docs/superpowers/specs/2026-10-15-terminal-ui-redesign-design.md).
 //
-//   env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify_ui_redesign.cjs
+//   env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .local/scripts/verify_ui_redesign.js
 //
 // Each check group below is an async function registered in GROUPS. Exit code is 1 if any check fails.
-const { app, wait, openWindow, run } = require('./ui_harness.cjs');
+const { app, wait, openWindow, run } = require('./ui_harness.js');
 
 const VIEWS = ['calendar', 'cockpit', 'exogenous', 'observatory', 'technical', 'accuracy', 'workspace'];
 

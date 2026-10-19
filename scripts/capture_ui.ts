@@ -1,6 +1,6 @@
 // Screenshot every view in both themes at three window sizes, for before/after comparison.
 //
-//   env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/capture_ui.cjs <output-dir> <label>
+//   env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .local/scripts/capture_ui.js <output-dir> <label>
 //
 // Files are written as <output-dir>/<label>-<width>-<theme>-<view>.png and cover the full page height.
 // Icons are not drawn (the icon CDN is blocked), and pages taller than 4000px are cut at 4000px.
@@ -10,11 +10,11 @@ const path = require('node:path');
 // Checked before the harness is loaded: the harness creates a temp profile dir on load, and in
 // Electron's main process process.exit() skips the cleanup that removes it.
 if (process.argv.length < 4) {
-  console.error('usage: Electron scripts/capture_ui.cjs <output-dir> <label>');
+  console.error('usage: Electron .local/scripts/capture_ui.js <output-dir> <label>');
   process.exit(2);
 }
 
-const { app, wait, openWindow, run } = require('./ui_harness.cjs');
+const { app, wait, openWindow, run } = require('./ui_harness.js');
 
 const [outDir, label] = process.argv.slice(-2);
 const VIEWS = ['calendar', 'cockpit', 'exogenous', 'observatory', 'technical', 'accuracy', 'workspace'];

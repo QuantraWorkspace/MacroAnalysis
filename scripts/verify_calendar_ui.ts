@@ -3,8 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const { stripTypeScriptTypes } = require('node:module');
-const ui = path.resolve(__dirname, '../electron/ui');
+const ui = path.resolve(__dirname, '../../electron/ui');
 const html = fs.readFileSync(path.join(ui, 'index.html'), 'utf8');
 const DATA = JSON.parse(html.match(/const DATA = (.*?);<\/script>/s)[1]);
 const elements = new Map();
@@ -78,7 +77,7 @@ const document = {
   addEventListener(type, fn) { documentEvents[type] = fn; },
   documentElement: { setAttribute() {} }, createElement: element, body: { appendChild() {} }
 };
-vm.runInNewContext(stripTypeScriptTypes(fs.readFileSync(path.join(ui, 'app.ts'), 'utf8')), {
+vm.runInNewContext(fs.readFileSync(path.join(ui, 'dist/renderer.js'), 'utf8'), {
   DATA, window, document, Intl, Date: Clock, console,
   fetch: (...args) => fetchResponse(...args),
   URL: { createObjectURL(blob) { createdUrls.push(blob); return 'blob:fixture-export'; }, revokeObjectURL(url) { revokedUrls.push(url); } },

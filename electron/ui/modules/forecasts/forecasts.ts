@@ -1,0 +1,145 @@
+// @ts-nocheck
+import { renderAnalytics } from '../analytics/dashboard';
+import { $ } from '../core/dom';
+import { dateLabel, escape, fmt, number, sanitizeEngineText } from '../core/format';
+import { showToast } from '../core/notifications';
+import { service, state } from '../core/state';
+import { renderExogenous } from '../gold/relative-value';
+import { updateAllTimestamps } from '../shell/timestamps';
+
+function showForecast(result) {
+  service.forecast = result;
+  updateAllTimestamps();
+  if (state.view === 'exogenous') renderExogenous();
+  if (!result) return;
+
+  if (state.view === 'accuracy') renderAnalytics();
+  const rows = result.predictions.map(p => {
+    const s = DATA.series.find(x => x.id === p.id);
+    if (!s) return '';
+    const actual = s.points.find(x => x[0] === p.target_date);
+    return `
+      <tr>
+        <td><strong>${escape(p.name)}</strong><span class="date-sub">${dateLabel(p.target_date)}</span></td>
+        <td style="color: var(--accent-purple); font-weight: 700; font-family: var(--font-mono);">${fmt(s, p.estimate)}<span class="date-sub">Range ${fmt(s, p.low)} to ${fmt(s, p.high)}</span></td>
+        <td style="font-family: var(--font-mono);">${fmt(s, p.baseline)}<span class="date-sub">Baseline MAE: ${number(p.baseline_mae, s.decimals)}</span></td>
+        <td style="font-family: var(--font-mono);">${actual ? `Published: <strong>${fmt(s, actual[1])}</strong>` : '<span class="badge-pill">Awaiting Release</span>'}</td>
+        <td><span style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">${escape(sanitizeEngineText(p.reason))}</span></td>
+      </tr>
+    `;
+  }).join('');
+
+  const displayModel = 'Intelligent Engine';
+  $('forecast-results').innerHTML = `
+    <div style="margin-bottom: 14px; font-size: 12px; background: var(--bg-inset); padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+      <div style="font-weight: 700; color: var(--text-highlight); margin-bottom: 4px;">${displayModel} · Generated ${escape(result.generatedAt)}</div>
+      <p style="margin: 0; color: var(--text-secondary);">${escape(sanitizeEngineText(result.outlook))}</p>
+    </div>
+    <div class="table-scroll"><table class="indicators-table"><thead><tr><th>Indicator / Target</th><th>Intelligent Forecast</th><th>Persistence Baseline</th><th>Outcome</th><th>Rationale</th></tr></thead><tbody>${rows}</tbody></table></div>
+  `;
+}
+
+async function connectService() {
+  // If inside Electron
+  if (window.electronAPI) {
+    service.connected = true;
+    service.keyConfigured = true;
+    service.model = 'Intelligent Engine';
+    $('connection-status').innerHTML = '<span style="color: var(--bullish);">● Quantra Terminal Ready · Local FRED & Intelligent Engine Connected</span>';
+    $('refresh').disabled = false;
+    $('predict').disabled = false;
+
+    try {
+      const savedForecast = await window.electronAPI.getForecast();
+      if (savedForecast) showForecast(savedForecast);
+    } catch (e) {}
+    return;
+  }
+
+  // If served via web HTTP
+  if (location.protocol === 'file:') {
+    $('connection-status').textContent = 'Open via http://127.0.0.1:8765 or Electron for live FRED updates and Intelligent Engine forecasting.';
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/status');
+    const r = await response.json();
+    Object.assign(service, { connected: true, keyConfigured: r.keyConfigured, csrf: r.csrf, model: 'Intelligent Engine' });
+    $('connection-status').innerHTML = `<span style="color: var(--bullish);">● Connected to Backend · Intelligent Engine</span>`;
+    $('refresh').disabled = false;
+    $('predict').disabled = !r.keyConfigured;
+
+    const fRes = await fetch('/api/forecast');
+    const f = await fRes.json();
+    if (f.forecast) showForecast(f.forecast);
+  } catch {
+    $('connection-status').textContent = 'Local server unavailable.';
+  }
+}
+
+function initForecastControls() {
+    // Refresh FRED Data
+    $('refresh').addEventListener('click', async () => {
+      $('refresh').disabled = true;
+      $('refresh-icon').classList.add('spin');
+      showToast('Downloading latest observations from FRED...', 'refresh-cw');
+  
+      try {
+        if (window.electronAPI) {
+          const res = await window.electronAPI.refreshFred();
+          if (res.success) {
+            showToast('FRED series updated successfully', 'success', 'FRED Sync Complete');
+            setTimeout(() => location.reload(), 600);
+          } else {
+            throw new Error(res.error || 'Refresh failed');
+          }
+        } else {
+          const res = await fetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf } });
+          if (!res.ok) throw new Error('Web refresh failed');
+          showToast('Data refreshed', 'success', 'Data Sync Complete');
+          setTimeout(() => location.reload(), 600);
+        }
+      } catch (err) {
+        showToast(`Refresh error: ${err.message}`, 'error', 'FRED Sync Error');
+      } finally {
+        $('refresh').disabled = false;
+        $('refresh-icon').classList.remove('spin');
+      }
+    });
+  
+    // Generate Intelligent Engine Forecasts
+    $('predict').addEventListener('click', async () => {
+      $('predict').disabled = true;
+      $('predict-icon').classList.add('spin');
+      showToast('Intelligent Engine generating forward nowcasts...', 'info', 'Intelligent Engine');
+  
+      try {
+        if (window.electronAPI) {
+          const res = await window.electronAPI.generateForecast();
+          if (res.success && res.forecast) {
+            showForecast(res.forecast);
+            showToast('Predictions generated', 'success', 'Intelligent Engine');
+          } else {
+            throw new Error(res.error || 'Forecast generation failed.');
+          }
+        } else {
+          const res = await fetch('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf } });
+          const data = await res.json();
+          if (data.forecast) {
+            showForecast(data.forecast);
+            showToast('Predictions generated', 'success', 'Intelligent Engine');
+          } else {
+            throw new Error(data.error || 'Forecast failed.');
+          }
+        }
+      } catch (err) {
+        showToast(err.message, 'error', 'Intelligent Engine Error');
+      } finally {
+        $('predict').disabled = false;
+        $('predict-icon').classList.remove('spin');
+      }
+    });
+}
+
+export { connectService, initForecastControls };

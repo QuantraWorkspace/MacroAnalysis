@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const ui = path.resolve(__dirname, '../electron/ui');
+const ui = path.resolve(__dirname, '../../electron/ui');
 const html = fs.readFileSync(path.join(ui,'index.html'),'utf8');
 const DATA = JSON.parse(html.match(/const DATA = (.*?);<\/script>/s)[1]);
 const elements = new Map();
@@ -20,17 +20,21 @@ const market={timeframe:'1h',stale:false,candles,closedCandles:candles,asOf:cand
 const analytics={calendar:{scored:0,pending:0,groups:[],events:[]},indicators:{scored:1,pending:1,groups:[{name:'CPI <img>',unit:'%',scored:1,pending:1,mae:.1,baselineMae:.2,bias:.1}],events:[]},technical:{total:1,events:[{analyzedAt:new Date().toISOString(),timeframe:'1h',bias:'bullish',zones:[{label:'Support <img>',outcome:'touched'}],evaluatedBars:2,coverage:'observed'}]}};
 const window={addEventListener(){},electronAPI:{getCalendar:async()=>({source:'Fixture calendar',fetchedAt:new Date().toISOString(),events:[{id:'a'.repeat(24),title:'CPI <img>',impact:'High',timeKnown:true,date:new Date(now+3600000).toISOString(),consensus:'0.3%'}]}),getWorkspace:async()=>({preferences:{indicators:['cpi','jobs'],goldTimeframe:'1h',releaseAlertMinutes:0},trades:[],summary:{open:0,closed:0,netPnl:0}}),getAccuracy:async()=>analytics.calendar,getAnalytics:async()=>analytics,getGoldMarketData:async()=>({market}),getForecast:async()=>null,analyzeTechnical:async()=>{analysisCalls++;throw Error('No automatic analysis allowed')}}};
 const document={getElementById:element,querySelectorAll(){return []},addEventListener(){},documentElement:{setAttribute(){}},createElement:element,body:{appendChild(){}}};
-vm.runInNewContext(fs.readFileSync(path.join(ui,'app.js'),'utf8'),{DATA,window,document,localStorage:{getItem(){return 'dark'},setItem(){}},location:{protocol:'http:'},Intl,Date,setInterval(){},setTimeout(){},clearTimeout(){},console});
+vm.runInNewContext(fs.readFileSync(path.join(ui,'dist/renderer.js'),'utf8'),{DATA,window,document,localStorage:{getItem(){return 'dark'},setItem(){}},location:{protocol:'http:'},Intl,Date,setInterval(){},setTimeout(){},clearTimeout(){},console});
 (async()=>{
   await new Promise(resolve=>setImmediate(resolve));
+  for (const name of ['showToast','analyzeEvent','viewEventAnalysis','runPostMortem']) {
+    assert.equal(typeof window[name], 'function', `The bundled renderer exposes ${name} for inline UI actions.`);
+  }
   assert.match(element('daily-briefing-content').innerHTML,/Macro direction/);
   assert.match(element('daily-briefing-content').innerHTML,/CPI &lt;img&gt;/);
   assert.match(element('daily-briefing-content').innerHTML,/XAU\/USD relative value/);
-  assert.match(element('fx-source-status').textContent,/XAU\/USD only/);
+  assert.match(element('fx-source-status').textContent,/Indicative XAUS gold feed/);
   window.quantraTerminal.switchView('exogenous');
   assert.match(element('exo-pairs-container').innerHTML,/XAU\/USD/);
   assert.doesNotMatch(element('exo-pairs-container').innerHTML,/AUD\/USD|EUR\/USD|USD\/JPY/);
-  assert.match(element('exo-pairs-container').innerHTML,/Observed value/);
+  assert.match(element('exo-pairs-container').innerHTML,/gold-hero-price">2,300\.00/);
+  assert.match(element('exo-pairs-container').innerHTML,/USD \/ oz/);
   assert.match(element('source-health-content').innerHTML,/Reference periods/);
   assert.equal(analysisCalls,0);
   assert.match(element('watchlist-content').innerHTML,/Gold/);
@@ -54,6 +58,12 @@ vm.runInNewContext(fs.readFileSync(path.join(ui,'app.js'),'utf8'),{DATA,window,d
   assert.equal(analysisCalls,0);
   window.quantraTerminal.switchView('cockpit');
   assert.match(element('daily-briefing-content').innerHTML,/recently received/);
+  for (const view of ['calendar','cockpit','exogenous','observatory','technical','accuracy','workspace']) {
+    window.quantraTerminal.switchView(view);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(window.quantraTerminal.state.view,view,`${view} uses the shared application state.`);
+  }
+  assert.equal(analysisCalls,0,'Navigating every view never starts paid AI analysis.');
   assert(!html.includes('id="ta-auto"'));
   assert(!html.includes('id="ta-live"'));
   console.log('PASS: full app initialization, briefing integration, source labels, accuracy rendering, HTML escaping, navigation and manual-only analysis.');

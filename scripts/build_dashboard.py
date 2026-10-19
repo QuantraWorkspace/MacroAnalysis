@@ -3,11 +3,42 @@ from datetime import datetime, date
 from collections import Counter
 import json
 import math
+import subprocess
+import sys
 import openpyxl
 from indicators import SPECS
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data/Endogenous_Driver_Analysis - USD.xlsx"
 OUT = ROOT / "electron" / "ui"
+
+def ensure_renderer_bundle():
+    """Rebuild changed renderer sources before embedding them, including live refreshes."""
+    bundle = OUT / "dist" / "renderer.js"
+    sources = list(OUT.rglob("*.ts")) + [
+        ROOT / "scripts" / "build_renderer.ts",
+        ROOT / "tsconfig.json",
+        ROOT / "tsconfig.renderer.json",
+        ROOT / "package.json",
+        ROOT / "package-lock.json",
+    ]
+    newest_source = max(source.stat().st_mtime_ns for source in sources if source.exists())
+    if bundle.exists() and bundle.stat().st_mtime_ns >= newest_source:
+        return bundle
+    try:
+        result = subprocess.run(
+            ["node", "--experimental-strip-types", str(ROOT / "scripts" / "build_renderer.ts")],
+            cwd=ROOT, check=True, capture_output=True, text=True,
+        )
+    except FileNotFoundError as error:
+        raise RuntimeError("The renderer needs rebuilding, but Node.js is unavailable. Install Node.js, run npm install, then retry.") from error
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or error.stdout or "Unknown renderer build error").strip()
+        raise RuntimeError(f"The dashboard was not updated because the renderer build failed:\n{detail}") from error
+    if not bundle.exists():
+        raise RuntimeError("The renderer build did not produce electron/ui/dist/renderer.js; the dashboard was not updated.")
+    if result.stdout.strip():
+        print(result.stdout.strip(), file=sys.stderr)
+    return bundle
 
 def build_archive():
     wb = openpyxl.load_workbook(SOURCE, read_only=True, data_only=True)
@@ -58,8 +89,9 @@ def build_archive():
 
 def render(payload):
     OUT.mkdir(exist_ok=True)
+    renderer = ensure_renderer_bundle().read_text()
     html = (OUT / "template.html").read_text().replace("/*__DATA__*/", json.dumps(payload, separators=(",", ":")).replace("<", "\\u003c"))
-    html = html.replace("/*__STYLE__*/", (OUT / "style.css").read_text()).replace("/*__SCRIPT__*/", (OUT / "app.js").read_text())
+    html = html.replace("/*__STYLE__*/", (OUT / "style.css").read_text()).replace("/*__SCRIPT__*/", renderer)
     temp = OUT / "index.html.tmp"
     temp.write_text(html)
     temp.replace(OUT / "index.html")
@@ -72,7 +104,6 @@ def render(payload):
     print(f"Built {len(payload['series'])} indicators")
 
 if __name__ == "__main__":
-    import sys
     try:
         from database import get_macro_snapshot, save_macro_snapshot, checkpoint_db
         db_current = get_macro_snapshot('current')

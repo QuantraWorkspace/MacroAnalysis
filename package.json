@@ -5,7 +5,12 @@
   "private": true,
   "main": "electron/main.js",
   "scripts": {
-    "build": "tsc && python3 scripts/build_dashboard.py",
+    "build": "npm run build:scripts && npm run build:electron && npm run build:renderer && python3 scripts/build_dashboard.py",
+    "build:scripts": "tsc -p tsconfig.scripts.json",
+    "build:electron": "tsc -p tsconfig.json",
+    "typecheck:renderer": "tsc -p tsconfig.renderer.json",
+    "build:renderer": "npm run typecheck:renderer && node --experimental-strip-types scripts/build_renderer.ts",
+    "test:renderer": "npm run build:scripts && npm run build:renderer && node .local/scripts/verify_calendar_ui.js && node .local/scripts/verify_insights.js",
     "prestart": "npm run build",
     "start": "electron .",
     "dev": "npm start",
@@ -16,6 +21,7 @@
     "@types/node": "^26.6.3",
     "dotenv": "^18.0.4",
     "electron": "^44.4.5",
+    "esbuild": "0.28.2",
     "typescript": "^7.0.2"
   },
   "dependencies": {

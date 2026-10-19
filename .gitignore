@@ -13,6 +13,10 @@ web/out/
 web/build/
 .vercel/
 web/.vercel/
+electron/ui/dist/
+.local/scripts/
+electron/main.js
+electron/preload.js
 
 # Python
 __pycache__/

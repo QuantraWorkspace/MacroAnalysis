@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const util=require('node:util');
-const root=path.resolve(__dirname,'..');
+const root=path.resolve(__dirname,'../..');
 const handlers=new Map();
 const fixture={preferences:{indicators:['cpi'],goldTimeframe:'1h',releaseAlertMinutes:0},trades:[],summary:{open:0,closed:0,netPnl:0}};
 let savedPayload;
@@ -18,7 +18,7 @@ class BrowserWindow {
   constructor(){assert(handlers.has('macro:workspace'));assert(handlers.has('macro:get-analytics'));}
   loadFile(){} on(){} static getAllWindows(){return [];}
 }
-const electron={app:{whenReady:()=>Promise.resolve(),getPath:()=>'/tmp/isolated-terminal-test',on(){}},BrowserWindow,ipcMain:{handle(channel,fn){assert(!handlers.has(channel));handlers.set(channel,fn)}},net:{}};
+const electron={app:{whenReady:()=>Promise.resolve(),getPath:()=>'/tmp/isolated-terminal-test',setName(){},on(){}},BrowserWindow,ipcMain:{handle(channel,fn){assert(!handlers.has(channel));handlers.set(channel,fn)}},net:{}};
 vm.runInNewContext(fs.readFileSync(path.join(root,'electron/main.js'),'utf8'),{require:name=>name==='electron'?electron:name==='fs'?{existsSync:()=>true}:name==='child_process'?{exec(){},execFile}:name==='dotenv'?{config(){}}:require(name),__dirname:path.join(root,'electron'),exports:{},process:{platform:'darwin',env:{}},console});
 function preload(invoke){
   let api;
