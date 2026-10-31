@@ -3,6 +3,7 @@ import { closeAnalysisModal } from '../calendar/analysis-modal';
 import { $ } from '../core/dom';
 import { renderSourceStatus } from '../core/sources';
 import { state } from '../core/state';
+import { revealTab } from './tabs';
 
 let viewRenderers: Record<string, () => void> = {};
 
@@ -53,6 +54,7 @@ function initNavigation() {
     switchView('cockpit');
     const panel = document.querySelector('.source-health-panel');
     if (panel) {
+      revealTab(panel);
       panel.open = true;
       panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }

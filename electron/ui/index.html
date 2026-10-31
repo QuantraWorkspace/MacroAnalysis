@@ -2664,6 +2664,25 @@ svg text { font-family: var(--font-sans); }
 .briefing-grid p { font-size: 15px; }
 .briefing-alert { padding: 14px 24px; font-size: 15px; }
 @media (max-width: 1600px) { .cockpit-grid { grid-template-columns: 1fr; } }
+
+/* Page tabs (modules/shell/tabs.ts) */
+.view-tabs {
+  position: sticky; top: 44px; z-index: 20;
+  display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 var(--space-3);
+  padding: 6px; border: 1px solid var(--border-card); border-radius: 12px;
+  background: var(--bg-surface); box-shadow: var(--shadow-card);
+}
+.view-tab {
+  min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--text-secondary); font: 600 15px/1 var(--font-sans); cursor: pointer;
+}
+.view-tab:hover { background: var(--bg-card-hover); color: var(--text-highlight); }
+.view-tab.active { background: var(--accent-cyan-bg); border-color: var(--accent-cyan-border); color: var(--text-highlight); box-shadow: inset 0 -2px 0 var(--accent-cyan); }
+.view-tab:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.tab-hidden { display: none !important; }
+.view-section[data-tabs] .cockpit-grid { display: block; margin-bottom: 0; }
+.view-section[data-tabs] [data-tab] + [data-tab] { margin-top: 0; }
+.view-section[data-tabs] .kpi-grid { margin-bottom: var(--space-3); }
 </style>
 </head>
 <body>
@@ -2786,7 +2805,7 @@ svg text { font-family: var(--font-sans); }
     <!-- ====================================================================
          VIEW 1: TRADER COCKPIT
          ==================================================================== -->
-    <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit">
+    <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit" data-tabs="summary:Summary,regime:Regime,scorecard:USD scorecard,playbook:Playbook,watchlist:Watchlist,sources:Data sources">
       <!-- Cockpit Header & Updated Status -->
       <div class="section-top-bar">
         <div class="page-intro">
@@ -2804,8 +2823,9 @@ svg text { font-family: var(--font-sans); }
       </div>
 
       <div id="overview-source-status" class="data-source-strip" role="status"></div>
+      <div class="view-tabs" data-tablist></div>
       <!-- Top KPI Metric Strip -->
-      <div class="kpi-grid">
+      <div class="kpi-grid" data-tab="summary">
         <div class="kpi-card neutral" id="kpi-score-card">
           <div class="kpi-label-row">
             <span class="kpi-label">USD endogenous bias</span>
@@ -2855,12 +2875,12 @@ svg text { font-family: var(--font-sans); }
         </div>
       </div>
 
-      <section class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
-      <section class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
+      <section data-tab="summary" class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
+      <section data-tab="watchlist" class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
       <!-- Cockpit Main Split Grid -->
       <div class="cockpit-grid">
         <!-- Left: Interactive Macro Regime Quadrant Matrix -->
-        <div class="panel">
+        <div class="panel" data-tab="regime">
           <div class="panel-header">
             <div>
               <h3 class="panel-title"><i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> Growth & inflation</h3>
@@ -2909,7 +2929,7 @@ svg text { font-family: var(--font-sans); }
         </div>
 
         <!-- Right: USD scorecard -->
-        <div class="panel">
+        <div class="panel" data-tab="scorecard">
           <div class="panel-header">
             <div>
               <h3 class="panel-title"><i data-lucide="clipboard-list" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> USD scorecard</h3>
@@ -2953,7 +2973,7 @@ svg text { font-family: var(--font-sans); }
       </div>
 
       <!-- Tactical Asset Playbook -->
-      <div class="playbook-section">
+      <div class="playbook-section" data-tab="playbook">
         <div class="playbook-header-row">
           <div>
             <h3 class="panel-title" style="margin-bottom: 3px;"><i data-lucide="zap" style="width: 15px; height: 15px; color: var(--neutral);"></i> Tactical Cross-Asset Class Playbook</h3>
@@ -2972,7 +2992,7 @@ svg text { font-family: var(--font-sans); }
         <div class="playbook-grid" id="playbook-cards"></div>
       </div>
 
-      <details class="panel source-health-panel"><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
+      <details class="panel source-health-panel" data-tab="sources" open><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
     </section>
 
     <!-- ====================================================================
@@ -4274,14 +4294,14 @@ svg text { font-family: var(--font-sans); }
         }
         const filename = analysisExportFilename(response.headers.get("Content-Disposition") || "", eventId, format);
         const url = URL.createObjectURL(await response.blob());
-        const link = document.createElement("a");
+        const link2 = document.createElement("a");
         try {
-          link.href = url;
-          link.download = filename;
-          document.body.appendChild(link);
-          link.click();
+          link2.href = url;
+          link2.download = filename;
+          document.body.appendChild(link2);
+          link2.click();
         } finally {
-          link.remove();
+          link2.remove();
           setTimeout(() => URL.revokeObjectURL(url), 6e4);
         }
         showToast(`Download started: ${filename}`, "success", "Analysis exported");
@@ -4674,6 +4694,109 @@ svg text { font-family: var(--font-sans); }
     if ($("source-health-content")) $("source-health-content").innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map((s) => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || "—")}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || "") ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || "Source")} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join("")}</tbody></table></div>`;
   }
 
+  // electron/ui/modules/shell/tabs.ts
+  var STORE = "kairos.tabs.";
+  var listeners = [];
+  function viewId(section) {
+    return section.id.replace(/^view-/, "");
+  }
+  function tabsOf(section) {
+    return (section.dataset.tabs || "").split(",").map((pair) => {
+      const [id, ...label] = pair.split(":");
+      return { id: id.trim(), label: label.join(":").trim() || id.trim() };
+    }).filter((t) => t.id);
+  }
+  function remembered(view) {
+    try {
+      return localStorage.getItem(STORE + view);
+    } catch {
+      return null;
+    }
+  }
+  function selectTab(view, tab, { focus = false, persist = true } = {}) {
+    const section = document.getElementById(`view-${view}`);
+    if (!section || !section.dataset.tabs) return;
+    const tabs = tabsOf(section);
+    if (!tabs.some((t) => t.id === tab)) tab = tabs[0].id;
+    section.dataset.activeTab = tab;
+    section.querySelectorAll('[role="tab"]').forEach((button) => {
+      const active = button.dataset.tabId === tab;
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+      button.classList.toggle("active", active);
+      if (active && focus) button.focus();
+    });
+    section.querySelectorAll("[data-tab]").forEach((panel) => {
+      panel.classList.toggle("tab-hidden", panel.dataset.tab !== tab);
+    });
+    if (persist) {
+      try {
+        localStorage.setItem(STORE + view, tab);
+      } catch {
+      }
+      if (typeof history !== "undefined" && history.replaceState && typeof location !== "undefined") {
+        try {
+          history.replaceState(null, "", `#${view}/${tab}`);
+        } catch {
+        }
+      }
+    }
+    listeners.forEach((fn) => fn(view, tab));
+  }
+  function revealTab(el) {
+    const panel = el?.closest("[data-tab]");
+    const section = el?.closest(".view-section");
+    if (panel && section) selectTab(viewId(section), panel.dataset.tab);
+  }
+  function onTabChange(fn) {
+    listeners.push(fn);
+  }
+  function deepLink() {
+    if (typeof location === "undefined" || !location.hash) return null;
+    const [view, tab] = decodeURIComponent(location.hash.slice(1)).split("/");
+    return view ? { view, tab } : null;
+  }
+  function initTabs() {
+    if (typeof document.querySelectorAll !== "function") return;
+    const link2 = deepLink();
+    document.querySelectorAll(".view-section[data-tabs]").forEach((section) => {
+      const view = viewId(section);
+      const list = section.querySelector("[data-tablist]");
+      if (!list) return;
+      const tabs = tabsOf(section);
+      list.setAttribute("role", "tablist");
+      list.setAttribute("aria-label", `${section.getAttribute("aria-label") || view} sections`);
+      list.innerHTML = "";
+      tabs.forEach((t) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "view-tab";
+        button.id = `tab-${view}-${t.id}`;
+        button.dataset.tabId = t.id;
+        button.setAttribute("role", "tab");
+        button.textContent = t.label;
+        button.addEventListener("click", () => selectTab(view, t.id));
+        list.appendChild(button);
+      });
+      section.querySelectorAll("[data-tab]").forEach((panel) => {
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", `tab-${view}-${panel.dataset.tab}`);
+      });
+      list.addEventListener("keydown", (event) => {
+        const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const ids = tabs.map((t) => t.id);
+        const current = ids.indexOf(section.dataset.activeTab || ids[0]);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? ids.length - 1 : (current + (event.key === "ArrowRight" ? 1 : -1) + ids.length) % ids.length;
+        selectTab(view, ids[next], { focus: true });
+      });
+      const initial = link2?.view === view && link2.tab ? link2.tab : remembered(view) || tabs[0].id;
+      selectTab(view, initial, { persist: link2?.view === view });
+    });
+  }
+
   // electron/ui/modules/shell/navigation.ts
   var viewRenderers = {};
   function registerViews(renderers) {
@@ -4719,6 +4842,7 @@ svg text { font-family: var(--font-sans); }
       switchView("cockpit");
       const panel = document.querySelector(".source-health-panel");
       if (panel) {
+        revealTab(panel);
         panel.open = true;
         panel.scrollIntoView({ behavior: "smooth", block: "start" });
       }
@@ -5156,9 +5280,9 @@ svg text { font-family: var(--font-sans); }
     const prev = points.at(-2);
     const delta = prev && monthShift(prev[0], s.step).slice(0, 7) === last[0].slice(0, 7) ? last[1] - prev[1] : null;
     const historyStart = state.history === "all" ? null : monthShift(last[0], -120).slice(0, 7);
-    const history = historyStart === null ? points : points.filter((p) => p[0].slice(0, 7) > historyStart);
-    const percentile = 100 * history.filter((p) => p[1] <= last[1]).length / history.length;
-    return { points, last, delta, percentile, history };
+    const history2 = historyStart === null ? points : points.filter((p) => p[0].slice(0, 7) > historyStart);
+    const percentile = 100 * history2.filter((p) => p[1] <= last[1]).length / history2.length;
+    return { points, last, delta, percentile, history: history2 };
   }
   var deltaLabel = (s, d) => d === null ? "Change unavailable" : `${Math.abs(d) < 1e-8 ? "→" : d > 0 ? "↑" : "↓"} ${number(Math.abs(d), s.decimals)} ${changeUnit(s)}`;
 
@@ -5305,10 +5429,10 @@ svg text { font-family: var(--font-sans); }
     };
     const rows = [keys.concat("snapshotId"), ...workspaceData.trades.map((trade) => keys.map((key) => trade[key]).concat(trade.snapshot?.id || ""))];
     const url = URL.createObjectURL(new Blob([rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "quantra-paper-journal.csv";
-    link.click();
+    const link2 = document.createElement("a");
+    link2.href = url;
+    link2.download = "quantra-paper-journal.csv";
+    link2.click();
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
   }
   function initWorkspace() {
@@ -6943,6 +7067,10 @@ svg text { font-family: var(--font-sans); }
   });
   initTheme();
   initDetails();
+  initTabs();
+  onTabChange((view, tab) => {
+    if (view === "cockpit" && tab === "regime") renderCockpit();
+  });
   initNavigation();
   initTechnicalAnalysis();
   initCockpitControls();
@@ -6960,6 +7088,11 @@ svg text { font-family: var(--font-sans); }
   void connectService();
   void loadWorkspace();
   updateAllTimestamps();
+  var link = deepLink();
+  if (link && document.getElementById(`view-${link.view}`)) {
+    switchView(link.view);
+    if (link.tab) selectTab(link.view, link.tab);
+  }
   window.showToast = showToast;
   window.quantraTerminal = {
     state,

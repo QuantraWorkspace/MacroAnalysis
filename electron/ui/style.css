@@ -2657,3 +2657,22 @@ svg text { font-family: var(--font-sans); }
 .briefing-grid p { font-size: 15px; }
 .briefing-alert { padding: 14px 24px; font-size: 15px; }
 @media (max-width: 1600px) { .cockpit-grid { grid-template-columns: 1fr; } }
+
+/* Page tabs (modules/shell/tabs.ts) */
+.view-tabs {
+  position: sticky; top: 44px; z-index: 20;
+  display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 var(--space-3);
+  padding: 6px; border: 1px solid var(--border-card); border-radius: 12px;
+  background: var(--bg-surface); box-shadow: var(--shadow-card);
+}
+.view-tab {
+  min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--text-secondary); font: 600 15px/1 var(--font-sans); cursor: pointer;
+}
+.view-tab:hover { background: var(--bg-card-hover); color: var(--text-highlight); }
+.view-tab.active { background: var(--accent-cyan-bg); border-color: var(--accent-cyan-border); color: var(--text-highlight); box-shadow: inset 0 -2px 0 var(--accent-cyan); }
+.view-tab:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.tab-hidden { display: none !important; }
+.view-section[data-tabs] .cockpit-grid { display: block; margin-bottom: 0; }
+.view-section[data-tabs] [data-tab] + [data-tab] { margin-top: 0; }
+.view-section[data-tabs] .kpi-grid { margin-bottom: var(--space-3); }

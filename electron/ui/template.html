@@ -127,7 +127,7 @@
     <!-- ====================================================================
          VIEW 1: TRADER COCKPIT
          ==================================================================== -->
-    <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit">
+    <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit" data-tabs="summary:Summary,regime:Regime,scorecard:USD scorecard,playbook:Playbook,watchlist:Watchlist,sources:Data sources">
       <!-- Cockpit Header & Updated Status -->
       <div class="section-top-bar">
         <div class="page-intro">
@@ -145,8 +145,9 @@
       </div>
 
       <div id="overview-source-status" class="data-source-strip" role="status"></div>
+      <div class="view-tabs" data-tablist></div>
       <!-- Top KPI Metric Strip -->
-      <div class="kpi-grid">
+      <div class="kpi-grid" data-tab="summary">
         <div class="kpi-card neutral" id="kpi-score-card">
           <div class="kpi-label-row">
             <span class="kpi-label">USD endogenous bias</span>
@@ -196,12 +197,12 @@
         </div>
       </div>
 
-      <section class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
-      <section class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
+      <section data-tab="summary" class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
+      <section data-tab="watchlist" class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
       <!-- Cockpit Main Split Grid -->
       <div class="cockpit-grid">
         <!-- Left: Interactive Macro Regime Quadrant Matrix -->
-        <div class="panel">
+        <div class="panel" data-tab="regime">
           <div class="panel-header">
             <div>
               <h3 class="panel-title"><i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> Growth & inflation</h3>
@@ -250,7 +251,7 @@
         </div>
 
         <!-- Right: USD scorecard -->
-        <div class="panel">
+        <div class="panel" data-tab="scorecard">
           <div class="panel-header">
             <div>
               <h3 class="panel-title"><i data-lucide="clipboard-list" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> USD scorecard</h3>
@@ -294,7 +295,7 @@
       </div>
 
       <!-- Tactical Asset Playbook -->
-      <div class="playbook-section">
+      <div class="playbook-section" data-tab="playbook">
         <div class="playbook-header-row">
           <div>
             <h3 class="panel-title" style="margin-bottom: 3px;"><i data-lucide="zap" style="width: 15px; height: 15px; color: var(--neutral);"></i> Tactical Cross-Asset Class Playbook</h3>
@@ -313,7 +314,7 @@
         <div class="playbook-grid" id="playbook-cards"></div>
       </div>
 
-      <details class="panel source-health-panel"><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
+      <details class="panel source-health-panel" data-tab="sources" open><summary>Data sources & freshness</summary><div id="source-health-content"></div></details>
     </section>
 
     <!-- ====================================================================

@@ -17,6 +17,7 @@ import { initCockpitControls, renderCockpit } from './modules/overview/cockpit';
 import { initWorldClocks } from './modules/shell/clocks';
 import { initNavigation, initShortcuts, registerViews, switchView } from './modules/shell/navigation';
 import { initDetails } from './modules/shell/details';
+import { deepLink, initTabs, onTabChange, selectTab } from './modules/shell/tabs';
 import { initTheme, setTheme } from './modules/shell/theme';
 import { updateAllTimestamps } from './modules/shell/timestamps';
 import { initWorkspace, loadWorkspace, renderWorkspace } from './modules/workspace/workspace';
@@ -39,6 +40,9 @@ initResearch({ refreshAccuracy: renderAccuracy, renderPending: renderCalendar })
 initCalendarPolling(() => { void renderCalendar(true); });
 initTheme();
 initDetails();
+initTabs();
+// The regime chart measures its container, so redraw it when its tab becomes visible.
+onTabChange((view, tab) => { if (view === 'cockpit' && tab === 'regime') renderCockpit(); });
 initNavigation();
 initTechnicalAnalysis();
 initCockpitControls();
@@ -57,6 +61,13 @@ renderDetail();
 void connectService();
 void loadWorkspace();
 updateAllTimestamps();
+
+// Deep links: #<view> or #<view>/<tab>, e.g. #cockpit/scorecard.
+const link = deepLink();
+if (link && document.getElementById(`view-${link.view}`)) {
+  switchView(link.view);
+  if (link.tab) selectTab(link.view, link.tab);
+}
 
 // Keep public actions used by inline buttons, diagnostics, and renderer checks.
 window.showToast = showToast;
