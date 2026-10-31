@@ -19,5 +19,6 @@ interface Window {
     scoreContribution: typeof import('./modules/macro/calculations').scoreContribution;
     runAlertCheck: typeof import('./modules/alerts/center').runAlertCheck;
     openEventDay?: (eventId: string) => void;
+    selectTab?: (view: string, tab: string) => void;
   };
 }

@@ -2759,6 +2759,42 @@ svg text { font-family: var(--font-sans); }
 .ne-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
 .ne-title { font-size: 18px; color: var(--text-highlight); }
 .ne-row p { margin: 4px 0 0; }
+
+/* ---- FX strength & central banks ---- */
+.fx-table-wrap { overflow-x: auto; }
+.fx-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.fx-table th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); padding: var(--space-2) var(--space-2); border-bottom: 1px solid var(--border-color, rgba(255,255,255,.12)); }
+.fx-table td { padding: var(--space-2); border-bottom: 1px solid var(--border-color, rgba(255,255,255,.08)); vertical-align: top; }
+.fx-table td small { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; line-height: 1.35; }
+.fx-table tr.fx-soon { background: rgba(255, 196, 0, .08); }
+.fx-num { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.fx-score { font-size: 16px; }
+[data-dir="1"] { color: var(--kairos-positive, #3ecf8e); }
+[data-dir="-1"] { color: var(--kairos-negative, #ff6b6b); }
+.fx-inputs { display: flex; flex-wrap: wrap; gap: 6px; }
+.fx-chip { display: inline-block; font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border-color, rgba(255,255,255,.15)); color: var(--text-secondary, inherit); text-decoration: none; white-space: nowrap; }
+.fx-chip[data-state="ok"] { border-color: rgba(62,207,142,.45); }
+.fx-chip[data-state="warning"] { border-color: rgba(255,196,0,.6); color: #e8b400; }
+.fx-chip[data-state="error"] { border-color: rgba(255,107,107,.5); color: #ff8a8a; }
+.fx-warn { color: #e8b400 !important; }
+.fx-notes { margin-top: var(--space-3); font-size: 13px; color: var(--text-muted); }
+.fx-notes summary { cursor: pointer; font-weight: 600; color: var(--text-secondary, inherit); }
+.fx-notes li { margin: 4px 0; }
+.fx-hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); padding: var(--space-3); border-radius: 10px; background: rgba(255,255,255,.04); margin-bottom: var(--space-3); }
+.fx-hero span { text-transform: uppercase; font-size: 12px; color: var(--text-muted); letter-spacing: .05em; width: 100%; }
+.fx-hero strong { font-size: 22px; }
+.fx-hero small { width: 100%; color: var(--text-muted); }
+.fx-pairs { display: grid; gap: 8px; }
+.fx-pair { display: grid; grid-template-columns: 90px 1fr 70px 200px; align-items: center; gap: var(--space-2); padding: 8px var(--space-2); border-radius: 8px; background: rgba(255,255,255,.03); }
+.fx-pair[data-state="error"] { grid-template-columns: 90px 1fr; color: var(--text-muted); }
+.fx-pair small { color: var(--text-muted); }
+.fx-bar { position: relative; height: 10px; background: rgba(255,255,255,.06); border-radius: 5px; }
+.fx-bar::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255,255,255,.3); }
+.fx-bar i { position: absolute; top: 0; bottom: 0; border-radius: 5px; }
+.fx-bar i[data-dir="1"] { left: 50%; background: var(--kairos-positive, #3ecf8e); }
+.fx-bar i[data-dir="-1"] { right: 50%; background: var(--kairos-negative, #ff6b6b); }
+.exo-fx-strength { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: var(--space-2) 0; font-size: 13px; }
+.exo-fx-strength:empty { display: none; }
 </style>
 </head>
 <body>
@@ -2792,6 +2828,10 @@ svg text { font-family: var(--font-sans); }
           <button class="nav-item active" data-view="calendar" id="tab-calendar" aria-current="page" title="Calendar (3)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
             <span class="nav-label">Calendar</span><kbd>3</kbd>
+          </button>
+          <button class="nav-item" data-view="fx" id="tab-fx" title="FX &amp; central banks (8)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>
+            <span class="nav-label">FX &amp; central banks</span><kbd>8</kbd>
           </button>
         </div>
         <div class="nav-group" role="group" aria-labelledby="nav-group-gold">
@@ -3080,6 +3120,20 @@ svg text { font-family: var(--font-sans); }
     <!-- ====================================================================
          VIEW 2: EXOGENOUS FX MATRIX
          ==================================================================== -->
+    <section id="view-fx" class="view-section" aria-label="FX strength and central banks" data-tabs="strength:Currency strength,pairs:Pair scores,cb:Central banks">
+      <div class="section-top-bar">
+        <div class="page-intro">
+          <h2 class="page-title">FX strength &amp; central banks</h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Macro scorecards for the majors, pair gaps and policy tracker. Free official / OECD data; gaps shown as unavailable.</p>
+        </div>
+        <div class="panel-actions"><span id="fx-view-status" class="mc-meta"></span><button type="button" class="btn" id="fx-refresh">Refresh FX data</button></div>
+      </div>
+      <div data-tablist></div>
+      <section data-tab="strength" class="panel" aria-label="Currency strength"><div class="ta-panel-heading"><h3>Currency strength</h3><span>USD framework applied per currency</span></div><div id="fx-strength-content"></div></section>
+      <section data-tab="pairs" class="panel" aria-label="Pair scores"><div class="ta-panel-heading"><h3>Pair scores</h3><span>Base − quote</span></div><div id="fx-pairs-content"></div></section>
+      <section data-tab="cb" class="panel" aria-label="Central bank tracker"><div class="ta-panel-heading"><h3>Central bank tracker</h3><span>Fed · ECB · BoJ · BoE · RBA · BoC · SNB</span></div><div id="fx-cb-content"></div></section>
+    </section>
+
     <section id="view-exogenous" class="view-section" aria-label="XAU/USD relative value">
       <div class="section-top-bar">
         <div class="page-intro">
@@ -3097,6 +3151,7 @@ svg text { font-family: var(--font-sans); }
       </div>
 
       <div id="fx-source-status" class="data-source-strip" role="status"></div>
+      <div id="exo-fx-strength" class="exo-fx-strength"></div>
       <div class="exo-scenario-bar">
         <div class="exo-scenario-copy">
           <span class="exo-scenario-title">Rate scenario</span>
@@ -3376,6 +3431,8 @@ svg text { font-family: var(--font-sans); }
           <label><input type="checkbox" id="alert-on-goldBias"> Gold bias change</label>
           <label><input type="checkbox" id="alert-on-market"> Market context extremes</label>
           <label><input type="checkbox" id="alert-on-overdue"> Data overdue (e.g. ISM)</label>
+          <label><input type="checkbox" id="alert-on-cbMeeting"> Central bank decision within 2 days</label>
+          <label><input type="checkbox" id="alert-on-pairFlip"> FX pair macro score flips sign</label>
         </fieldset>
         <fieldset><legend>Thresholds</legend>
           <label>|z-score| ≥ <input type="number" id="alert-z" min="0.5" max="5" step="0.1"></label>
@@ -4464,7 +4521,7 @@ svg text { font-family: var(--font-sans); }
   async function openAnalysisModal(eventId) {
     const modal = $("analysis-detail-modal");
     if (!modal) return;
-    const request = ++analysisModalRequest;
+    const request2 = ++analysisModalRequest;
     activeAnalysisEventId = eventId;
     activeAnalysisHasResearch = false;
     updateAnalysisExportButtons();
@@ -4481,7 +4538,7 @@ svg text { font-family: var(--font-sans); }
       } catch (e) {
       }
     }
-    if (request !== analysisModalRequest || activeAnalysisEventId !== eventId) return;
+    if (request2 !== analysisModalRequest || activeAnalysisEventId !== eventId) return;
     activeAnalysisHasResearch = hasSavedEventResearch(rData);
     updateAnalysisExportButtons();
     const r = activeAnalysisHasResearch ? rData && rData.research ? rData.research : rData : null;
@@ -4926,6 +4983,7 @@ svg text { font-family: var(--font-sans); }
     cockpit: { group: "Macro", label: "Overview", key: "1" },
     observatory: { group: "Macro", label: "Indicators", key: "2" },
     calendar: { group: "Macro", label: "Calendar", key: "3" },
+    fx: { group: "Macro", label: "FX & central banks", key: "8" },
     exogenous: { group: "Gold", label: "XAU/USD value", key: "4" },
     technical: { group: "Gold", label: "Technical analysis", key: "5" },
     accuracy: { group: "Review", label: "Accuracy", key: "6" },
@@ -5596,13 +5654,223 @@ svg text { font-family: var(--font-sans); }
     }
   }
 
+  // electron/ui/modules/core/offline.ts
+  var PREFIX = "kairos.lastGood.";
+  function saveLastGood(key, data) {
+    try {
+      localStorage.setItem(PREFIX + key, JSON.stringify({ savedAt: (/* @__PURE__ */ new Date()).toISOString(), data }));
+    } catch {
+    }
+  }
+  function loadLastGood(key) {
+    try {
+      const raw = localStorage.getItem(PREFIX + key);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && parsed.savedAt ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  function withTimeout(promise, ms, message = "Request timed out.") {
+    let timer;
+    return Promise.race([
+      promise.finally(() => clearTimeout(timer)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+      })
+    ]);
+  }
+  function offlineText(savedAt, reason) {
+    const when = savedAt ? new Date(savedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "unknown time";
+    return `Offline · last updated ${when}${reason ? ` · ${reason}` : ""}`;
+  }
+
+  // electron/ui/modules/fx/pairs.ts
+  var PAIRS = ["EURUSD", "USDJPY", "GBPUSD", "AUDUSD", "USDCAD", "USDCHF", "EURJPY", "GBPJPY", "AUDJPY", "EURGBP"];
+  function pairScores(scores, pairs = PAIRS) {
+    return pairs.map((pair) => {
+      const base = pair.slice(0, 3), quote = pair.slice(3);
+      const b = scores[base], q = scores[quote];
+      if (b?.score == null || q?.score == null) {
+        const missing = [b?.score == null ? base : null, q?.score == null ? quote : null].filter(Boolean).join(" and ");
+        return { pair, base, quote, score: null, favoured: null, partial: true, reason: `${missing} score unavailable` };
+      }
+      const score = Math.round((b.score - q.score) * 10) / 10;
+      return { pair, base, quote, score, favoured: score > 0 ? base : score < 0 ? quote : null, partial: Boolean(b.partial || q.partial) };
+    });
+  }
+  function rankPairs(rows) {
+    return [...rows].sort((a, b) => (b.score == null ? -1 : Math.abs(b.score)) - (a.score == null ? -1 : Math.abs(a.score)));
+  }
+  function rankCurrencies(scores) {
+    return Object.entries(scores).filter(([, v]) => v?.score != null).sort((a, b) => b[1].score - a[1].score).map(([ccy, v]) => ({ ccy, score: v.score }));
+  }
+  function daysUntil(isoDate, now) {
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const target = Date.UTC(y, m - 1, d);
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((target - today) / 864e5);
+  }
+
+  // electron/ui/modules/fx/view.ts
+  var fx = null;
+  var note = "";
+  var request = null;
+  var FIELD = { gdp: "Real GDP y/y", cpi: "CPI y/y", unemployment: "Unemployment", policy: "Policy rate", y10: "10y yield", proxy: "Market proxy" };
+  var PILLAR = { growth: "Growth", inflation: "Inflation", employment: "Employment", monetary: "Monetary" };
+  var STALE_DAYS = { gdp: 270 };
+  function signed(v, d = 1) {
+    return v == null || !Number.isFinite(v) ? "—" : `${v > 0 ? "+" : ""}${number(v, d)}`;
+  }
+  function freshness(field, iso) {
+    const age = daysUntil(iso, /* @__PURE__ */ new Date()) * -1;
+    const limit = STALE_DAYS[field] || 75;
+    if (age <= limit) return { state: "ok", text: `${iso}` };
+    if (age <= limit * 2) return { state: "warning", text: `${iso} · aging` };
+    return { state: "error", text: `${iso} · stale` };
+  }
+  async function loadFx(force = false) {
+    if (fx && !force) return fx;
+    if (request) return request;
+    request = (async () => {
+      try {
+        const result = window.electronAPI?.getFxScorecards ? await withTimeout(window.electronAPI.getFxScorecards(force), 24e4, "FX data timed out.") : await withTimeout(fetch(`/api/fx-scorecards${force ? "?refresh=1" : ""}`).then((r) => r.json()), 24e4, "FX data timed out.");
+        if (result?.error || !result?.currencies) throw new Error(result?.error || "FX data unavailable.");
+        fx = result;
+        note = "";
+        saveLastGood("fx-scorecards", result);
+      } catch (err) {
+        const cached = loadLastGood("fx-scorecards");
+        fx = cached?.data || null;
+        note = cached ? offlineText(cached.savedAt, err.message) : `FX data unavailable · ${err.message}`;
+      } finally {
+        request = null;
+      }
+      return fx;
+    })();
+    return request;
+  }
+  function usdRow() {
+    try {
+      const c = computeMacroCalculations();
+      if (!c.indicators.length) return null;
+      const g = c.actualGrowthAvg, i = c.actualInflAvg, e = c.empAvg, m = c.monAvg;
+      const score = Math.round((g * 0.25 + i * 0.35 + e * 0.2 + m * 0.2) * 10 * 10) / 10;
+      return { name: "United States", bank: "Fed", score, partial: false, pillars: { growth: g, inflation: i, employment: e, monetary: m }, usd: true };
+    } catch {
+      return null;
+    }
+  }
+  function allScores() {
+    if (!fx) return null;
+    const out = { ...fx.currencies };
+    const usd = usdRow();
+    out.USD = usd || { name: "United States", score: null };
+    return out;
+  }
+  function fxAlertInput() {
+    const scores = allScores();
+    if (!scores) return {};
+    return { pairs: pairScores(scores).filter((p) => p.score != null), banks: (fx.banks || []).map((b) => ({ bank: b.bank, currency: b.currency, nextMeeting: b.nextMeeting })) };
+  }
+  function scoreCell(v) {
+    if (v == null) return '<td class="fx-num" data-dir="0">n/a</td>';
+    return `<td class="fx-num" data-dir="${Math.sign(v)}">${signed(v, 1)}</td>`;
+  }
+  function inputsCell(c) {
+    if (c.usd) return '<td class="fx-inputs"><span class="fx-chip" data-state="ok">USD scorecard on Overview (unchanged)</span></td>';
+    return `<td class="fx-inputs">${Object.entries(FIELD).filter(([k]) => k !== "proxy").map(([k, label]) => {
+      const i = c.inputs?.[k];
+      if (!i?.available) return `<span class="fx-chip" data-state="error" title="${escape(i?.reason || "Unavailable")}">${label}: unavailable</span>`;
+      const f = freshness(k, i.date);
+      const val = k === "unemployment" && i.change12m != null ? `${number(i.value, 1)}% (${signed(i.change12m, 1)}pp 12m)` : `${number(i.value, 2)}%`;
+      return `<a class="fx-chip" data-state="${f.state}" href="${escape(i.url)}" target="_blank" rel="noopener noreferrer" title="${escape(`${i.provider} · ${i.series}${i.note ? ` · ${i.note}` : ""}`)}">${label} ${val} · ${escape(f.text)}${i.offline ? " · cached" : ""}</a>`;
+    }).join("")}</td>`;
+  }
+  function strengthHtml(scores) {
+    const ranked = Object.entries(scores).sort((a, b) => (b[1].score ?? -999) - (a[1].score ?? -999));
+    const missing = ranked.flatMap(([ccy, c]) => Object.entries(c.inputs || {}).filter(([, i]) => !i.available).map(([k, i]) => `<li><strong>${ccy} ${FIELD[k]}</strong>: ${escape(i.reason)}</li>`));
+    return `<p class="mc-intro">Same pillars, weights (growth 25%, inflation 35%, employment 20%, monetary 20%) and ±10 clamping as the USD scorecard. Scale −100 (dovish/weak) to +100 (hawkish/strong).</p>
+  <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>#</th><th>Currency</th><th>Score</th>${Object.values(PILLAR).map((p) => `<th>${p}</th>`).join("")}<th>Inputs · latest date</th></tr></thead><tbody>
+  ${ranked.map(([ccy, c], i) => `<tr><td>${c.score == null ? "—" : i + 1}</td><td><strong>${ccy}</strong><small>${escape(c.name || "")}${c.partial && c.score != null ? ` · partial (no ${escape((c.missingPillars || []).join(", "))})` : ""}</small></td>
+    ${c.score == null ? '<td class="fx-num">n/a</td>' : `<td class="fx-num fx-score" data-dir="${Math.sign(c.score)}">${signed(c.score, 1)}</td>`}
+    ${Object.keys(PILLAR).map((p) => scoreCell(c.pillars?.[p])).join("")}${inputsCell(c)}</tr>`).join("")}
+  </tbody></table></div>
+  <details class="fx-notes"><summary>Method and adaptations</summary><ul>${(fx.adaptations || []).map((a) => `<li>${escape(a)}</li>`).join("")}</ul></details>
+  ${missing.length ? `<details class="fx-notes" open><summary>Unavailable inputs (${missing.length})</summary><ul>${missing.join("")}</ul></details>` : ""}`;
+  }
+  function pairsHtml(scores) {
+    const rows = rankPairs(pairScores(scores));
+    const ranked = rankCurrencies(scores);
+    const top = ranked[0], bottom = ranked[ranked.length - 1];
+    const max = Math.max(1, ...rows.map((r) => Math.abs(r.score || 0)));
+    return `${top && bottom && top !== bottom ? `<div class="fx-hero"><span>Strongest vs weakest</span><strong>${top.ccy} ${signed(top.score, 1)}</strong><em>vs</em><strong>${bottom.ccy} ${signed(bottom.score, 1)}</strong><small>Spread ${number(top.score - bottom.score, 1)} · macro divergence, not a price forecast</small></div>` : ""}
+  <p class="mc-intro">Pair score = base currency score − quote currency score. Positive favours the base currency. Ranked by size of the gap.</p>
+  <div class="fx-pairs">${rows.map((r) => r.score == null ? `<div class="fx-pair" data-state="error"><strong>${r.pair}</strong><span>${escape(r.reason)}</span></div>` : `<div class="fx-pair"><strong>${r.pair}</strong><div class="fx-bar"><i data-dir="${Math.sign(r.score)}" style="width:${(Math.abs(r.score) / max * 50).toFixed(1)}%"></i></div><span class="fx-num" data-dir="${Math.sign(r.score)}">${signed(r.score, 1)}</span><small>${r.favoured ? `${r.favoured} favoured` : "balanced"}${r.partial ? " · partial inputs" : ""}</small></div>`).join("")}</div>`;
+  }
+  function cbHtml() {
+    const now = /* @__PURE__ */ new Date();
+    return `<p class="mc-intro">Policy rates from official central bank data where free (ECB, BoE, BoC, SNB, Fed via FRED). Market proxy = 2y yield or 3m interbank rate minus policy rate; it is a <strong>proxy</strong> for expectations, not a futures-implied probability. Statement tone is not scored.</p>
+  <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Bank</th><th>Policy rate</th><th>Last change</th><th>Trend (12m)</th><th>Next meeting</th><th>Market proxy</th></tr></thead><tbody>
+  ${(fx.banks || []).map((b) => {
+      const p = b.policy || {};
+      const next = b.nextMeeting ? daysUntil(b.nextMeeting, now) : null;
+      const meet = b.nextMeeting ? `<a href="${escape(b.meetings?.url || "#")}" target="_blank" rel="noopener noreferrer">${escape(b.nextMeeting)}</a><small>${next === 0 ? "today" : `in ${next} day${next === 1 ? "" : "s"}`}${b.meetings?.offline ? " · cached calendar" : ""}</small>` : `<span class="fx-chip" data-state="error" title="${escape(b.meetings?.reason || "")}">unavailable</span><small>${escape(b.meetings?.reason || "No upcoming date parsed.")}</small>`;
+      const proxy = b.proxy?.available ? `${number(b.proxy.value, 2)}% <small>${escape(b.proxy.label || b.proxy.series)} · ${escape(b.proxy.date)}</small><small>${escape(b.proxyRead?.read || "")}${b.proxyRead?.gap != null ? ` (${signed(b.proxyRead.gap, 2)} pp)` : ""}</small>` : `<span class="fx-chip" data-state="error">unavailable</span><small>${escape(b.proxy?.reason || "")}</small>`;
+      return `<tr${next != null && next <= 2 ? ' class="fx-soon"' : ""}><td><strong>${escape(b.bank)}</strong><small>${escape(b.currency)}</small></td>
+      <td>${p.available ? `<a class="fx-rate" href="${escape(p.url)}" target="_blank" rel="noopener noreferrer">${number(p.value, 2)}%</a><small>${escape(p.label || p.series)} · ${escape(p.provider)} · ${escape(p.date)}</small>${p.note ? `<small class="fx-warn">${escape(p.note)}</small>` : ""}` : `<span class="fx-chip" data-state="error">unavailable</span><small>${escape(p.reason || "")}</small>`}</td>
+      <td>${b.lastChange ? `<span data-dir="${Math.sign(b.lastChange.change)}">${signed(b.lastChange.change * 100, 0)} bp</span><small>${escape(b.lastChange.date)} · from ${number(b.lastChange.previous, 2)}%</small>` : `<small>${escape(b.changeReason || "No change in the downloaded history.")}</small>`}</td>
+      <td>${b.trend ? escape(b.trend) : "<small>not inferred</small>"}</td><td>${meet}</td><td>${proxy}</td></tr>`;
+    }).join("")}</tbody></table></div>
+  <p class="mc-meta">${escape(fx.toneRule || "")}</p>`;
+  }
+  async function renderFx(force = false) {
+    const status = $("fx-view-status");
+    if (status) status.textContent = force ? "Refreshing free sources (about a minute)…" : fx ? "" : "Loading free sources…";
+    await loadFx(force);
+    const scores = allScores();
+    if (status) status.innerHTML = fx ? `Built ${escape(formatTimestamp(fx.builtAt))}${note ? ` · ${escape(note)}` : ""}` : escape(note);
+    const set = (id, html) => {
+      const el = $(id);
+      if (el) el.innerHTML = html;
+    };
+    if (!fx || !scores) {
+      ["fx-strength-content", "fx-pairs-content", "fx-cb-content"].forEach((id) => set(id, `<p class="accuracy-note">${escape(note || "FX data unavailable.")}</p>`));
+      return;
+    }
+    set("fx-strength-content", strengthHtml(scores));
+    set("fx-pairs-content", pairsHtml(scores));
+    set("fx-cb-content", cbHtml());
+    renderExoFx(scores);
+  }
+  function renderExoFx(scores) {
+    const el = $("exo-fx-strength");
+    if (!el) return;
+    const ranked = rankCurrencies(scores);
+    const pos = ranked.findIndex((r) => r.ccy === "USD");
+    el.innerHTML = pos < 0 ? "" : `<span>USD macro rank vs majors: <strong>${pos + 1} of ${ranked.length}</strong></span>
+    ${ranked.map((r) => `<span class="fx-chip" data-state="${r.ccy === "USD" ? "ok" : ""}">${r.ccy} ${signed(r.score, 0)}</span>`).join("")}
+    <button type="button" class="btn-link" data-goto-fx>Open FX strength</button>`;
+  }
+  function initFx(goto) {
+    $("fx-refresh")?.addEventListener("click", () => void renderFx(true));
+    document.addEventListener("click", (e) => {
+      if (e.target.closest?.("[data-goto-fx]")) goto();
+    });
+    setTimeout(() => void loadFx().then(() => {
+      const s = allScores();
+      if (s) renderExoFx(s);
+    }), 2500);
+  }
+
   // electron/ui/modules/alerts/rules.ts
   var DEFAULT_SETTINGS = {
-    enabled: { release: true, usdScore: true, goldBias: true, market: true, overdue: true },
+    enabled: { release: true, usdScore: true, goldBias: true, market: true, overdue: true, cbMeeting: true, pairFlip: true },
     zThreshold: 2,
     pctHigh: 95,
     pctLow: 5,
     releaseWindowHours: 6,
+    cbMeetingDays: 2,
     native: true,
     quietHours: { enabled: false, start: "22:00", end: "07:00" }
   };
@@ -5702,6 +5970,41 @@ svg text { font-family: var(--font-sans); }
         });
       }
     }
+    if (on.cbMeeting) {
+      for (const b of input.banks || []) {
+        if (!b.nextMeeting) continue;
+        const days = daysUntil(b.nextMeeting, input.now);
+        if (days < 0 || days > (settings.cbMeetingDays ?? 2)) continue;
+        alerts.push({
+          id: `cb:${b.bank}:${b.nextMeeting}`,
+          type: "cbMeeting",
+          severity: "info",
+          at,
+          title: `${b.bank} decision ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}`,
+          body: `${b.bank} (${b.currency}) policy decision on ${b.nextMeeting} · from the official calendar`
+        });
+      }
+    }
+    if (input.pairs) {
+      const signs = { ...memory.pairSigns || {} };
+      for (const p of input.pairs) {
+        const s = sign(p.score);
+        if (s == null || s === 0) continue;
+        const before = memory.pairSigns?.[p.pair];
+        if (on.pairFlip && before != null && before !== s) {
+          alerts.push({
+            id: `pair:${p.pair}:${s}:${at.slice(0, 10)}`,
+            type: "pairFlip",
+            severity: "warning",
+            at,
+            title: `${p.pair} macro score flipped`,
+            body: `Now ${s > 0 ? p.pair.slice(0, 3) : p.pair.slice(3)} favoured · score ${p.score > 0 ? "+" : ""}${p.score.toFixed(1)}`
+          });
+        }
+        signs[p.pair] = s;
+      }
+      next.pairSigns = signs;
+    }
     return { alerts, memory: next };
   }
   function dedupe(alerts, seen) {
@@ -5771,7 +6074,8 @@ svg text { font-family: var(--font-sans); }
       usd,
       gold,
       market: DATA.marketContext || [],
-      series: DATA.series || []
+      series: DATA.series || [],
+      ...fxAlertInput()
     };
   }
   function runAlertCheck() {
@@ -5868,37 +6172,6 @@ svg text { font-family: var(--font-sans); }
     renderAlerts();
     setTimeout(runAlertCheck, 4e3);
     setInterval(runAlertCheck, CHECK_MS);
-  }
-
-  // electron/ui/modules/core/offline.ts
-  var PREFIX = "kairos.lastGood.";
-  function saveLastGood(key, data) {
-    try {
-      localStorage.setItem(PREFIX + key, JSON.stringify({ savedAt: (/* @__PURE__ */ new Date()).toISOString(), data }));
-    } catch {
-    }
-  }
-  function loadLastGood(key) {
-    try {
-      const raw = localStorage.getItem(PREFIX + key);
-      const parsed = raw ? JSON.parse(raw) : null;
-      return parsed && parsed.savedAt ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  function withTimeout(promise, ms, message = "Request timed out.") {
-    let timer;
-    return Promise.race([
-      promise.finally(() => clearTimeout(timer)),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(message)), ms);
-      })
-    ]);
-  }
-  function offlineText(savedAt, reason) {
-    const when = savedAt ? new Date(savedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "unknown time";
-    return `Offline · last updated ${when}${reason ? ` · ${reason}` : ""}`;
   }
 
   // electron/ui/modules/calendar/event-day.ts
@@ -7252,7 +7525,7 @@ svg text { font-family: var(--font-sans); }
     usd_daily: "Gold driver: a firmer dollar usually weighs on XAU/USD.",
     breakeven_10y: "Inflation expectations; feeds into real yields."
   };
-  function signed(value, decimals) {
+  function signed2(value, decimals) {
     if (value == null || !Number.isFinite(value)) return "—";
     return `${value > 0 ? "+" : ""}${number(value, decimals)}`;
   }
@@ -7275,9 +7548,9 @@ svg text { font-family: var(--font-sans); }
     <header><span class="mc-name">${escape(m.name)}</span>${stale ? '<span class="source-status" data-state="warning">Stale</span>' : `<span class="mc-tone">${escape(tone(m.zscore))}</span>`}</header>
     <div class="mc-value">${number(m.value, decimals)}<small>${escape(unit)}</small></div>
     <dl class="mc-stats">
-      <div><dt>1m</dt><dd data-dir="${Math.sign(m.change1m || 0)}">${signed(m.change1m, decimals)}</dd></div>
-      <div><dt>3m</dt><dd data-dir="${Math.sign(m.change3m || 0)}">${signed(m.change3m, decimals)}</dd></div>
-      <div><dt>z (5y)</dt><dd>${signed(m.zscore, 2)}</dd></div>
+      <div><dt>1m</dt><dd data-dir="${Math.sign(m.change1m || 0)}">${signed2(m.change1m, decimals)}</dd></div>
+      <div><dt>3m</dt><dd data-dir="${Math.sign(m.change3m || 0)}">${signed2(m.change3m, decimals)}</dd></div>
+      <div><dt>z (5y)</dt><dd>${signed2(m.zscore, 2)}</dd></div>
       <div><dt>Pctile</dt><dd>${m.percentile == null ? "—" : `${number(m.percentile, 0)}`}</dd></div>
     </dl>
     <p class="mc-meta">As of ${escape(m.date)} · ${escape(m.frequency)} · rising = ${escape(m.rising.toLowerCase())}</p>
@@ -7736,6 +8009,9 @@ svg text { font-family: var(--font-sans); }
       void renderCalendar(true);
     },
     exogenous: renderExogenous,
+    fx: () => {
+      void renderFx();
+    },
     accuracy: () => {
       void renderAnalytics();
     },
@@ -7774,6 +8050,7 @@ svg text { font-family: var(--font-sans); }
   void connectService();
   void loadWorkspace();
   updateAllTimestamps();
+  initFx(() => switchView("fx"));
   initAlerts();
   initEventDay();
   renderNextEventCard();
@@ -7793,7 +8070,8 @@ svg text { font-family: var(--font-sans); }
     calendarSurprise,
     scoreContribution,
     runAlertCheck,
-    openEventDay
+    openEventDay,
+    selectTab
   };
 })();
 </script>

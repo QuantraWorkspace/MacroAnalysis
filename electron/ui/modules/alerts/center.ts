@@ -6,6 +6,7 @@ import { escape } from '../core/format';
 import { calendarState } from '../calendar/state';
 import { computeMacroCalculations } from '../macro/calculations';
 import { computeGoldMonthlyBias } from '../gold/bias';
+import { fxAlertInput } from '../fx/view';
 import { DEFAULT_SETTINGS, dedupe, evaluateAlerts, inQuietHours } from './rules';
 
 const KEY = 'kairos.alerts.v1';
@@ -40,7 +41,7 @@ function gatherInput() {
   try { const c = computeMacroCalculations(); usd = { score: c.indicators.length ? c.netScore : null, stance: c.stance }; } catch {}
   try { const g = computeGoldMonthlyBias(); gold = { bias: g.bias, label: g.label }; } catch {}
   return { now: new Date(), events: calendarState.data?.events || [], usd, gold,
-    market: DATA.marketContext || [], series: DATA.series || [] };
+    market: DATA.marketContext || [], series: DATA.series || [], ...fxAlertInput() };
 }
 
 export function runAlertCheck() {

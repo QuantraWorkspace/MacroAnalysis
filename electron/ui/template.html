@@ -39,6 +39,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
             <span class="nav-label">Calendar</span><kbd>3</kbd>
           </button>
+          <button class="nav-item" data-view="fx" id="tab-fx" title="FX &amp; central banks (8)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>
+            <span class="nav-label">FX &amp; central banks</span><kbd>8</kbd>
+          </button>
         </div>
         <div class="nav-group" role="group" aria-labelledby="nav-group-gold">
           <div class="nav-group-label" id="nav-group-gold">Gold</div>
@@ -326,6 +330,20 @@
     <!-- ====================================================================
          VIEW 2: EXOGENOUS FX MATRIX
          ==================================================================== -->
+    <section id="view-fx" class="view-section" aria-label="FX strength and central banks" data-tabs="strength:Currency strength,pairs:Pair scores,cb:Central banks">
+      <div class="section-top-bar">
+        <div class="page-intro">
+          <h2 class="page-title">FX strength &amp; central banks</h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Macro scorecards for the majors, pair gaps and policy tracker. Free official / OECD data; gaps shown as unavailable.</p>
+        </div>
+        <div class="panel-actions"><span id="fx-view-status" class="mc-meta"></span><button type="button" class="btn" id="fx-refresh">Refresh FX data</button></div>
+      </div>
+      <div data-tablist></div>
+      <section data-tab="strength" class="panel" aria-label="Currency strength"><div class="ta-panel-heading"><h3>Currency strength</h3><span>USD framework applied per currency</span></div><div id="fx-strength-content"></div></section>
+      <section data-tab="pairs" class="panel" aria-label="Pair scores"><div class="ta-panel-heading"><h3>Pair scores</h3><span>Base − quote</span></div><div id="fx-pairs-content"></div></section>
+      <section data-tab="cb" class="panel" aria-label="Central bank tracker"><div class="ta-panel-heading"><h3>Central bank tracker</h3><span>Fed · ECB · BoJ · BoE · RBA · BoC · SNB</span></div><div id="fx-cb-content"></div></section>
+    </section>
+
     <section id="view-exogenous" class="view-section" aria-label="XAU/USD relative value">
       <div class="section-top-bar">
         <div class="page-intro">
@@ -343,6 +361,7 @@
       </div>
 
       <div id="fx-source-status" class="data-source-strip" role="status"></div>
+      <div id="exo-fx-strength" class="exo-fx-strength"></div>
       <div class="exo-scenario-bar">
         <div class="exo-scenario-copy">
           <span class="exo-scenario-title">Rate scenario</span>
@@ -622,6 +641,8 @@
           <label><input type="checkbox" id="alert-on-goldBias"> Gold bias change</label>
           <label><input type="checkbox" id="alert-on-market"> Market context extremes</label>
           <label><input type="checkbox" id="alert-on-overdue"> Data overdue (e.g. ISM)</label>
+          <label><input type="checkbox" id="alert-on-cbMeeting"> Central bank decision within 2 days</label>
+          <label><input type="checkbox" id="alert-on-pairFlip"> FX pair macro score flips sign</label>
         </fieldset>
         <fieldset><legend>Thresholds</legend>
           <label>|z-score| ≥ <input type="number" id="alert-z" min="0.5" max="5" step="0.1"></label>

@@ -18,6 +18,7 @@ import { initWorldClocks } from './modules/shell/clocks';
 import { initNavigation, initShortcuts, registerViews, switchView } from './modules/shell/navigation';
 import { initDetails } from './modules/shell/details';
 import { initAlerts, runAlertCheck } from './modules/alerts/center';
+import { initFx, renderFx } from './modules/fx/view';
 import { initEventDay, openEventDay, renderNextEventCard } from './modules/calendar/event-day';
 import { deepLink, initTabs, onTabChange, selectTab } from './modules/shell/tabs';
 import { initTheme, setTheme } from './modules/shell/theme';
@@ -30,6 +31,7 @@ registerViews({
   observatory: () => { renderRows(); renderDetail(); },
   calendar: () => { void renderCalendar(true); },
   exogenous: renderExogenous,
+  fx: () => { void renderFx(); },
   accuracy: () => { void renderAnalytics(); },
   workspace: () => { void renderWorkspace(); }
 });
@@ -63,6 +65,7 @@ renderDetail();
 void connectService();
 void loadWorkspace();
 updateAllTimestamps();
+initFx(() => switchView('fx'));
 initAlerts();
 initEventDay();
 renderNextEventCard();
@@ -78,5 +81,5 @@ if (link && document.getElementById(`view-${link.view}`)) {
 window.showToast = showToast;
 window.quantraTerminal = {
   state, summary, computeMacroCalculations, setTheme, switchView, showToast,
-  calendarSurprise, scoreContribution, runAlertCheck, openEventDay
+  calendarSurprise, scoreContribution, runAlertCheck, openEventDay, selectTab
 };
