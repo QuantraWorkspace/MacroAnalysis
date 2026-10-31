@@ -12,7 +12,7 @@ if (process.argv.length < 3) {
 const { app, wait, openWindow, run } = require('./ui_harness.js');
 const args = process.argv.slice(process.argv.findIndex(a => a.endsWith('capture_tabs.js')) + 1);
 const [outDir, theme = 'dark', width = '1440', height = '900'] = args;
-const TABS = ['summary', 'regime', 'scorecard', 'playbook', 'watchlist', 'sources'];
+const TABS = ['summary', 'market', 'regime', 'scorecard', 'playbook', 'watchlist', 'sources'];
 
 app.whenReady().then(async () => {
   fs.mkdirSync(outDir, { recursive: true });
