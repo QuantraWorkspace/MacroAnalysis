@@ -411,6 +411,14 @@ function registerIpcHandlers() {
       return JSON.parse(stdout);
     } catch { return { error: 'Event reaction data is unavailable or timed out.' }; }
   });
+  ipcMain.handle('macro:fx-scorecards', async (_event, refresh) => {
+    try {
+      const args = [path.join(__dirname, '..', 'scripts', 'fx_scorecards.py')];
+      if (refresh === true) args.push('--refresh');
+      const { stdout } = await execFileAsync('python3', args, { timeout: 240000, maxBuffer: 4000000 });
+      return JSON.parse(stdout);
+    } catch { return { error: 'FX scorecard data is unavailable or timed out.' }; }
+  });
   // Native desktop notification for an alert raised by the renderer's alert rules.
   ipcMain.handle('macro:notify', (_event, payload) => {
     const title = String(payload?.title || 'Kairos alert').slice(0, 120);

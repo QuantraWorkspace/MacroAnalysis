@@ -70,6 +70,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(json.loads(out))
             except (subprocess.TimeoutExpired, ValueError, OSError):
                 return self.reply({'error':'Event reaction data is unavailable or timed out.'}, 503)
+        if path=='/api/fx-scorecards':
+            import subprocess, sys as _sys
+            args=[_sys.executable,str(Path(__file__).with_name('fx_scorecards.py'))]
+            if parse_qs(urlsplit(self.path).query).get('refresh'):
+                args.append('--refresh')
+            try:
+                out=subprocess.run(args,capture_output=True,timeout=240,text=True).stdout
+                return self.reply(json.loads(out))
+            except (subprocess.TimeoutExpired, ValueError, OSError):
+                return self.reply({'error':'FX scorecard data is unavailable or timed out.'}, 503)
         if path=='/api/event-research':
             from economic_calendar import saved_report
             event_id=parse_qs(urlsplit(self.path).query).get('eventId',[''])[0]
