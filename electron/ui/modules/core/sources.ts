@@ -8,11 +8,13 @@ function sourceHealth(s) {
   const retrieved = Date.parse(s.retrievedAt || '');
   const age = latest ? (Date.now() - Date.parse(latest[0])) / 86400000 : Infinity;
   if (!latest) return { label: 'No observations', state: 'warning' };
+  if (s.release?.state === 'overdue' && s.release.manual) return { label: `Manual update overdue · ${s.release.nextReference.slice(0, 7)} report expected ${s.release.expectedRelease}`, state: 'warning' };
   if (s.status === 'refresh_failed') return { label: 'Refresh failed · retained data', state: 'warning' };
   if (DATA.mode !== 'current') return { label: 'Archive', state: 'warning' };
   if (age > (s.step === 3 ? 220 : 100)) return { label: 'Older observation', state: 'warning' };
   if (!Number.isFinite(retrieved)) return { label: 'Retrieval time unknown', state: 'warning' };
   if (Date.now() - retrieved > 7 * 86400000) return { label: 'Refresh due', state: 'warning' };
+  if (s.release?.state === 'overdue') return { label: 'New release expected · refresh', state: 'warning' };
   if (s.status === 'manual_snapshot') return { label: 'Manually verified snapshot', state: 'manual' };
   return { label: 'Recently retrieved', state: 'good' };
 }
@@ -51,7 +53,7 @@ function renderSourceStatus() {
         : 'Calendar · waiting for provider';
     $('calendar-source-status').dataset.state = calendarState.data?.error ? 'error' : (calendarState.data?.stale || warning) ? 'warning' : '';
   }
-  if ($('source-health-content')) $('source-health-content').innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map(s => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || '—')}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || '') ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || 'Source')} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join('')}</tbody></table></div>`;
+  if ($('source-health-content')) $('source-health-content').innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages. Next-release dates are estimated from each series' usual publication lag and can shift with holidays.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Next release (approx.)</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map(s => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || '—')}</td><td>${s.release ? `${escape(s.release.expectedRelease)}${s.release.state !== 'current' ? ` · <strong>${escape(s.release.state)}</strong>` : ''}` : '—'}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || '') ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || 'Source')} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 export { renderSourceStatus, sourceBadge, sourceHealth };
