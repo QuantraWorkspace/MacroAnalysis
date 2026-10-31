@@ -90,6 +90,10 @@
         <svg id="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg>
         <span>Refresh</span>
       </button>
+      <button id="alerts-btn" aria-label="Alerts" aria-haspopup="dialog" aria-expanded="false" aria-controls="alerts-panel" class="btn-icon alerts-btn" title="Alerts">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span id="alerts-badge" class="alerts-badge" hidden>0</span>
+      </button>
       <button id="theme-toggle" aria-label="Toggle color theme" class="btn-icon" title="Toggle Dark / Light Theme (Hotkey: T)">
         <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
       </button>
@@ -604,6 +608,34 @@
   </div>
   </div>
 
+
+  <!-- Alert center -->
+  <aside id="alerts-panel" class="alerts-panel" role="dialog" aria-label="Alert center" hidden>
+    <header class="alerts-panel-head"><h2>Alerts</h2><div><button type="button" id="alerts-check" class="btn-secondary">Check now</button><button type="button" id="alerts-clear" class="btn-ghost">Clear</button><button type="button" id="alerts-close" class="btn-icon" aria-label="Close alerts">✕</button></div></header>
+    <ul id="alerts-list" class="alerts-list" aria-live="polite"></ul>
+    <details class="alerts-settings-wrap" open><summary>Alert settings</summary>
+      <form id="alerts-settings" class="alerts-settings" onsubmit="return false">
+        <fieldset><legend>Alert types</legend>
+          <label><input type="checkbox" id="alert-on-release"> High-impact US release published</label>
+          <label><input type="checkbox" id="alert-on-usdScore"> USD score sign / stance change</label>
+          <label><input type="checkbox" id="alert-on-goldBias"> Gold bias change</label>
+          <label><input type="checkbox" id="alert-on-market"> Market context extremes</label>
+          <label><input type="checkbox" id="alert-on-overdue"> Data overdue (e.g. ISM)</label>
+        </fieldset>
+        <fieldset><legend>Thresholds</legend>
+          <label>|z-score| ≥ <input type="number" id="alert-z" min="0.5" max="5" step="0.1"></label>
+          <label>Percentile ≥ <input type="number" id="alert-pct-high" min="50" max="100" step="1"></label>
+          <label>Percentile ≤ <input type="number" id="alert-pct-low" min="0" max="50" step="1"></label>
+        </fieldset>
+        <fieldset><legend>Delivery</legend>
+          <label><input type="checkbox" id="alert-native"> Desktop notifications</label>
+          <label><input type="checkbox" id="alert-quiet"> Quiet hours</label>
+          <label>From <input type="time" id="alert-quiet-start"> to <input type="time" id="alert-quiet-end"></label>
+          <p class="alerts-hint">Quiet hours mute desktop notifications; alerts are still logged here. Settings are saved on this computer.</p>
+        </fieldset>
+      </form>
+    </details>
+  </aside>
   <!-- Keyboard Shortcuts Modal Dialog -->
   <div class="modal-backdrop" id="shortcuts-modal">
     <div class="modal-card">

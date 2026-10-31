@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { calendarState } from './state';
+import { runAlertCheck } from '../alerts/center';
 import { loadLastGood, offlineText, saveLastGood, withTimeout } from '../core/offline';
 import { renderSourceStatus } from '../core/sources';
 import { state } from '../core/state';
@@ -44,6 +45,7 @@ async function fetchCalendar() {
       updateAllTimestamps();
       renderDailyBriefing();
       renderSourceStatus();
+      try { runAlertCheck(); } catch {}
     }
   })();
   return calendarRequest;

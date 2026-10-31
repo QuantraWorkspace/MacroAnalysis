@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, net, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, net, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { exec, execFile } = require('child_process');
@@ -405,6 +405,22 @@ function registerIpcHandlers() {
     return calendarCommand('record-actual', eventId, { actual, sourceUrl });
   });
   ipcMain.handle('macro:get-calendar', () => calendarCommand('calendar'));
+  ipcMain.handle('macro:event-reactions', async () => {
+    try {
+      const { stdout } = await execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'event_reaction.py')], { timeout: 60000, maxBuffer: 2000000 });
+      return JSON.parse(stdout);
+    } catch { return { error: 'Event reaction data is unavailable or timed out.' }; }
+  });
+  // Native desktop notification for an alert raised by the renderer's alert rules.
+  ipcMain.handle('macro:notify', (_event, payload) => {
+    const title = String(payload?.title || 'Kairos alert').slice(0, 120);
+    const body = String(payload?.body || '').slice(0, 400);
+    if (!Notification.isSupported()) return { shown: false };
+    const note = new Notification({ title, body, silent: Boolean(payload?.silent) });
+    note.on('click', () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); mainWindow.webContents.send('macro:alert-clicked', payload?.id || null); } });
+    note.show();
+    return { shown: true };
+  });
   ipcMain.handle('macro:get-event-research', (_event, eventId) => calendarCommand('saved', eventId));
   ipcMain.handle('macro:research-event', (_event, eventId) => calendarCommand('research', eventId));
   ipcMain.handle('macro:export-event-analysis', (_event, payload) => exportEventAnalysis(payload));

@@ -17,5 +17,7 @@ interface Window {
     showToast: typeof import('./modules/core/notifications').showToast;
     calendarSurprise: typeof import('./modules/calendar/surprise').calendarSurprise;
     scoreContribution: typeof import('./modules/macro/calculations').scoreContribution;
+    runAlertCheck: typeof import('./modules/alerts/center').runAlertCheck;
+    openEventDay?: (eventId: string) => void;
   };
 }

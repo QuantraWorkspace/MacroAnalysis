@@ -17,6 +17,7 @@ import { initCockpitControls, renderCockpit } from './modules/overview/cockpit';
 import { initWorldClocks } from './modules/shell/clocks';
 import { initNavigation, initShortcuts, registerViews, switchView } from './modules/shell/navigation';
 import { initDetails } from './modules/shell/details';
+import { initAlerts, runAlertCheck } from './modules/alerts/center';
 import { deepLink, initTabs, onTabChange, selectTab } from './modules/shell/tabs';
 import { initTheme, setTheme } from './modules/shell/theme';
 import { updateAllTimestamps } from './modules/shell/timestamps';
@@ -61,6 +62,7 @@ renderDetail();
 void connectService();
 void loadWorkspace();
 updateAllTimestamps();
+initAlerts();
 
 // Deep links: #<view> or #<view>/<tab>, e.g. #cockpit/scorecard.
 const link = deepLink();
@@ -73,5 +75,5 @@ if (link && document.getElementById(`view-${link.view}`)) {
 window.showToast = showToast;
 window.quantraTerminal = {
   state, summary, computeMacroCalculations, setTheme, switchView, showToast,
-  calendarSurprise, scoreContribution
+  calendarSurprise, scoreContribution, runAlertCheck
 };

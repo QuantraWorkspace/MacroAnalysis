@@ -2710,6 +2710,33 @@ svg text { font-family: var(--font-sans); }
 .feed-retry { margin-left: auto; }
 .feed-retry[hidden] { display: none; }
 .ta-feed-badge[data-state="offline"] { color: var(--neutral); border-color: var(--neutral-border); background: var(--neutral-bg); }
+
+/* Alert center (modules/alerts) */
+.alerts-btn { position: relative; }
+.alerts-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bearish); color: #fff; font: 700 11px/18px var(--font-sans); text-align: center; }
+.alerts-badge[hidden] { display: none; }
+.alerts-panel { position: fixed; top: 52px; right: 16px; z-index: 2000; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 12px; box-shadow: var(--shadow-lg); }
+.alerts-panel[hidden] { display: none; }
+.alerts-panel-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border); }
+.alerts-panel-head h2 { margin: 0; font-size: 18px; color: var(--text-highlight); }
+.alerts-panel-head div { display: flex; gap: 6px; align-items: center; }
+.alerts-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 8px; }
+.alert-item { padding: 12px 14px; border: 1px solid var(--border-card); border-left: 3px solid var(--accent-cyan); border-radius: 10px; background: var(--bg-card); }
+.alert-item[data-severity="warning"] { border-left-color: var(--neutral); }
+.alert-item[data-read="0"] { background: var(--accent-cyan-bg); }
+.alert-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.alert-head strong { color: var(--text-highlight); font-size: 15px; }
+.alert-head time { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.alert-item p { margin: 4px 0 0; font-size: 14px; color: var(--text-secondary); }
+.alert-empty { padding: 16px; color: var(--text-muted); font-size: 14px; }
+.alerts-settings-wrap { border-top: 1px solid var(--border); padding: 8px 16px 16px; }
+.alerts-settings-wrap summary { cursor: pointer; font-weight: 650; padding: 8px 0; color: var(--text-highlight); }
+.alerts-settings fieldset { border: 0; padding: 0; margin: 8px 0 12px; display: grid; gap: 8px; }
+.alerts-settings legend { font-size: 13px; font-weight: 650; color: var(--text-muted); margin-bottom: 4px; }
+.alerts-settings label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-main); }
+.alerts-settings input[type="number"] { width: 72px; }
+.alerts-settings input[type="number"], .alerts-settings input[type="time"] { background: var(--bg-inset); color: var(--text-main); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 14px; }
+.alerts-hint { margin: 0; font-size: 13px; color: var(--text-muted); }
 </style>
 </head>
 <body>
@@ -2794,6 +2821,10 @@ svg text { font-family: var(--font-sans); }
       <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
         <svg id="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg>
         <span>Refresh</span>
+      </button>
+      <button id="alerts-btn" aria-label="Alerts" aria-haspopup="dialog" aria-expanded="false" aria-controls="alerts-panel" class="btn-icon alerts-btn" title="Alerts">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span id="alerts-badge" class="alerts-badge" hidden>0</span>
       </button>
       <button id="theme-toggle" aria-label="Toggle color theme" class="btn-icon" title="Toggle Dark / Light Theme (Hotkey: T)">
         <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
@@ -3309,6 +3340,34 @@ svg text { font-family: var(--font-sans); }
   </div>
   </div>
 
+
+  <!-- Alert center -->
+  <aside id="alerts-panel" class="alerts-panel" role="dialog" aria-label="Alert center" hidden>
+    <header class="alerts-panel-head"><h2>Alerts</h2><div><button type="button" id="alerts-check" class="btn-secondary">Check now</button><button type="button" id="alerts-clear" class="btn-ghost">Clear</button><button type="button" id="alerts-close" class="btn-icon" aria-label="Close alerts">✕</button></div></header>
+    <ul id="alerts-list" class="alerts-list" aria-live="polite"></ul>
+    <details class="alerts-settings-wrap" open><summary>Alert settings</summary>
+      <form id="alerts-settings" class="alerts-settings" onsubmit="return false">
+        <fieldset><legend>Alert types</legend>
+          <label><input type="checkbox" id="alert-on-release"> High-impact US release published</label>
+          <label><input type="checkbox" id="alert-on-usdScore"> USD score sign / stance change</label>
+          <label><input type="checkbox" id="alert-on-goldBias"> Gold bias change</label>
+          <label><input type="checkbox" id="alert-on-market"> Market context extremes</label>
+          <label><input type="checkbox" id="alert-on-overdue"> Data overdue (e.g. ISM)</label>
+        </fieldset>
+        <fieldset><legend>Thresholds</legend>
+          <label>|z-score| ≥ <input type="number" id="alert-z" min="0.5" max="5" step="0.1"></label>
+          <label>Percentile ≥ <input type="number" id="alert-pct-high" min="50" max="100" step="1"></label>
+          <label>Percentile ≤ <input type="number" id="alert-pct-low" min="0" max="50" step="1"></label>
+        </fieldset>
+        <fieldset><legend>Delivery</legend>
+          <label><input type="checkbox" id="alert-native"> Desktop notifications</label>
+          <label><input type="checkbox" id="alert-quiet"> Quiet hours</label>
+          <label>From <input type="time" id="alert-quiet-start"> to <input type="time" id="alert-quiet-end"></label>
+          <p class="alerts-hint">Quiet hours mute desktop notifications; alerts are still logged here. Settings are saved on this computer.</p>
+        </fieldset>
+      </form>
+    </details>
+  </aside>
   <!-- Keyboard Shortcuts Modal Dialog -->
   <div class="modal-backdrop" id="shortcuts-modal">
     <div class="modal-card">
@@ -5017,37 +5076,6 @@ svg text { font-family: var(--font-sans); }
     }
   }
 
-  // electron/ui/modules/core/offline.ts
-  var PREFIX = "kairos.lastGood.";
-  function saveLastGood(key, data) {
-    try {
-      localStorage.setItem(PREFIX + key, JSON.stringify({ savedAt: (/* @__PURE__ */ new Date()).toISOString(), data }));
-    } catch {
-    }
-  }
-  function loadLastGood(key) {
-    try {
-      const raw = localStorage.getItem(PREFIX + key);
-      const parsed = raw ? JSON.parse(raw) : null;
-      return parsed && parsed.savedAt ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  function withTimeout(promise, ms, message = "Request timed out.") {
-    let timer;
-    return Promise.race([
-      promise.finally(() => clearTimeout(timer)),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(message)), ms);
-      })
-    ]);
-  }
-  function offlineText(savedAt, reason) {
-    const when = savedAt ? new Date(savedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "unknown time";
-    return `Offline · last updated ${when}${reason ? ` · ${reason}` : ""}`;
-  }
-
   // electron/ui/modules/macro/calculations.ts
   function getLatestIndicatorPair(id) {
     const s = DATA.series.find((x) => x.id === id);
@@ -5356,6 +5384,493 @@ svg text { font-family: var(--font-sans); }
   }
   var deltaLabel = (s, d) => d === null ? "Change unavailable" : `${Math.abs(d) < 1e-8 ? "→" : d > 0 ? "↑" : "↓"} ${number(Math.abs(d), s.decimals)} ${changeUnit(s)}`;
 
+  // electron/ui/modules/gold/bias.ts
+  var GOLD_BIAS_DRIVERS = ["tips", "usd", "fedfunds", "treasury", "cpi", "core_cpi", "m2"];
+  var DIRECTION_THRESHOLD = 2;
+  var STRENGTH_MEDIUM = 2.8;
+  var STRENGTH_STRONG = 4;
+  var FREEZE_MIN_STRENGTH = "medium";
+  function strengthRank(strength) {
+    return { weak: 1, medium: 2, strong: 3 }[strength] || 0;
+  }
+  function shouldFreezeBias(bias) {
+    if (!bias || !["bullish", "bearish"].includes(bias.bias) || bias.net === null) return false;
+    return strengthRank(bias.strength) >= strengthRank(FREEZE_MIN_STRENGTH);
+  }
+  function scoreGoldDrivers(readings, changes = {}) {
+    const hasTips = readings.tips !== null && readings.tips !== void 0;
+    const hasUsd = readings.usd !== null && readings.usd !== void 0;
+    const specs = [
+      { id: "tips", name: "10Y TIPS real yield", weight: 0.4, level: (v) => clamp((0.5 - v) * 1.2), change: (d) => clamp(-d * 10) },
+      { id: "fedfunds", name: "Fed Funds", weight: 0.25, level: (v) => clamp((2.25 - v) * 0.8), change: (d) => clamp(-d * 8) },
+      { id: "treasury", name: "10-year Treasury", weight: hasTips ? 0.15 : 0.22, level: (v) => clamp((2.5 - v) * 0.8), change: (d) => clamp(-d * 5) },
+      { id: "usd", name: "Broad USD index", weight: 0.12, level: (v) => clamp((120 - v) / 8), change: (d) => clamp(-d * 1.5) },
+      { id: "m2", name: "M2 growth", weight: 0.08, level: (v) => clamp((v - 4.5) * 0.8), change: (d) => clamp(d * 1.5) },
+      { id: "cpi", name: "CPI", weight: hasTips || hasUsd ? 0 : 0.08, level: (v) => clamp((v - 2) * 0.8), change: (d) => clamp(d * 1.5) },
+      { id: "core_cpi", name: "Core CPI", weight: hasTips || hasUsd ? 0 : 0.08, level: (v) => clamp((v - 2) * 0.8), change: (d) => clamp(d * 1.5) }
+    ];
+    const items = specs.filter((s) => s.weight > 0 && readings[s.id] !== null && readings[s.id] !== void 0).map((s) => {
+      const level = s.level(readings[s.id]);
+      const delta = changes[s.id];
+      const score = delta === null || delta === void 0 ? level : 0.2 * level + 0.8 * s.change(delta);
+      return { id: s.id, name: s.name, value: readings[s.id], change: delta ?? null, score, weight: s.weight };
+    });
+    if (!items.length) return { items: [], net: null };
+    const weightSum = items.reduce((sum, item) => sum + item.weight, 0);
+    let net = items.reduce((sum, item) => sum + item.score * (item.weight / weightSum), 0);
+    const tipsItem = items.find((i) => i.id === "tips" && i.change !== null && i.change !== void 0);
+    const aux = items.filter((i) => ["fedfunds", "treasury", "usd"].includes(i.id));
+    if (tipsItem && aux.length) {
+      const tipsSign = tipsItem.score > 0.15 ? 1 : tipsItem.score < -0.15 ? -1 : 0;
+      const auxNet = aux.reduce((sum, i) => sum + i.score * i.weight, 0);
+      const auxSign = auxNet > 0.15 ? 1 : auxNet < -0.15 ? -1 : 0;
+      if (tipsSign && auxSign && tipsSign === auxSign) net *= 1.15;
+      else if (tipsSign && auxSign && tipsSign !== auxSign) net *= 0.7;
+    }
+    return { items, net: Math.round(net * 10) / 10 };
+  }
+  function strengthFor(net) {
+    if (net === null || Math.abs(net) < DIRECTION_THRESHOLD) return null;
+    const magnitude = Math.abs(net);
+    if (magnitude >= STRENGTH_STRONG) return "strong";
+    if (magnitude >= STRENGTH_MEDIUM) return "medium";
+    return "weak";
+  }
+  function classifyGoldBias(net) {
+    if (net === null) {
+      return { bias: "unavailable", label: "UNAVAILABLE", strength: null, pill: "bg-neutral", desc: "Need real yields, USD, rates, inflation, or liquidity readings at this cutoff." };
+    }
+    const strength = strengthFor(net);
+    if (net >= DIRECTION_THRESHOLD) {
+      const prefix = strength === "weak" ? "WEAK " : strength === "strong" ? "STRONG " : "";
+      return { bias: "bullish", label: `${prefix}BULLISH`, strength, pill: "bg-bullish", desc: "Falling real yields / softer rates and a softer dollar favor gold vs USD this month." };
+    }
+    if (net <= -DIRECTION_THRESHOLD) {
+      const prefix = strength === "weak" ? "WEAK " : strength === "strong" ? "STRONG " : "";
+      return { bias: "bearish", label: `${prefix}BEARISH`, strength, pill: "bg-bearish", desc: "Rising real yields / firmer rates or a firmer dollar weigh on gold vs USD this month." };
+    }
+    return { bias: "choppy", label: "CHOPPY", strength: null, pill: "bg-neutral", desc: "Driver changes are mixed or small; no medium-conviction monthly tilt." };
+  }
+  function goldBiasReason(items) {
+    if (!items.length) return "No scored drivers available.";
+    const ranked = [...items].sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).slice(0, 2);
+    return ranked.map((item) => {
+      const tilt = item.score > 0.5 ? "supports gold" : item.score < -0.5 ? "pressures gold" : "is near neutral";
+      const move = item.change === null || item.change === void 0 ? "" : ` · Δ ${item.change >= 0 ? "+" : ""}${number(item.change, 2)}`;
+      return `${item.name} ${tilt} (${item.score >= 0 ? "+" : ""}${number(item.score, 1)}${move})`;
+    }).join("; ") + ".";
+  }
+  function currentCalendarMonth() {
+    const d = /* @__PURE__ */ new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  }
+  function shiftMonth(month, delta) {
+    const year = Number(month.slice(0, 4));
+    const mon = Number(month.slice(5, 7));
+    const index = year * 12 + mon - 1 + delta;
+    const y = Math.floor(index / 12);
+    const m = index % 12 + 1;
+    return `${y}-${String(m).padStart(2, "0")}`;
+  }
+  function vintageCutoff(month) {
+    return shiftMonth(month, -1);
+  }
+  function pairAtVintage(id, vintage) {
+    const s = DATA.series.find((x) => x.id === id);
+    if (!s) return { curr: null, prev: null };
+    const pts = s.points.filter((p) => p[0].slice(0, 7) <= vintage);
+    if (!pts.length) return { curr: null, prev: null };
+    return { curr: pts[pts.length - 1][1], prev: pts.length > 1 ? pts[pts.length - 2][1] : null };
+  }
+  function tipsBenchmark() {
+    const fb = DATA.foreignBenchmarks && DATA.foreignBenchmarks.tips10y;
+    if (!fb || !Number.isFinite(fb.value)) return null;
+    return { value: fb.value, date: fb.date || null, status: fb.status || "benchmark" };
+  }
+  function computeGoldMonthlyBias() {
+    const targetMonth = currentCalendarMonth();
+    const vintage = vintageCutoff(targetMonth);
+    const observedReadings = {};
+    const changes = {};
+    GOLD_BIAS_DRIVERS.forEach((id) => {
+      const pair = pairAtVintage(id, vintage);
+      observedReadings[id] = pair.curr;
+      changes[id] = pair.curr !== null && pair.prev !== null ? pair.curr - pair.prev : null;
+    });
+    if (observedReadings.tips === null) {
+      const tip = tipsBenchmark();
+      if (tip) observedReadings.tips = tip.value;
+    }
+    if (observedReadings.fedfunds !== null) {
+      observedReadings.fedfunds = observedReadings.fedfunds + state.exoSpreadShift / 100;
+    }
+    const forecast = service.forecast;
+    let readings = observedReadings;
+    let source = "observed";
+    let generatedAt = null;
+    if (forecast && Array.isArray(forecast.predictions)) {
+      const byId = Object.fromEntries(forecast.predictions.map((p) => [p.id, p]));
+      const predictedReadings = {};
+      let used = 0;
+      GOLD_BIAS_DRIVERS.forEach((id) => {
+        const p = byId[id];
+        if (!p || typeof p.estimate !== "number") {
+          predictedReadings[id] = observedReadings[id];
+          return;
+        }
+        predictedReadings[id] = id === "fedfunds" ? p.estimate + state.exoSpreadShift / 100 : p.estimate;
+        used += 1;
+      });
+      if (used) {
+        readings = predictedReadings;
+        source = "forecast";
+        generatedAt = forecast.generatedAt;
+      }
+    }
+    const scores = scoreGoldDrivers(readings, changes);
+    const bias = classifyGoldBias(scores.net);
+    return {
+      ...bias,
+      ...scores,
+      month: targetMonth,
+      vintage,
+      source,
+      generatedAt,
+      freezeEligible: shouldFreezeBias({ ...bias, ...scores })
+    };
+  }
+  async function freezeGoldBiasSnapshot(bias) {
+    if (!shouldFreezeBias(bias)) return;
+    const payload = {
+      month: bias.month,
+      bias: bias.bias,
+      label: bias.label,
+      net: bias.net,
+      strength: bias.strength,
+      vintage: bias.vintage,
+      source: bias.source,
+      frozenAt: (/* @__PURE__ */ new Date()).toISOString(),
+      items: bias.items.map((item) => ({ id: item.id, name: item.name, value: item.value, change: item.change, score: item.score }))
+    };
+    try {
+      if (window.electronAPI?.freezeGoldBias) {
+        await window.electronAPI.freezeGoldBias(payload);
+      } else if (service.connected && service.csrf) {
+        await fetch("/api/gold-bias/freeze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Macro-Token": service.csrf },
+          body: JSON.stringify(payload)
+        });
+      }
+    } catch (e) {
+    }
+  }
+
+  // electron/ui/modules/alerts/rules.ts
+  var DEFAULT_SETTINGS = {
+    enabled: { release: true, usdScore: true, goldBias: true, market: true, overdue: true },
+    zThreshold: 2,
+    pctHigh: 95,
+    pctLow: 5,
+    releaseWindowHours: 6,
+    native: true,
+    quietHours: { enabled: false, start: "22:00", end: "07:00" }
+  };
+  function minutes(hhmm) {
+    const [h, m] = String(hhmm || "0:0").split(":").map(Number);
+    return ((h || 0) * 60 + (m || 0)) % 1440;
+  }
+  function inQuietHours(now, quiet) {
+    if (!quiet?.enabled) return false;
+    const t = now.getHours() * 60 + now.getMinutes();
+    const start = minutes(quiet.start), end = minutes(quiet.end);
+    return start <= end ? t >= start && t < end : t >= start || t < end;
+  }
+  var sign = (v) => v == null || !Number.isFinite(v) ? null : v > 0 ? 1 : v < 0 ? -1 : 0;
+  function evaluateAlerts(input, memory, settings = DEFAULT_SETTINGS) {
+    const at = input.now.toISOString();
+    const alerts = [];
+    const on = settings.enabled;
+    if (on.release) {
+      const windowMs = settings.releaseWindowHours * 36e5;
+      for (const ev of input.events || []) {
+        const actual = String(ev.actual ?? "").trim();
+        const when = Date.parse(ev.date);
+        if (ev.currency !== "USD" || ev.impact !== "High" || !actual || !Number.isFinite(when)) continue;
+        if (when > input.now.getTime() || input.now.getTime() - when > windowMs) continue;
+        const parts = [`Actual ${actual}`];
+        if (String(ev.consensus || "").trim()) parts.push(`forecast ${ev.consensus}`);
+        if (String(ev.previous || "").trim()) parts.push(`previous ${ev.previous}`);
+        alerts.push({
+          id: `release:${ev.id}`,
+          type: "release",
+          severity: "info",
+          at,
+          title: `${ev.title} released`,
+          body: parts.join(" · ")
+        });
+      }
+    }
+    const next = { ...memory };
+    if (input.usd && input.usd.score != null) {
+      const s = sign(input.usd.score);
+      if (on.usdScore && memory.usdStance && memory.usdStance !== input.usd.stance) {
+        const flipped = memory.usdSign != null && s != null && s !== memory.usdSign && s !== 0 && memory.usdSign !== 0;
+        alerts.push({
+          id: `usd:${memory.usdStance}->${input.usd.stance}:${at.slice(0, 10)}`,
+          type: "usdScore",
+          severity: flipped ? "warning" : "info",
+          at,
+          title: flipped ? "USD score changed sign" : "USD stance changed",
+          body: `${memory.usdStance} → ${input.usd.stance} · score ${input.usd.score.toFixed(1)} / 100`
+        });
+      }
+      next.usdStance = input.usd.stance;
+      next.usdSign = s;
+    }
+    if (input.gold && input.gold.bias && input.gold.bias !== "unavailable") {
+      if (on.goldBias && memory.goldBias && memory.goldBias !== input.gold.bias) {
+        alerts.push({
+          id: `gold:${memory.goldBias}->${input.gold.bias}:${at.slice(0, 10)}`,
+          type: "goldBias",
+          severity: "warning",
+          at,
+          title: "Gold bias changed",
+          body: `${memory.goldBias} → ${input.gold.label || input.gold.bias}`
+        });
+      }
+      next.goldBias = input.gold.bias;
+    }
+    if (on.market) {
+      for (const m of input.market || []) {
+        if (m.status === "refresh_failed" || m.value == null) continue;
+        const reasons = [];
+        if (m.zscore != null && Math.abs(m.zscore) >= settings.zThreshold) reasons.push(`z ${m.zscore > 0 ? "+" : ""}${m.zscore}`);
+        if (m.percentile != null && m.percentile >= settings.pctHigh) reasons.push(`${m.percentile}th percentile`);
+        if (m.percentile != null && m.percentile <= settings.pctLow) reasons.push(`${m.percentile}th percentile`);
+        if (!reasons.length) continue;
+        alerts.push({
+          id: `market:${m.id}:${m.date}`,
+          type: "market",
+          severity: "warning",
+          at,
+          title: `${m.name} at an extreme`,
+          body: `${m.value} on ${m.date} · ${reasons.join(" · ")} (${m.lookback || "5y"} lookback)`
+        });
+      }
+    }
+    if (on.overdue) {
+      for (const s of input.series || []) {
+        if (s.release?.state !== "overdue") continue;
+        alerts.push({
+          id: `overdue:${s.id}:${s.release.nextReference}`,
+          type: "overdue",
+          severity: "warning",
+          at,
+          title: s.release.manual ? `${s.name}: manual update overdue` : `${s.name}: new release expected`,
+          body: `${s.release.nextReference.slice(0, 7)} data expected around ${s.release.expectedRelease}${s.release.manual ? " · update data/ism_verified.json from the official report" : " · run Refresh"}`
+        });
+      }
+    }
+    return { alerts, memory: next };
+  }
+  function dedupe(alerts, seen) {
+    const fresh = [];
+    for (const a of alerts) {
+      if (seen.has(a.id)) continue;
+      seen.add(a.id);
+      fresh.push(a);
+    }
+    return fresh;
+  }
+
+  // electron/ui/modules/alerts/center.ts
+  var KEY = "kairos.alerts.v1";
+  var MAX_HISTORY = 200;
+  var MAX_SEEN = 2e3;
+  var CHECK_MS = 5 * 6e4;
+  function load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
+      return {
+        settings: { ...DEFAULT_SETTINGS, ...raw.settings || {}, enabled: { ...DEFAULT_SETTINGS.enabled, ...raw.settings?.enabled || {} }, quietHours: { ...DEFAULT_SETTINGS.quietHours, ...raw.settings?.quietHours || {} } },
+        history: Array.isArray(raw.history) ? raw.history : [],
+        seen: Array.isArray(raw.seen) ? raw.seen : [],
+        memory: raw.memory || {}
+      };
+    } catch {
+      return { settings: { ...DEFAULT_SETTINGS }, history: [], seen: [], memory: {} };
+    }
+  }
+  var store = load();
+  var save = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ ...store, seen: store.seen.slice(-MAX_SEEN) }));
+    } catch {
+    }
+  };
+  function notifyNative(alert) {
+    if (!store.settings.native || inQuietHours(/* @__PURE__ */ new Date(), store.settings.quietHours)) return;
+    if (window.electronAPI?.notify) {
+      window.electronAPI.notify({ id: alert.id, title: alert.title, body: alert.body }).catch(() => {
+      });
+      return;
+    }
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try {
+        new Notification(alert.title, { body: alert.body });
+      } catch {
+      }
+    }
+  }
+  function gatherInput() {
+    let usd = null, gold = null;
+    try {
+      const c = computeMacroCalculations();
+      usd = { score: c.indicators.length ? c.netScore : null, stance: c.stance };
+    } catch {
+    }
+    try {
+      const g = computeGoldMonthlyBias();
+      gold = { bias: g.bias, label: g.label };
+    } catch {
+    }
+    return {
+      now: /* @__PURE__ */ new Date(),
+      events: calendarState.data?.events || [],
+      usd,
+      gold,
+      market: DATA.marketContext || [],
+      series: DATA.series || []
+    };
+  }
+  function runAlertCheck() {
+    const { alerts, memory } = evaluateAlerts(gatherInput(), store.memory, store.settings);
+    store.memory = memory;
+    const seen = new Set(store.seen);
+    const fresh = dedupe(alerts, seen);
+    store.seen = [...seen];
+    if (fresh.length) {
+      store.history = [...fresh.map((a) => ({ ...a, read: false })), ...store.history].slice(0, MAX_HISTORY);
+      fresh.slice(0, 3).forEach(notifyNative);
+    }
+    save();
+    renderAlerts();
+    return fresh;
+  }
+  function unread() {
+    return store.history.filter((a) => !a.read).length;
+  }
+  function renderAlerts() {
+    const badge = $("alerts-badge");
+    if (badge) {
+      const n = unread();
+      badge.textContent = n > 99 ? "99+" : String(n);
+      badge.hidden = !n;
+    }
+    const list = $("alerts-list");
+    if (!list) return;
+    list.innerHTML = store.history.length ? store.history.map((a) => `<li class="alert-item" data-type="${escape(a.type)}" data-severity="${escape(a.severity)}" data-read="${a.read ? "1" : "0"}">
+        <div class="alert-head"><strong>${escape(a.title)}</strong><time>${escape(new Date(a.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}</time></div>
+        <p>${escape(a.body)}</p></li>`).join("") : '<li class="alert-empty">No alerts yet. Checks run on refresh and every 5 minutes while the app is open.</li>';
+    const s = store.settings;
+    const set = (id, v) => {
+      const el = $(id);
+      if (el) el.type === "checkbox" ? el.checked = v : el.value = v;
+    };
+    Object.keys(s.enabled).forEach((k) => set(`alert-on-${k}`, s.enabled[k]));
+    set("alert-z", s.zThreshold);
+    set("alert-pct-high", s.pctHigh);
+    set("alert-pct-low", s.pctLow);
+    set("alert-native", s.native);
+    set("alert-quiet", s.quietHours.enabled);
+    set("alert-quiet-start", s.quietHours.start);
+    set("alert-quiet-end", s.quietHours.end);
+  }
+  function readSettings() {
+    const v = (id) => $(id);
+    const s = store.settings;
+    Object.keys(s.enabled).forEach((k) => {
+      if (v(`alert-on-${k}`)) s.enabled[k] = v(`alert-on-${k}`).checked;
+    });
+    const num = (id, fallback, lo, hi) => {
+      const n = Number(v(id)?.value);
+      return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+    };
+    s.zThreshold = num("alert-z", 2, 0.5, 5);
+    s.pctHigh = num("alert-pct-high", 95, 50, 100);
+    s.pctLow = num("alert-pct-low", 5, 0, 50);
+    s.native = v("alert-native")?.checked ?? true;
+    s.quietHours = { enabled: v("alert-quiet")?.checked ?? false, start: v("alert-quiet-start")?.value || "22:00", end: v("alert-quiet-end")?.value || "07:00" };
+    save();
+  }
+  function openAlerts(open = true) {
+    const panel = $("alerts-panel");
+    if (!panel) return;
+    panel.hidden = !open;
+    $("alerts-btn")?.setAttribute("aria-expanded", String(open));
+    if (open) {
+      renderAlerts();
+      setTimeout(() => {
+        store.history.forEach((a) => {
+          a.read = true;
+        });
+        save();
+        renderAlerts();
+      }, 1500);
+    }
+  }
+  function initAlerts() {
+    if (!$("alerts-btn")) return;
+    $("alerts-btn").addEventListener("click", () => openAlerts($("alerts-panel").hidden));
+    $("alerts-close")?.addEventListener("click", () => openAlerts(false));
+    $("alerts-clear")?.addEventListener("click", () => {
+      store.history = [];
+      save();
+      renderAlerts();
+    });
+    $("alerts-check")?.addEventListener("click", () => runAlertCheck());
+    $("alerts-settings")?.addEventListener("change", readSettings);
+    if (typeof Notification !== "undefined" && !window.electronAPI && Notification.permission === "default") {
+      $("alerts-native")?.addEventListener("change", () => Notification.requestPermission());
+    }
+    window.electronAPI?.onAlertClicked?.(() => openAlerts(true));
+    renderAlerts();
+    setTimeout(runAlertCheck, 4e3);
+    setInterval(runAlertCheck, CHECK_MS);
+  }
+
+  // electron/ui/modules/core/offline.ts
+  var PREFIX = "kairos.lastGood.";
+  function saveLastGood(key, data) {
+    try {
+      localStorage.setItem(PREFIX + key, JSON.stringify({ savedAt: (/* @__PURE__ */ new Date()).toISOString(), data }));
+    } catch {
+    }
+  }
+  function loadLastGood(key) {
+    try {
+      const raw = localStorage.getItem(PREFIX + key);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && parsed.savedAt ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  function withTimeout(promise, ms, message = "Request timed out.") {
+    let timer;
+    return Promise.race([
+      promise.finally(() => clearTimeout(timer)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+      })
+    ]);
+  }
+  function offlineText(savedAt, reason) {
+    const when = savedAt ? new Date(savedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "unknown time";
+    return `Offline · last updated ${when}${reason ? ` · ${reason}` : ""}`;
+  }
+
   // electron/ui/modules/workspace/workspace.ts
   var workspaceData = null;
   var pendingJournalSnapshot = "";
@@ -5394,12 +5909,12 @@ svg text { font-family: var(--font-sans); }
     $("configure-watchlist").addEventListener("click", () => switchView("workspace"));
   }
   function checkReleaseReminders() {
-    const minutes = workspaceData?.preferences.releaseAlertMinutes;
-    if (!minutes || !calendarState.data?.events || calendarState.data.stale || calendarState.data.error) return;
+    const minutes2 = workspaceData?.preferences.releaseAlertMinutes;
+    if (!minutes2 || !calendarState.data?.events || calendarState.data.stale || calendarState.data.error) return;
     if (Date.now() - Date.parse(calendarState.data.fetchedAt) > 60 * 6e4) return;
     for (const event of calendarState.data.events) {
       const remaining = Date.parse(event.date) - Date.now();
-      if (!event.timeKnown || event.impact !== "High" || remaining <= 0 || remaining > minutes * 6e4 || remindedReleases.has(event.id)) continue;
+      if (!event.timeKnown || event.impact !== "High" || remaining <= 0 || remaining > minutes2 * 6e4 || remindedReleases.has(event.id)) continue;
       remindedReleases.add(event.id);
       showToast(`${event.title} · in ${Math.ceil(remaining / 6e4)} minutes`, "info", "Release reminder");
       try {
@@ -5429,7 +5944,7 @@ svg text { font-family: var(--font-sans); }
       const analytics = window.electronAPI ? await window.electronAPI.getAnalytics() : await (await fetch("/api/analytics")).json();
       workspaceSnapshots = analytics.error ? [] : analytics.technical.events;
       const preferences = workspaceData.preferences;
-      container.innerHTML = `<section class="workspace-section"><h3>Saved watchlist</h3><form id="watchlist-form"><fieldset class="watchlist-picker"><legend>Macro indicators</legend>${DATA.series.map((s) => `<label><input type="checkbox" name="watchIndicator" value="${escape(s.id)}" ${preferences.indicators.includes(s.id) ? "checked" : ""}>${escape(s.name)}</label>`).join("")}</fieldset><div class="workspace-fields"><label>Gold chart timeframe<select id="workspace-gold-timeframe">${["5m", "15m", "1h", "4h", "1d"].map((tf) => `<option value="${tf}" ${tf === preferences.goldTimeframe ? "selected" : ""}>${tf}</option>`).join("")}</select></label><label>High-impact release reminders<select id="workspace-release-alert">${[0, 5, 15, 30, 60].map((minutes) => `<option value="${minutes}" ${minutes === preferences.releaseAlertMinutes ? "selected" : ""}>${minutes ? `${minutes} minutes before` : "Off"}</option>`).join("")}</select></label></div><p class="accuracy-note">Reminders appear inside the app while it is open, using the available calendar schedule. They pause when the schedule is stale. No background notification service is enabled.</p><button class="btn-secondary" type="submit">Save preferences</button><p id="watchlist-save-status" role="status"></p></form></section>
+      container.innerHTML = `<section class="workspace-section"><h3>Saved watchlist</h3><form id="watchlist-form"><fieldset class="watchlist-picker"><legend>Macro indicators</legend>${DATA.series.map((s) => `<label><input type="checkbox" name="watchIndicator" value="${escape(s.id)}" ${preferences.indicators.includes(s.id) ? "checked" : ""}>${escape(s.name)}</label>`).join("")}</fieldset><div class="workspace-fields"><label>Gold chart timeframe<select id="workspace-gold-timeframe">${["5m", "15m", "1h", "4h", "1d"].map((tf) => `<option value="${tf}" ${tf === preferences.goldTimeframe ? "selected" : ""}>${tf}</option>`).join("")}</select></label><label>High-impact release reminders<select id="workspace-release-alert">${[0, 5, 15, 30, 60].map((minutes2) => `<option value="${minutes2}" ${minutes2 === preferences.releaseAlertMinutes ? "selected" : ""}>${minutes2 ? `${minutes2} minutes before` : "Off"}</option>`).join("")}</select></label></div><p class="accuracy-note">Reminders appear inside the app while it is open, using the available calendar schedule. They pause when the schedule is stale. No background notification service is enabled.</p><button class="btn-secondary" type="submit">Save preferences</button><p id="watchlist-save-status" role="status"></p></form></section>
     <section class="workspace-section"><h3>New paper trade · XAU/USD</h3><p class="accuracy-note">Record a simulated decision and its outcome. Quantity is in troy ounces; prices are USD per ounce. Enter execution prices including spread/slippage, then add only costs not already reflected in those prices.</p><form id="journal-open-form"><div class="workspace-fields"><label>Direction<select id="journal-side"><option value="long">Long</option><option value="short">Short</option></select></label><label>Entry time<input id="journal-opened" type="datetime-local" step="0.001" value="${datetimeInput()}" required></label><label>Entry · USD / oz<input id="journal-entry" type="number" min="0.000001" step="any" required></label><label>Quantity · oz<input id="journal-quantity" type="number" min="0.000001" step="any" value="1" required></label><label class="workspace-wide">Decision snapshot<select id="journal-snapshot"><option value="">Manual decision · no linked analysis</option>${workspaceSnapshots.map((r) => `<option value="${escape(r.id)}" ${pendingJournalSnapshot === r.id ? "selected" : ""}>${escape(formatTimestamp(r.analyzedAt))} · ${escape(r.timeframe)} · ${escape(r.bias)}</option>`).join("")}</select></label><label class="workspace-wide">Reason for entry<textarea id="journal-notes" maxlength="2000" required placeholder="Setup, evidence, and what would invalidate it"></textarea></label></div>${analytics.error ? '<p class="accuracy-note">Saved analysis snapshots are unavailable. You can record a manual decision.</p>' : ""}<button type="submit" class="btn-secondary">Record paper entry</button><p id="journal-open-status" role="status"></p></form></section>
     <section class="workspace-section"><div class="workspace-section-heading"><h3>Paper-trading journal</h3><button id="journal-export" class="btn-secondary">Export CSV</button></div><div class="analytics-summary"><article><span>Open paper trades</span><strong>${workspaceData.summary.open}</strong></article><article><span>Closed paper trades</span><strong>${workspaceData.summary.closed}</strong></article><article><span>Recorded net result</span><strong>${number(workspaceData.summary.netPnl)} USD</strong><small>Closed manual entries only</small></article></div><div id="journal-trades"></div></section>`;
       renderJournalTrades();
@@ -5635,6 +6150,10 @@ svg text { font-family: var(--font-sans); }
         updateAllTimestamps();
         renderDailyBriefing();
         renderSourceStatus();
+        try {
+          runAlertCheck();
+        } catch {
+        }
       }
     })();
     return calendarRequest;
@@ -5880,188 +6399,6 @@ svg text { font-family: var(--font-sans); }
         $("cal-refresh-icon")?.classList.remove("spin");
       }
     });
-  }
-
-  // electron/ui/modules/gold/bias.ts
-  var GOLD_BIAS_DRIVERS = ["tips", "usd", "fedfunds", "treasury", "cpi", "core_cpi", "m2"];
-  var DIRECTION_THRESHOLD = 2;
-  var STRENGTH_MEDIUM = 2.8;
-  var STRENGTH_STRONG = 4;
-  var FREEZE_MIN_STRENGTH = "medium";
-  function strengthRank(strength) {
-    return { weak: 1, medium: 2, strong: 3 }[strength] || 0;
-  }
-  function shouldFreezeBias(bias) {
-    if (!bias || !["bullish", "bearish"].includes(bias.bias) || bias.net === null) return false;
-    return strengthRank(bias.strength) >= strengthRank(FREEZE_MIN_STRENGTH);
-  }
-  function scoreGoldDrivers(readings, changes = {}) {
-    const hasTips = readings.tips !== null && readings.tips !== void 0;
-    const hasUsd = readings.usd !== null && readings.usd !== void 0;
-    const specs = [
-      { id: "tips", name: "10Y TIPS real yield", weight: 0.4, level: (v) => clamp((0.5 - v) * 1.2), change: (d) => clamp(-d * 10) },
-      { id: "fedfunds", name: "Fed Funds", weight: 0.25, level: (v) => clamp((2.25 - v) * 0.8), change: (d) => clamp(-d * 8) },
-      { id: "treasury", name: "10-year Treasury", weight: hasTips ? 0.15 : 0.22, level: (v) => clamp((2.5 - v) * 0.8), change: (d) => clamp(-d * 5) },
-      { id: "usd", name: "Broad USD index", weight: 0.12, level: (v) => clamp((120 - v) / 8), change: (d) => clamp(-d * 1.5) },
-      { id: "m2", name: "M2 growth", weight: 0.08, level: (v) => clamp((v - 4.5) * 0.8), change: (d) => clamp(d * 1.5) },
-      { id: "cpi", name: "CPI", weight: hasTips || hasUsd ? 0 : 0.08, level: (v) => clamp((v - 2) * 0.8), change: (d) => clamp(d * 1.5) },
-      { id: "core_cpi", name: "Core CPI", weight: hasTips || hasUsd ? 0 : 0.08, level: (v) => clamp((v - 2) * 0.8), change: (d) => clamp(d * 1.5) }
-    ];
-    const items = specs.filter((s) => s.weight > 0 && readings[s.id] !== null && readings[s.id] !== void 0).map((s) => {
-      const level = s.level(readings[s.id]);
-      const delta = changes[s.id];
-      const score = delta === null || delta === void 0 ? level : 0.2 * level + 0.8 * s.change(delta);
-      return { id: s.id, name: s.name, value: readings[s.id], change: delta ?? null, score, weight: s.weight };
-    });
-    if (!items.length) return { items: [], net: null };
-    const weightSum = items.reduce((sum, item) => sum + item.weight, 0);
-    let net = items.reduce((sum, item) => sum + item.score * (item.weight / weightSum), 0);
-    const tipsItem = items.find((i) => i.id === "tips" && i.change !== null && i.change !== void 0);
-    const aux = items.filter((i) => ["fedfunds", "treasury", "usd"].includes(i.id));
-    if (tipsItem && aux.length) {
-      const tipsSign = tipsItem.score > 0.15 ? 1 : tipsItem.score < -0.15 ? -1 : 0;
-      const auxNet = aux.reduce((sum, i) => sum + i.score * i.weight, 0);
-      const auxSign = auxNet > 0.15 ? 1 : auxNet < -0.15 ? -1 : 0;
-      if (tipsSign && auxSign && tipsSign === auxSign) net *= 1.15;
-      else if (tipsSign && auxSign && tipsSign !== auxSign) net *= 0.7;
-    }
-    return { items, net: Math.round(net * 10) / 10 };
-  }
-  function strengthFor(net) {
-    if (net === null || Math.abs(net) < DIRECTION_THRESHOLD) return null;
-    const magnitude = Math.abs(net);
-    if (magnitude >= STRENGTH_STRONG) return "strong";
-    if (magnitude >= STRENGTH_MEDIUM) return "medium";
-    return "weak";
-  }
-  function classifyGoldBias(net) {
-    if (net === null) {
-      return { bias: "unavailable", label: "UNAVAILABLE", strength: null, pill: "bg-neutral", desc: "Need real yields, USD, rates, inflation, or liquidity readings at this cutoff." };
-    }
-    const strength = strengthFor(net);
-    if (net >= DIRECTION_THRESHOLD) {
-      const prefix = strength === "weak" ? "WEAK " : strength === "strong" ? "STRONG " : "";
-      return { bias: "bullish", label: `${prefix}BULLISH`, strength, pill: "bg-bullish", desc: "Falling real yields / softer rates and a softer dollar favor gold vs USD this month." };
-    }
-    if (net <= -DIRECTION_THRESHOLD) {
-      const prefix = strength === "weak" ? "WEAK " : strength === "strong" ? "STRONG " : "";
-      return { bias: "bearish", label: `${prefix}BEARISH`, strength, pill: "bg-bearish", desc: "Rising real yields / firmer rates or a firmer dollar weigh on gold vs USD this month." };
-    }
-    return { bias: "choppy", label: "CHOPPY", strength: null, pill: "bg-neutral", desc: "Driver changes are mixed or small; no medium-conviction monthly tilt." };
-  }
-  function goldBiasReason(items) {
-    if (!items.length) return "No scored drivers available.";
-    const ranked = [...items].sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).slice(0, 2);
-    return ranked.map((item) => {
-      const tilt = item.score > 0.5 ? "supports gold" : item.score < -0.5 ? "pressures gold" : "is near neutral";
-      const move = item.change === null || item.change === void 0 ? "" : ` · Δ ${item.change >= 0 ? "+" : ""}${number(item.change, 2)}`;
-      return `${item.name} ${tilt} (${item.score >= 0 ? "+" : ""}${number(item.score, 1)}${move})`;
-    }).join("; ") + ".";
-  }
-  function currentCalendarMonth() {
-    const d = /* @__PURE__ */ new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  }
-  function shiftMonth(month, delta) {
-    const year = Number(month.slice(0, 4));
-    const mon = Number(month.slice(5, 7));
-    const index = year * 12 + mon - 1 + delta;
-    const y = Math.floor(index / 12);
-    const m = index % 12 + 1;
-    return `${y}-${String(m).padStart(2, "0")}`;
-  }
-  function vintageCutoff(month) {
-    return shiftMonth(month, -1);
-  }
-  function pairAtVintage(id, vintage) {
-    const s = DATA.series.find((x) => x.id === id);
-    if (!s) return { curr: null, prev: null };
-    const pts = s.points.filter((p) => p[0].slice(0, 7) <= vintage);
-    if (!pts.length) return { curr: null, prev: null };
-    return { curr: pts[pts.length - 1][1], prev: pts.length > 1 ? pts[pts.length - 2][1] : null };
-  }
-  function tipsBenchmark() {
-    const fb = DATA.foreignBenchmarks && DATA.foreignBenchmarks.tips10y;
-    if (!fb || !Number.isFinite(fb.value)) return null;
-    return { value: fb.value, date: fb.date || null, status: fb.status || "benchmark" };
-  }
-  function computeGoldMonthlyBias() {
-    const targetMonth = currentCalendarMonth();
-    const vintage = vintageCutoff(targetMonth);
-    const observedReadings = {};
-    const changes = {};
-    GOLD_BIAS_DRIVERS.forEach((id) => {
-      const pair = pairAtVintage(id, vintage);
-      observedReadings[id] = pair.curr;
-      changes[id] = pair.curr !== null && pair.prev !== null ? pair.curr - pair.prev : null;
-    });
-    if (observedReadings.tips === null) {
-      const tip = tipsBenchmark();
-      if (tip) observedReadings.tips = tip.value;
-    }
-    if (observedReadings.fedfunds !== null) {
-      observedReadings.fedfunds = observedReadings.fedfunds + state.exoSpreadShift / 100;
-    }
-    const forecast = service.forecast;
-    let readings = observedReadings;
-    let source = "observed";
-    let generatedAt = null;
-    if (forecast && Array.isArray(forecast.predictions)) {
-      const byId = Object.fromEntries(forecast.predictions.map((p) => [p.id, p]));
-      const predictedReadings = {};
-      let used = 0;
-      GOLD_BIAS_DRIVERS.forEach((id) => {
-        const p = byId[id];
-        if (!p || typeof p.estimate !== "number") {
-          predictedReadings[id] = observedReadings[id];
-          return;
-        }
-        predictedReadings[id] = id === "fedfunds" ? p.estimate + state.exoSpreadShift / 100 : p.estimate;
-        used += 1;
-      });
-      if (used) {
-        readings = predictedReadings;
-        source = "forecast";
-        generatedAt = forecast.generatedAt;
-      }
-    }
-    const scores = scoreGoldDrivers(readings, changes);
-    const bias = classifyGoldBias(scores.net);
-    return {
-      ...bias,
-      ...scores,
-      month: targetMonth,
-      vintage,
-      source,
-      generatedAt,
-      freezeEligible: shouldFreezeBias({ ...bias, ...scores })
-    };
-  }
-  async function freezeGoldBiasSnapshot(bias) {
-    if (!shouldFreezeBias(bias)) return;
-    const payload = {
-      month: bias.month,
-      bias: bias.bias,
-      label: bias.label,
-      net: bias.net,
-      strength: bias.strength,
-      vintage: bias.vintage,
-      source: bias.source,
-      frozenAt: (/* @__PURE__ */ new Date()).toISOString(),
-      items: bias.items.map((item) => ({ id: item.id, name: item.name, value: item.value, change: item.change, score: item.score }))
-    };
-    try {
-      if (window.electronAPI?.freezeGoldBias) {
-        await window.electronAPI.freezeGoldBias(payload);
-      } else if (service.connected && service.csrf) {
-        await fetch("/api/gold-bias/freeze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Macro-Token": service.csrf },
-          body: JSON.stringify(payload)
-        });
-      }
-    } catch (e) {
-    }
   }
 
   // electron/ui/modules/gold/relative-value.ts
@@ -7243,6 +7580,7 @@ svg text { font-family: var(--font-sans); }
   void connectService();
   void loadWorkspace();
   updateAllTimestamps();
+  initAlerts();
   var link = deepLink();
   if (link && document.getElementById(`view-${link.view}`)) {
     switchView(link.view);
@@ -7257,7 +7595,8 @@ svg text { font-family: var(--font-sans); }
     switchView,
     showToast,
     calendarSurprise,
-    scoreContribution
+    scoreContribution,
+    runAlertCheck
   };
 })();
 </script>
