@@ -18,6 +18,7 @@ import { initWorldClocks } from './modules/shell/clocks';
 import { initNavigation, initShortcuts, registerViews, switchView } from './modules/shell/navigation';
 import { initDetails } from './modules/shell/details';
 import { initAlerts, runAlertCheck } from './modules/alerts/center';
+import { initEventDay, openEventDay, renderNextEventCard } from './modules/calendar/event-day';
 import { deepLink, initTabs, onTabChange, selectTab } from './modules/shell/tabs';
 import { initTheme, setTheme } from './modules/shell/theme';
 import { updateAllTimestamps } from './modules/shell/timestamps';
@@ -63,6 +64,8 @@ void connectService();
 void loadWorkspace();
 updateAllTimestamps();
 initAlerts();
+initEventDay();
+renderNextEventCard();
 
 // Deep links: #<view> or #<view>/<tab>, e.g. #cockpit/scorecard.
 const link = deepLink();
@@ -75,5 +78,5 @@ if (link && document.getElementById(`view-${link.view}`)) {
 window.showToast = showToast;
 window.quantraTerminal = {
   state, summary, computeMacroCalculations, setTheme, switchView, showToast,
-  calendarSurprise, scoreContribution, runAlertCheck
+  calendarSurprise, scoreContribution, runAlertCheck, openEventDay
 };

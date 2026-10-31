@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { renderAccuracy } from './accuracy';
 import { fetchCalendar } from './feed';
+import { eventKind } from './event-day';
 import { getSavedEventResearch, hasSavedEventResearch, updateResearchCell } from './research';
 import { activeEventResearch, calendarState, eventResearchCache } from './state';
 import { calendarSurprise } from './surprise';
@@ -138,6 +139,7 @@ async function renderCalendar(refresh = false) {
         </td>
         <td class="cal-cell-event">
           <a href="${escape(ev.sourceUrl)}" target="_blank" class="cal-event-title">${escape(ev.title)}</a>
+          ${ev.currency === 'USD' && ev.impact === 'High' && eventKind(ev.title) ? `<button type="button" class="ed-open" data-event-day="${escape(ev.id)}">Event-day view</button>` : ''}
           <div class="cal-event-meta">
             <span class="cal-currency-tag">${escape(ev.currency || 'USD')}</span>
           </div>

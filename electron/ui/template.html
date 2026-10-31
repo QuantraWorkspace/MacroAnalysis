@@ -201,6 +201,7 @@
         </div>
       </div>
 
+      <section data-tab="summary" class="panel next-event-panel" aria-label="Next big event"><div class="ta-panel-heading"><h3>Next big event</h3><span>USD high impact</span></div><div id="next-event-content"></div></section>
       <section data-tab="summary" class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
       <section data-tab="market" class="panel market-context-panel" aria-label="Market context"><div class="ta-panel-heading"><h3>Market context</h3><span>Free FRED · no key</span></div><div id="market-context-content"></div></section>
       <section data-tab="watchlist" class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
@@ -636,6 +637,13 @@
       </form>
     </details>
   </aside>
+  <!-- Event-day view -->
+  <div class="modal-backdrop" id="event-day-modal" aria-hidden="true">
+    <div class="modal-card modal-card-analysis event-day-card" role="dialog" aria-modal="true" aria-labelledby="event-day-title">
+      <header class="ed-head"><h2 id="event-day-title">Event</h2><button id="close-event-day" class="btn-icon" aria-label="Close event-day view">✕</button></header>
+      <div id="event-day-body" class="ed-body"></div>
+    </div>
+  </div>
   <!-- Keyboard Shortcuts Modal Dialog -->
   <div class="modal-backdrop" id="shortcuts-modal">
     <div class="modal-card">
