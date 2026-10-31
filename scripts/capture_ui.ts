@@ -18,7 +18,7 @@ const { app, wait, openWindow, run } = require('./ui_harness.js');
 
 const [outDir, label] = process.argv.slice(-2);
 const VIEWS = ['calendar', 'cockpit', 'exogenous', 'observatory', 'technical', 'accuracy', 'workspace'];
-const SIZES = [[1440, 900], [1100, 800], [820, 800]];
+const SIZES: number[][] = process.env.CAPTURE_SIZES ? JSON.parse(process.env.CAPTURE_SIZES) : [[1440, 900], [1100, 800], [820, 800]];
 
 app.whenReady().then(async () => {
   fs.mkdirSync(outDir, { recursive: true });
