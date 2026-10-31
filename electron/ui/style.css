@@ -2676,3 +2676,23 @@ svg text { font-family: var(--font-sans); }
 .view-section[data-tabs] .cockpit-grid { display: block; margin-bottom: 0; }
 .view-section[data-tabs] [data-tab] + [data-tab] { margin-top: 0; }
 .view-section[data-tabs] .kpi-grid { margin-bottom: var(--space-3); }
+
+/* Market context (modules/overview/market.ts) */
+.market-context-panel #market-context-content { padding: var(--space-2) var(--space-3) var(--space-3); }
+.mc-intro { color: var(--text-secondary); font-size: 15px; margin: 0 0 var(--space-2); }
+.mc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+@media (max-width: 1300px) { .mc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mc-card { display: flex; flex-direction: column; gap: 6px; padding: var(--space-2); border: 1px solid var(--border-card); border-radius: 10px; background: var(--bg-inset); }
+.mc-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.mc-name { font-weight: 650; color: var(--text-highlight); font-size: 15px; }
+.mc-tone { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.mc-value { font: 700 28px/1.1 var(--font-mono); color: var(--text-highlight); }
+.mc-value small { font-size: 15px; color: var(--text-muted); margin-left: 2px; }
+.mc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0 0; }
+.mc-stats dt { font-size: 12px; color: var(--text-muted); }
+.mc-stats dd { margin: 0; font: 600 14px/1.3 var(--font-mono); color: var(--text-main); }
+.mc-stats dd[data-dir="1"] { color: var(--accent-cyan); }
+.mc-stats dd[data-dir="-1"] { color: var(--neutral); }
+.mc-meta, .mc-gold, .mc-error { margin: 0; font-size: 13px; color: var(--text-muted); line-height: 1.45; }
+.mc-gold { color: var(--text-secondary); }
+.mc-link { font-size: 13px; margin-top: auto; }

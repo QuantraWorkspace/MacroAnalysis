@@ -127,7 +127,7 @@
     <!-- ====================================================================
          VIEW 1: TRADER COCKPIT
          ==================================================================== -->
-    <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit" data-tabs="summary:Summary,regime:Regime,scorecard:USD scorecard,playbook:Playbook,watchlist:Watchlist,sources:Data sources">
+    <section id="view-cockpit" class="view-section" aria-label="Trader Cockpit" data-tabs="summary:Summary,market:Market context,regime:Regime,scorecard:USD scorecard,playbook:Playbook,watchlist:Watchlist,sources:Data sources">
       <!-- Cockpit Header & Updated Status -->
       <div class="section-top-bar">
         <div class="page-intro">
@@ -198,6 +198,7 @@
       </div>
 
       <section data-tab="summary" class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
+      <section data-tab="market" class="panel market-context-panel" aria-label="Market context"><div class="ta-panel-heading"><h3>Market context</h3><span>Free FRED · no key</span></div><div id="market-context-content"></div></section>
       <section data-tab="watchlist" class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
       <!-- Cockpit Main Split Grid -->
       <div class="cockpit-grid">

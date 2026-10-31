@@ -6,6 +6,7 @@ import { sourceBadge, sourceHealth } from '../core/sources';
 import { state } from '../core/state';
 import { computeMacroCalculations, deltaLabel, scoreContribution, scoreRules, scoreWeights, summary } from '../macro/calculations';
 import { renderDailyBriefing } from './briefing';
+import { renderMarketContext } from './market';
 import { biasLabel, playbookFor, renderPlaybooks } from './playbooks';
 import { renderQuadrantChart } from './regime';
 import { switchView } from '../shell/navigation';
@@ -57,6 +58,7 @@ function renderCockpit() {
 
   // 4. Render Playbooks
   renderPlaybooks(state.playbookRegime === 'actual' ? calc.regimeId : state.playbookRegime);
+  renderMarketContext();
   renderDailyBriefing();
 }
 
