@@ -1,5 +1,7 @@
 // Pure alert rules: no DOM, no storage. Tested by scripts/verify_alerts.ts.
-export type AlertType = 'release' | 'usdScore' | 'goldBias' | 'market' | 'overdue';
+import { daysUntil } from '../fx/pairs';
+
+export type AlertType = 'release' | 'usdScore' | 'goldBias' | 'market' | 'overdue' | 'cbMeeting' | 'pairFlip';
 
 export interface Alert { id: string; type: AlertType; title: string; body: string; severity: 'info' | 'warning'; at: string; }
 
@@ -9,13 +11,14 @@ export interface AlertSettings {
   pctHigh: number;
   pctLow: number;
   releaseWindowHours: number;
+  cbMeetingDays: number;
   native: boolean;
   quietHours: { enabled: boolean; start: string; end: string };
 }
 
 export const DEFAULT_SETTINGS: AlertSettings = {
-  enabled: { release: true, usdScore: true, goldBias: true, market: true, overdue: true },
-  zThreshold: 2, pctHigh: 95, pctLow: 5, releaseWindowHours: 6, native: true,
+  enabled: { release: true, usdScore: true, goldBias: true, market: true, overdue: true, cbMeeting: true, pairFlip: true },
+  zThreshold: 2, pctHigh: 95, pctLow: 5, releaseWindowHours: 6, cbMeetingDays: 2, native: true,
   quietHours: { enabled: false, start: '22:00', end: '07:00' },
 };
 
@@ -26,9 +29,11 @@ export interface AlertInput {
   gold?: { bias: string | null; label?: string | null } | null;
   market?: any[];
   series?: any[];
+  pairs?: { pair: string; score: number | null }[];
+  banks?: { bank: string; currency: string; nextMeeting: string | null }[];
 }
 
-export interface AlertMemory { usdStance?: string | null; usdSign?: number | null; goldBias?: string | null; }
+export interface AlertMemory { usdStance?: string | null; usdSign?: number | null; goldBias?: string | null; pairSigns?: Record<string, number>; }
 
 function minutes(hhmm: string) {
   const [h, m] = String(hhmm || '0:0').split(':').map(Number);
@@ -101,6 +106,30 @@ export function evaluateAlerts(input: AlertInput, memory: AlertMemory, settings:
         title: s.release.manual ? `${s.name}: manual update overdue` : `${s.name}: new release expected`,
         body: `${s.release.nextReference.slice(0, 7)} data expected around ${s.release.expectedRelease}${s.release.manual ? ' · update data/ism_verified.json from the official report' : ' · run Refresh'}` });
     }
+  }
+  if (on.cbMeeting) {
+    for (const b of input.banks || []) {
+      if (!b.nextMeeting) continue;
+      const days = daysUntil(b.nextMeeting, input.now);
+      if (days < 0 || days > (settings.cbMeetingDays ?? 2)) continue;
+      alerts.push({ id: `cb:${b.bank}:${b.nextMeeting}`, type: 'cbMeeting', severity: 'info', at,
+        title: `${b.bank} decision ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}`,
+        body: `${b.bank} (${b.currency}) policy decision on ${b.nextMeeting} · from the official calendar` });
+    }
+  }
+  if (input.pairs) {
+    const signs: Record<string, number> = { ...(memory.pairSigns || {}) };
+    for (const p of input.pairs) {
+      const s = sign(p.score);
+      if (s == null || s === 0) continue;
+      const before = memory.pairSigns?.[p.pair];
+      if (on.pairFlip && before != null && before !== s) {
+        alerts.push({ id: `pair:${p.pair}:${s}:${at.slice(0, 10)}`, type: 'pairFlip', severity: 'warning', at,
+          title: `${p.pair} macro score flipped`, body: `Now ${s > 0 ? p.pair.slice(0, 3) : p.pair.slice(3)} favoured · score ${p.score! > 0 ? '+' : ''}${p.score!.toFixed(1)}` });
+      }
+      signs[p.pair] = s;
+    }
+    next.pairSigns = signs;
   }
   return { alerts, memory: next };
 }
