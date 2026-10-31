@@ -16,6 +16,7 @@ import { computeMacroCalculations, scoreContribution, summary } from './modules/
 import { initCockpitControls, renderCockpit } from './modules/overview/cockpit';
 import { initWorldClocks } from './modules/shell/clocks';
 import { initNavigation, initShortcuts, registerViews, switchView } from './modules/shell/navigation';
+import { initDetails } from './modules/shell/details';
 import { initTheme, setTheme } from './modules/shell/theme';
 import { updateAllTimestamps } from './modules/shell/timestamps';
 import { initWorkspace, loadWorkspace, renderWorkspace } from './modules/workspace/workspace';
@@ -37,6 +38,7 @@ initAnalysisModal();
 initResearch({ refreshAccuracy: renderAccuracy, renderPending: renderCalendar });
 initCalendarPolling(() => { void renderCalendar(true); });
 initTheme();
+initDetails();
 initNavigation();
 initTechnicalAnalysis();
 initCockpitControls();
