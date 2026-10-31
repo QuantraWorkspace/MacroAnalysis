@@ -63,6 +63,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(calendar())
             except ValueError as error:
                 return self.reply({'error': str(error)}, 503)
+        if path=='/api/event-reactions':
+            import subprocess, sys as _sys
+            try:
+                out=subprocess.run([_sys.executable,str(Path(__file__).with_name('event_reaction.py'))],capture_output=True,timeout=60,text=True).stdout
+                return self.reply(json.loads(out))
+            except (subprocess.TimeoutExpired, ValueError, OSError):
+                return self.reply({'error':'Event reaction data is unavailable or timed out.'}, 503)
         if path=='/api/event-research':
             from economic_calendar import saved_report
             event_id=parse_qs(urlsplit(self.path).query).get('eventId',[''])[0]
