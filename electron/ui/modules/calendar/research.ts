@@ -153,13 +153,13 @@ async function analyzeEvent(eventId) {
   const isPast = ev ? (ev.timeKnown ? (new Date(ev.date).getTime() <= Date.now()) : (ev.dateET ? ev.dateET < new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()) : false)) : false;
 
   if (predCell) {
-    predCell.innerHTML = `<span style="color: var(--accent-cyan); font-size: 10px; font-family: var(--font-mono);"><i data-lucide="refresh-cw" class="spin" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 3px;"></i> ${isPast ? 'Researching release...' : 'Estimating...'}</span>`;
+    predCell.innerHTML = `<span style="color: var(--accent-cyan); font-size: 12px; font-family: var(--font-mono);"><i data-lucide="refresh-cw" class="spin" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 3px;"></i> ${isPast ? 'Researching release...' : 'Estimating...'}</span>`;
   }
   if (goldCell) {
-    goldCell.innerHTML = '<span style="color: var(--text-muted); font-size: 10px; font-family: var(--font-mono);"><i data-lucide="refresh-cw" class="spin" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 3px;"></i> Forecasting...</span>';
+    goldCell.innerHTML = '<span style="color: var(--text-muted); font-size: 12px; font-family: var(--font-mono);"><i data-lucide="refresh-cw" class="spin" style="width: 10px; height: 10px; vertical-align: middle; margin-right: 3px;"></i> Forecasting...</span>';
   }
   if (cell) {
-    cell.innerHTML = `<span style="color: var(--text-muted); font-size: 11px;"><i data-lucide="refresh-cw" class="spin" style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i> ${isPast ? 'Forensic error analysis...' : 'Analyzing with Intelligent Engine...'}</span>`;
+    cell.innerHTML = `<span style="color: var(--text-muted); font-size: 13px;"><i data-lucide="refresh-cw" class="spin" style="width: 12px; height: 12px; vertical-align: middle; margin-right: 4px;"></i> ${isPast ? 'Forensic error analysis...' : 'Analyzing with Intelligent Engine...'}</span>`;
   }
   if (typeof lucide !== 'undefined') {
     try { lucide.createIcons(); } catch(e) {}
@@ -173,12 +173,12 @@ async function analyzeEvent(eventId) {
     researchCallbacks.refreshAccuracy();
     showToast(isPast ? 'Post-release error analysis completed' : 'Intelligent analysis completed', 'success', 'Intelligent Engine');
   } catch (err) {
-    if (cell) cell.innerHTML = `<span style="color: var(--bearish); font-size: 10px;">Error: ${escape(err.message)}</span>`;
-    if (predCell) predCell.innerHTML = '<span style="color: var(--bearish); font-family: var(--font-mono); font-size: 11px;">—</span>';
-    if (goldCell) goldCell.innerHTML = '<span style="color: var(--bearish); font-family: var(--font-mono); font-size: 11px;">—</span>';
+    if (cell) cell.innerHTML = `<span style="color: var(--bearish); font-size: 12px;">Error: ${escape(err.message)}</span>`;
+    if (predCell) predCell.innerHTML = '<span style="color: var(--bearish); font-family: var(--font-mono); font-size: 13px;">—</span>';
+    if (goldCell) goldCell.innerHTML = '<span style="color: var(--bearish); font-family: var(--font-mono); font-size: 13px;">—</span>';
     setTimeout(() => {
       if (cell) {
-        cell.innerHTML = `<button class="btn-secondary" onclick="window.analyzeEvent('${eventId}')" style="font-size: 10px; padding: 4px 8px;"><i data-lucide="${isPast ? 'help-circle' : 'sparkles'}" style="width: 11px; height: 11px; vertical-align: middle;"></i> Retry</button>`;
+        cell.innerHTML = `<button class="btn-secondary" onclick="window.analyzeEvent('${eventId}')" style="font-size: 12px; padding: 4px 8px;"><i data-lucide="${isPast ? 'help-circle' : 'sparkles'}" style="width: 11px; height: 11px; vertical-align: middle;"></i> Retry</button>`;
         if (typeof lucide !== 'undefined') {
           try { lucide.createIcons({ root: cell }); } catch(e) {}
         }

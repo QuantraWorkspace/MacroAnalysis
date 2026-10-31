@@ -133,18 +133,18 @@ function initTechnicalAnalysis() {
     let svg = '<defs><clipPath id="ta-plot-clip"><rect x="20" y="32" width="975" height="366"/></clipPath></defs>';
     for (let i = 0; i <= 5; i++) {
       const price = low - pad + shift + (high - low + pad * 2) * i / 5;
-      svg += `<line x1="${left}" x2="${width-right}" y1="${y(price)}" y2="${y(price)}" stroke="var(--border)"/><text x="${width-right+8}" y="${y(price)+4}" fill="var(--text-muted)" font-size="11">${number(price)}</text>`;
+      svg += `<line x1="${left}" x2="${width-right}" y1="${y(price)}" y2="${y(price)}" stroke="var(--border)"/><text x="${width-right+8}" y="${y(price)+4}" fill="var(--text-muted)" font-size="13">${number(price)}</text>`;
     }
     svg += '<g clip-path="url(#ta-plot-clip)">';
     for (const [i, z] of zones.entries()) {
       const color = ['support','demand'].includes(z.type) ? 'var(--bullish)' : ['resistance','supply'].includes(z.type) ? 'var(--bearish)' : 'var(--accent-cyan)';
-      svg += `<g><title>${escape(z.label)}: ${number(z.low)}–${number(z.high)}. ${escape(z.reason)}</title><rect x="${left}" y="${y(z.high)}" width="${width-left-right}" height="${Math.max(2,y(z.low)-y(z.high))}" fill="${color}" fill-opacity="0.12" stroke="${color}" stroke-dasharray="4 3"/><text x="${left+6}" y="${top+12+i*15}" fill="${color}" font-size="11">${i+1}. ${escape(z.label)} · ${number(z.low)}–${number(z.high)}</text></g>`;
+      svg += `<g><title>${escape(z.label)}: ${number(z.low)}–${number(z.high)}. ${escape(z.reason)}</title><rect x="${left}" y="${y(z.high)}" width="${width-left-right}" height="${Math.max(2,y(z.low)-y(z.high))}" fill="${color}" fill-opacity="0.12" stroke="${color}" stroke-dasharray="4 3"/><text x="${left+6}" y="${top+12+i*15}" fill="${color}" font-size="13">${i+1}. ${escape(z.label)} · ${number(z.low)}–${number(z.high)}</text></g>`;
     }
     shown.forEach((c,i) => {
       const x = left + step * (i + 0.5), color = c.close >= c.open ? 'var(--bullish)' : 'var(--bearish)';
       svg += `<g><title>${escape(c.time)} · O ${c.open} H ${c.high} L ${c.low} C ${c.close}</title><line x1="${x}" x2="${x}" y1="${y(c.high)}" y2="${y(c.low)}" stroke="${color}"/><rect x="${x-step*0.3}" y="${y(Math.max(c.open,c.close))}" width="${Math.max(1,step*0.6)}" height="${Math.max(1,Math.abs(y(c.open)-y(c.close)))}" fill="${color}"/></g>`;
     });
-    svg += `</g><text x="${left}" y="${height-12}" fill="var(--text-muted)" font-size="11">${escape(shown[0].time)} UTC</text><text x="${width-right}" y="${height-12}" text-anchor="end" fill="var(--text-muted)" font-size="11">${escape(shown[shown.length-1].time)} · USD / oz</text>`;
+    svg += `</g><text x="${left}" y="${height-12}" fill="var(--text-muted)" font-size="13">${escape(shown[0].time)} UTC</text><text x="${width-right}" y="${height-12}" text-anchor="end" fill="var(--text-muted)" font-size="13">${escape(shown[shown.length-1].time)} · USD / oz</text>`;
     $('ta-chart').innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gold candles with AI points of interest">${svg}</svg>`;
   }
   function clearAnalysis() {
