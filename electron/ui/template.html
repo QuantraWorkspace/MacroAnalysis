@@ -112,7 +112,7 @@
           <div class="ta-panel-heading"><h3>Gold chart</h3><span>Drag to move · Scroll to zoom</span></div>
           <div class="ta-chart-controls" aria-label="Chart controls"><button id="ta-zoom-in" class="btn-ghost" aria-label="Zoom in">+</button><button id="ta-zoom-out" class="btn-ghost" aria-label="Zoom out">−</button><button id="ta-reset-chart" class="btn-ghost">Reset view</button></div>
           <div id="ta-chart" class="ta-chart" tabindex="0" aria-label="Gold chart. Drag to move, scroll to zoom. Arrow keys move through candles; plus and minus zoom; Home resets."><div class="ta-empty"><span class="ta-empty-symbol" aria-hidden="true">⌁</span><strong>Your gold chart starts here</strong><span>Live market data connects automatically.</span></div></div>
-          <div class="ta-feed-strip"><span id="ta-feed-badge" class="ta-feed-badge" data-state="offline">Connecting</span><p id="ta-feed-status" role="status">Loading gold candles automatically…</p></div>
+          <div class="ta-feed-strip"><span id="ta-feed-badge" class="ta-feed-badge" data-state="offline">Connecting</span><p id="ta-feed-status" role="status">Loading gold candles automatically…</p><button type="button" id="ta-retry" class="btn-secondary feed-retry" hidden>Retry now</button></div>
         </div>
         <aside class="ta-insights-panel" aria-label="AI insights">
           <div class="ta-panel-heading"><h3>AI insights</h3><span>Intelligent Engine</span></div>
@@ -499,6 +499,7 @@
         </div>
       </div>
       <div id="calendar-source-status" class="data-source-strip" role="status"></div>
+      <div id="calendar-offline" class="offline-banner" role="alert" hidden><span id="calendar-offline-text"></span><button type="button" id="calendar-retry" class="btn-secondary">Retry now</button></div>
 
 
 

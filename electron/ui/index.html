@@ -2703,6 +2703,13 @@ svg text { font-family: var(--font-sans); }
 .mc-meta, .mc-gold, .mc-error { margin: 0; font-size: 13px; color: var(--text-muted); line-height: 1.45; }
 .mc-gold { color: var(--text-secondary); }
 .mc-link { font-size: 13px; margin-top: auto; }
+
+/* Offline last-good banners */
+.offline-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 12px 16px; border: 1px solid var(--neutral-border); border-radius: 10px; background: var(--neutral-bg); color: var(--text-highlight); font-size: 15px; }
+.offline-banner[hidden] { display: none; }
+.feed-retry { margin-left: auto; }
+.feed-retry[hidden] { display: none; }
+.ta-feed-badge[data-state="offline"] { color: var(--neutral); border-color: var(--neutral-border); background: var(--neutral-bg); }
 </style>
 </head>
 <body>
@@ -2810,7 +2817,7 @@ svg text { font-family: var(--font-sans); }
           <div class="ta-panel-heading"><h3>Gold chart</h3><span>Drag to move · Scroll to zoom</span></div>
           <div class="ta-chart-controls" aria-label="Chart controls"><button id="ta-zoom-in" class="btn-ghost" aria-label="Zoom in">+</button><button id="ta-zoom-out" class="btn-ghost" aria-label="Zoom out">−</button><button id="ta-reset-chart" class="btn-ghost">Reset view</button></div>
           <div id="ta-chart" class="ta-chart" tabindex="0" aria-label="Gold chart. Drag to move, scroll to zoom. Arrow keys move through candles; plus and minus zoom; Home resets."><div class="ta-empty"><span class="ta-empty-symbol" aria-hidden="true">⌁</span><strong>Your gold chart starts here</strong><span>Live market data connects automatically.</span></div></div>
-          <div class="ta-feed-strip"><span id="ta-feed-badge" class="ta-feed-badge" data-state="offline">Connecting</span><p id="ta-feed-status" role="status">Loading gold candles automatically…</p></div>
+          <div class="ta-feed-strip"><span id="ta-feed-badge" class="ta-feed-badge" data-state="offline">Connecting</span><p id="ta-feed-status" role="status">Loading gold candles automatically…</p><button type="button" id="ta-retry" class="btn-secondary feed-retry" hidden>Retry now</button></div>
         </div>
         <aside class="ta-insights-panel" aria-label="AI insights">
           <div class="ta-panel-heading"><h3>AI insights</h3><span>Intelligent Engine</span></div>
@@ -3197,6 +3204,7 @@ svg text { font-family: var(--font-sans); }
         </div>
       </div>
       <div id="calendar-source-status" class="data-source-strip" role="status"></div>
+      <div id="calendar-offline" class="offline-banner" role="alert" hidden><span id="calendar-offline-text"></span><button type="button" id="calendar-retry" class="btn-secondary">Retry now</button></div>
 
 
 
@@ -4239,7 +4247,7 @@ svg text { font-family: var(--font-sans); }
     busy: false,
     forecast: null
   };
-  var terminalInsights = { gold: null, technical: null };
+  var terminalInsights = { gold: null, technical: null, goldError: "" };
 
   // electron/ui/modules/calendar/analysis-modal.ts
   var activeAnalysisEventId = null;
@@ -5009,6 +5017,37 @@ svg text { font-family: var(--font-sans); }
     }
   }
 
+  // electron/ui/modules/core/offline.ts
+  var PREFIX = "kairos.lastGood.";
+  function saveLastGood(key, data) {
+    try {
+      localStorage.setItem(PREFIX + key, JSON.stringify({ savedAt: (/* @__PURE__ */ new Date()).toISOString(), data }));
+    } catch {
+    }
+  }
+  function loadLastGood(key) {
+    try {
+      const raw = localStorage.getItem(PREFIX + key);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && parsed.savedAt ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  function withTimeout(promise, ms, message = "Request timed out.") {
+    let timer;
+    return Promise.race([
+      promise.finally(() => clearTimeout(timer)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+      })
+    ]);
+  }
+  function offlineText(savedAt, reason) {
+    const when = savedAt ? new Date(savedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "unknown time";
+    return `Offline · last updated ${when}${reason ? ` · ${reason}` : ""}`;
+  }
+
   // electron/ui/modules/macro/calculations.ts
   function getLatestIndicatorPair(id) {
     const s = DATA.series.find((x) => x.id === id);
@@ -5509,7 +5548,7 @@ svg text { font-family: var(--font-sans); }
       return `<p><strong>${escape(i.name)}</strong> · ${number(i.contribution, 1)} score points${r?.last ? `<br><span class="accuracy-note">${escape(dateLabel(r.last[0]))} · ${r.delta === null || r.delta === void 0 ? "No prior comparison" : escape(deltaLabel(s, r.delta))}</span>` : ""}</p>`;
     }).join("") || "<p>No indicator contributions available.</p>"}</article>
     <article><h3>Upcoming releases · 7 days</h3>${upcoming.map((e) => `<p><strong>${escape(e.title)}</strong><br>${escape(formatTimestamp(e.date))} · ${escape(e.impact || "Impact unspecified")}<br><span class="accuracy-note">Consensus ${escape(e.consensus || "Unavailable")}</span></p>`).join("") || `<p>${calendarState.data?.error ? "Calendar unavailable." : calendarState.data ? "No scheduled releases in the available feed for this window." : "Loading calendar…"}</p>`}</article>
-    <article><h3>Gold context</h3><p>${gold ? `${escape(gold.timeframe)} gold feed · ${goldCurrent ? "recently received" : "stale / unavailable"}` : "Gold feed connecting…"}</p><p>${technical ? `${escape(technical.bias.toUpperCase())} gold analysis · ${escape(technical.timeframe)} · ${techCurrent ? "matches latest closed candle" : "earlier candle snapshot"}<br><span class="accuracy-note">Analyzed ${escape(formatTimestamp(technical.analyzedAt))}</span>` : "Gold analysis starts when you click Analyze & mark POI."}</p><p class="accuracy-note">XAU/USD relative value shows observed US macro drivers. Macro readings and chart analysis can cover different periods.</p></article>
+    <article><h3>Gold context</h3><p>${gold ? `${escape(gold.timeframe)} gold feed · ${goldCurrent ? "recently received" : "stale / unavailable"}` : terminalInsights.goldError ? escape(terminalInsights.goldError) : "Gold feed loading…"}</p><p>${technical ? `${escape(technical.bias.toUpperCase())} gold analysis · ${escape(technical.timeframe)} · ${techCurrent ? "matches latest closed candle" : "earlier candle snapshot"}<br><span class="accuracy-note">Analyzed ${escape(formatTimestamp(technical.analyzedAt))}</span>` : "Gold analysis starts when you click Analyze & mark POI."}</p><p class="accuracy-note">XAU/USD relative value shows observed US macro drivers. Macro readings and chart analysis can cover different periods.</p></article>
     </div>${conflicts.length ? `<div class="briefing-alert"><strong>Signals to reconcile</strong><p>${conflicts.map(escape).join("<br>")}</p></div>` : `<p class="briefing-note accuracy-note">No explicit disagreement detected among the available rule-based signals. This does not establish predictive confidence.</p>`}`;
     const actions = $("briefing-actions");
     if (actions) {
@@ -5566,22 +5605,33 @@ svg text { font-family: var(--font-sans); }
     calendarRequest = (async () => {
       try {
         let result;
-        if (window.electronAPI) result = await window.electronAPI.getCalendar();
+        if (window.electronAPI) result = await withTimeout(window.electronAPI.getCalendar(), 4e4, "Calendar request timed out.");
         else {
-          const response = await fetch("/api/calendar");
+          const response = await withTimeout(fetch("/api/calendar"), 4e4, "Calendar request timed out.");
           result = await response.json();
           if (!response.ok) throw new Error(result?.error || "Calendar refresh failed.");
         }
         if (result?.error || !Array.isArray(result?.events)) throw new Error(result?.error || "The calendar returned an invalid response.");
         calendarState.data = result;
         calendarState.refreshError = "";
+        if (!result.offline) saveLastGood("calendar", result);
+        calendarState.offline = result.offline ? offlineText(result.cachedAt || result.fetchedAt, "provider unreachable") : "";
         return true;
       } catch (err) {
         calendarState.refreshError = `Refresh failed: ${err.message}. Showing the last received data.`;
-        if (!calendarState.data || calendarState.data.error) calendarState.data = { error: err.message };
+        if (!calendarState.data || calendarState.data.error) {
+          const cached = loadLastGood("calendar");
+          calendarState.data = cached?.data?.events ? { ...cached.data, stale: true, offline: true, cachedAt: cached.savedAt } : { error: err.message };
+        }
+        calendarState.offline = calendarState.data.error ? `Calendar offline · ${err.message} · no cached schedule yet` : offlineText(calendarState.data.cachedAt || calendarState.data.fetchedAt, err.message);
         return false;
       } finally {
         calendarRequest = null;
+        const banner = document.getElementById("calendar-offline");
+        if (banner) {
+          banner.hidden = !calendarState.offline;
+          document.getElementById("calendar-offline-text").textContent = calendarState.offline || "";
+        }
         updateAllTimestamps();
         renderDailyBriefing();
         renderSourceStatus();
@@ -5594,6 +5644,7 @@ svg text { font-family: var(--font-sans); }
   }
   function initCalendarPolling(onRefresh) {
     refreshCalendar = onRefresh;
+    document.getElementById("calendar-retry")?.addEventListener("click", () => onRefresh());
     setInterval(refreshVisibleCalendar, 6e4);
     window.addEventListener("focus", refreshVisibleCalendar);
     document.addEventListener("visibilitychange", refreshVisibleCalendar);
@@ -6293,8 +6344,9 @@ svg text { font-family: var(--font-sans); }
       event.preventDefault();
     });
     async function requestTechnical(path, payload, desktopMethod) {
-      if (window.electronAPI?.[desktopMethod]) return window.electronAPI[desktopMethod](path === "/api/gold-market-data" ? payload.timeframe : payload);
-      const status = await (await fetch("/api/status")).json();
+      if (window.electronAPI?.[desktopMethod]) return withTimeout(window.electronAPI[desktopMethod](path === "/api/gold-market-data" ? payload.timeframe : payload), path === "/api/gold-market-data" ? 35e3 : 14e4, "Gold feed timed out.");
+      const status = await withTimeout(fetch("/api/status").then((r) => r.json()), 1e4, "Local server not responding.");
+      if (path === "/api/gold-market-data") return withTimeout(fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Macro-Token": status.csrf }, body: JSON.stringify(payload) }).then((r) => r.json()), 35e3, "Gold feed timed out.");
       return (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Macro-Token": status.csrf }, body: JSON.stringify(payload) })).json();
     }
     async function refreshGold() {
@@ -6306,29 +6358,43 @@ svg text { font-family: var(--font-sans); }
         if (!live || requestedRevision !== revision) return;
         if (result.error) throw new Error(result.error);
         const market = result.market;
+        const tf = $("ta-timeframe").value;
+        if (!market.offline) saveLastGood(`gold-${tf}`, market);
         terminalInsights.gold = market;
+        terminalInsights.goldError = market.offline ? offlineText(market.cachedAt, market.offlineReason) : "";
         if (state.view === "exogenous") renderExogenous();
         feedStale = market.stale;
         candles = market.candles;
         closedCandles = market.closedCandles;
         draw();
         $("ta-analyze").disabled = busy || market.stale;
-        $("ta-feed-badge").textContent = market.stale ? "Stale" : "Connected";
-        $("ta-feed-badge").dataset.state = market.stale ? "stale" : "live";
-        $("ta-feed-status").textContent = `Latest candle ${new Date(market.asOf).toLocaleString()} · refreshes every minute`;
+        $("ta-feed-badge").textContent = market.offline ? "Offline" : market.stale ? "Stale" : "Connected";
+        $("ta-feed-badge").dataset.state = market.offline ? "offline" : market.stale ? "stale" : "live";
+        $("ta-feed-status").textContent = market.offline ? `${offlineText(market.cachedAt, market.offlineReason)} · showing cached candles, retrying every minute` : `Latest candle ${new Date(market.asOf).toLocaleString()} · refreshes every minute`;
+        $("ta-retry").hidden = !market.offline;
         $("ta-feed-status").title = `${market.provider}. ${market.note || ""} Checked ${market.fetchedAt}`;
         renderDailyBriefing();
         if (!analysis && !busy) $("ta-status").textContent = market.stale ? "Waiting for fresh candles. The market may be closed." : "Ready to analyze market structure and POI zones.";
       } catch (err) {
         if (live && requestedRevision === revision) {
           feedStale = true;
+          const cached = !candles.length ? loadLastGood(`gold-${$("ta-timeframe").value}`) : null;
+          if (cached?.data?.candles?.length) {
+            candles = cached.data.candles;
+            closedCandles = cached.data.closedCandles || [];
+            terminalInsights.gold = { ...cached.data, stale: true, offline: true, cachedAt: cached.savedAt };
+            draw();
+          }
           if (terminalInsights.gold) terminalInsights.gold.stale = true;
+          terminalInsights.goldError = offlineText(terminalInsights.gold?.cachedAt || cached?.savedAt, err.message);
           if (state.view === "exogenous") renderExogenous();
           renderDailyBriefing();
           $("ta-analyze").disabled = true;
-          $("ta-feed-badge").textContent = "Unavailable";
-          $("ta-feed-badge").dataset.state = "stale";
-          $("ta-feed-status").textContent = `Feed unavailable: ${err.message} Retrying automatically in one minute. Last received candles are retained.`;
+          $("ta-feed-badge").textContent = "Offline";
+          $("ta-feed-badge").dataset.state = "offline";
+          $("ta-feed-status").textContent = candles.length ? `${terminalInsights.goldError} · showing last good candles, retrying every minute` : `Gold feed offline · ${err.message} · no cached candles yet, retrying every minute`;
+          $("ta-retry").hidden = false;
+          if (!candles.length) $("ta-chart").innerHTML = '<div class="ta-empty">Gold feed offline and no cached candles yet. Use Retry now or wait for the automatic retry.</div>';
         }
       } finally {
         fetching = false;
@@ -6373,6 +6439,11 @@ svg text { font-family: var(--font-sans); }
       $("ta-analysis").innerHTML = '<div class="ta-insights-empty">Structure, bias, and POI zones will appear after analysis.</div>';
       draw();
     }
+    $("ta-retry")?.addEventListener("click", () => {
+      clearTimeout(timer);
+      $("ta-feed-status").textContent = "Retrying gold feed…";
+      refreshGold();
+    });
     $("ta-timeframe").addEventListener("change", () => {
       clearAnalysis();
       resetChart();

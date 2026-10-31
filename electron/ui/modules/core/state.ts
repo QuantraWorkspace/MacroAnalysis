@@ -34,6 +34,6 @@ const service = {
   forecast: null
 };
 
-const terminalInsights = { gold: null, technical: null };
+const terminalInsights = { gold: null, technical: null, goldError: '' };
 
 export { groups, service, state, terminalInsights };

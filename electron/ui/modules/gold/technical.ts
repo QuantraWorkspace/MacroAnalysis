@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { $ } from '../core/dom';
 import { escape, number } from '../core/format';
+import { loadLastGood, offlineText, saveLastGood, withTimeout } from '../core/offline';
 import { state, terminalInsights } from '../core/state';
 import { renderExogenous } from './relative-value';
 import { renderDailyBriefing } from '../overview/briefing';
@@ -75,8 +76,9 @@ function initTechnicalAnalysis() {
     event.preventDefault();
   });
   async function requestTechnical(path, payload, desktopMethod) {
-    if (window.electronAPI?.[desktopMethod]) return window.electronAPI[desktopMethod](path === '/api/gold-market-data' ? payload.timeframe : payload);
-    const status = await (await fetch('/api/status')).json();
+    if (window.electronAPI?.[desktopMethod]) return withTimeout(window.electronAPI[desktopMethod](path === '/api/gold-market-data' ? payload.timeframe : payload), path === '/api/gold-market-data' ? 35000 : 140000, 'Gold feed timed out.');
+    const status = await withTimeout(fetch('/api/status').then(r => r.json()), 10000, 'Local server not responding.');
+    if (path === '/api/gold-market-data') return withTimeout(fetch(path, {method:'POST', headers:{'Content-Type':'application/json', 'X-Macro-Token':status.csrf}, body:JSON.stringify(payload)}).then(r => r.json()), 35000, 'Gold feed timed out.');
     return (await fetch(path, {method:'POST', headers:{'Content-Type':'application/json', 'X-Macro-Token':status.csrf}, body:JSON.stringify(payload)})).json();
   }
   async function refreshGold() {
@@ -88,29 +90,47 @@ function initTechnicalAnalysis() {
       if (!live || requestedRevision !== revision) return;
       if (result.error) throw new Error(result.error);
       const market = result.market;
+      const tf = $('ta-timeframe').value;
+      if (!market.offline) saveLastGood(`gold-${tf}`, market);
       terminalInsights.gold = market;
+      terminalInsights.goldError = market.offline ? offlineText(market.cachedAt, market.offlineReason) : '';
       if (state.view === 'exogenous') renderExogenous();
       feedStale = market.stale;
       candles = market.candles;
       closedCandles = market.closedCandles;
       draw();
       $('ta-analyze').disabled = busy || market.stale;
-      $('ta-feed-badge').textContent = market.stale ? 'Stale' : 'Connected';
-      $('ta-feed-badge').dataset.state = market.stale ? 'stale' : 'live';
-      $('ta-feed-status').textContent = `Latest candle ${new Date(market.asOf).toLocaleString()} · refreshes every minute`;
+      $('ta-feed-badge').textContent = market.offline ? 'Offline' : market.stale ? 'Stale' : 'Connected';
+      $('ta-feed-badge').dataset.state = market.offline ? 'offline' : market.stale ? 'stale' : 'live';
+      $('ta-feed-status').textContent = market.offline
+        ? `${offlineText(market.cachedAt, market.offlineReason)} · showing cached candles, retrying every minute`
+        : `Latest candle ${new Date(market.asOf).toLocaleString()} · refreshes every minute`;
+      $('ta-retry').hidden = !market.offline;
       $('ta-feed-status').title = `${market.provider}. ${market.note || ''} Checked ${market.fetchedAt}`;
       renderDailyBriefing();
       if (!analysis && !busy) $('ta-status').textContent = market.stale ? 'Waiting for fresh candles. The market may be closed.' : 'Ready to analyze market structure and POI zones.';
     } catch (err) {
       if (live && requestedRevision === revision) {
         feedStale = true;
+        const cached = !candles.length ? loadLastGood(`gold-${$('ta-timeframe').value}`) : null;
+        if (cached?.data?.candles?.length) {
+          candles = cached.data.candles;
+          closedCandles = cached.data.closedCandles || [];
+          terminalInsights.gold = { ...cached.data, stale: true, offline: true, cachedAt: cached.savedAt };
+          draw();
+        }
         if (terminalInsights.gold) terminalInsights.gold.stale = true;
+        terminalInsights.goldError = offlineText(terminalInsights.gold?.cachedAt || cached?.savedAt, err.message);
         if (state.view === 'exogenous') renderExogenous();
         renderDailyBriefing();
         $('ta-analyze').disabled = true;
-        $('ta-feed-badge').textContent = 'Unavailable';
-        $('ta-feed-badge').dataset.state = 'stale';
-        $('ta-feed-status').textContent = `Feed unavailable: ${err.message} Retrying automatically in one minute. Last received candles are retained.`;
+        $('ta-feed-badge').textContent = 'Offline';
+        $('ta-feed-badge').dataset.state = 'offline';
+        $('ta-feed-status').textContent = candles.length
+          ? `${terminalInsights.goldError} · showing last good candles, retrying every minute`
+          : `Gold feed offline · ${err.message} · no cached candles yet, retrying every minute`;
+        $('ta-retry').hidden = false;
+        if (!candles.length) $('ta-chart').innerHTML = '<div class="ta-empty">Gold feed offline and no cached candles yet. Use Retry now or wait for the automatic retry.</div>';
       }
     } finally {
       fetching = false;
@@ -155,6 +175,7 @@ function initTechnicalAnalysis() {
     $('ta-analysis').innerHTML = '<div class="ta-insights-empty">Structure, bias, and POI zones will appear after analysis.</div>';
     draw();
   }
+  $('ta-retry')?.addEventListener('click', () => { clearTimeout(timer); $('ta-feed-status').textContent = 'Retrying gold feed…'; refreshGold(); });
   $('ta-timeframe').addEventListener('change', () => {
     clearAnalysis();
     resetChart();
