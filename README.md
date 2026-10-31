@@ -1,4 +1,4 @@
-# Quantra Terminal
+# Kairos Macro Terminal
 
 Desktop macro trading workstation (Electron + TypeScript UI, Python backend). It pulls live FRED macro data, scores the USD, tracks a gold bias with monthly accuracy scoring, runs an economic calendar, and generates Gemini forecasts.
 

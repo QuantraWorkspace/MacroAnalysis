@@ -1,4 +1,4 @@
 #!/bin/zsh
 cd -- "$(dirname -- "$0")"
-echo "Starting Global Macro Desktop Terminal (Electron + Local Storage)..."
+echo "Starting Kairos Macro Terminal (Electron + Local Storage)..."
 npm start

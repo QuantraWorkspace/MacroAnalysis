@@ -236,9 +236,9 @@ function createWindow() {
     height: 920,
     minWidth: 1100,
     minHeight: 720,
-    title: 'Quantra Terminal',
+    title: 'Kairos Macro Terminal',
     icon: path.join(__dirname, '..', 'assets', 'AppIcon.icns'),
-    backgroundColor: '#07090e',
+    backgroundColor: '#010318',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 16 },
     webPreferences: {
@@ -485,7 +485,8 @@ print(json.dumps(res))
 
 // App lifecycle
 app.whenReady().then(() => {
-  app.setName('Quantra Terminal');
+  app.setName('Kairos Macro Terminal');
+  if (process.platform === 'darwin' && app.dock) app.dock.setIcon(path.join(__dirname, '..', 'assets', 'icon.png'));
   ensureDataFile();
   registerIpcHandlers();
   if (process.env.QUANTRA_IPC_SMOKE_TEST !== '1') createWindow();

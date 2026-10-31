@@ -1,6 +1,6 @@
 #!/bin/zsh
 cd -- "$(dirname -- "$0")"
-echo "Launching Global Macro Trading Terminal (Next.js)..."
+echo "Launching Kairos Macro Terminal (Next.js)..."
 npm --prefix web run dev &
 SERVER_PID=$!
 

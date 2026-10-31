@@ -102,7 +102,7 @@ class AnalysisExportTests(unittest.TestCase):
         self.assertEqual(result['mime'], exporter.MIME['pdf'])
         self.assertTrue(result['data'].startswith(b'%PDF-'))
         self.assertEqual(reader.metadata.title, 'Core CPI m/m')
-        self.assertEqual(reader.metadata.author, 'Quantra')
+        self.assertEqual(reader.metadata.author, 'Kairos Macro Terminal')
         contents = self.pdf_text(reader)
         for expected in ('Inflation outlook', 'Sticky services support the estimate. [1]',
                          'Search-grounded reference [1]', 'Calendar actual', 'Page 1'):

@@ -1,6 +1,6 @@
 {
-  "name": "quantra-terminal",
-  "productName": "Quantra Terminal",
+  "name": "kairos-macro-terminal",
+  "productName": "Kairos Macro Terminal",
   "version": "1.0.0",
   "private": true,
   "main": "electron/main.js",

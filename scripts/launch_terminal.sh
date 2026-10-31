@@ -3,7 +3,7 @@
 PROJECT_DIR="/Users/bunkheangheng/Desktop/Project/macro_terminal"
 
 if [[ ! -d "$PROJECT_DIR" ]]; then
-  osascript -e "display alert \"Quantra Terminal Error\" message \"Project directory not found at $PROJECT_DIR\" as critical"
+  osascript -e "display alert \"Kairos Macro Terminal Error\" message \"Project directory not found at $PROJECT_DIR\" as critical"
   exit 1
 fi
 
@@ -29,6 +29,6 @@ export PATH="/Library/Frameworks/Python.framework/Versions/3.12/bin:/opt/homebre
 
 mkdir -p "$PROJECT_DIR/.local/logs"
 LOG_FILE="$PROJECT_DIR/.local/logs/app.log"
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] Launching Quantra Terminal..." >> "$LOG_FILE"
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] Launching Kairos Macro Terminal..." >> "$LOG_FILE"
 
 exec npm start >> "$LOG_FILE" 2>&1
