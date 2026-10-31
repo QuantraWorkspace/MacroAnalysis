@@ -15,7 +15,7 @@ def fetch_gold(timeframe):
     interval, seconds, span = INTERVALS[timeframe]
     params = urlencode(dict(symbol='xau', interval=interval, range=span))
     try:
-        with urlopen(Request('https://xaus.com/api/v1/chart?' + params, headers={'Accept': 'application/json', 'User-Agent': 'Quantra/1.0'}), timeout=25) as response:
+        with urlopen(Request('https://xaus.com/api/v1/chart?' + params, headers={'Accept': 'application/json', 'User-Agent': 'Kairos/1.0'}), timeout=15) as response:
             raw = json.load(response)
     except Exception:
         raise ValueError('Free gold feed unavailable or timed out. Reconnect to retry.') from None
@@ -75,6 +75,14 @@ def fetch_gold(timeframe):
 if __name__ == '__main__':
     try:
         payload = json.loads(sys.stdin.read(2000))
-        print(json.dumps({'market': fetch_gold(payload.get('timeframe'))}, allow_nan=False))
+        timeframe = payload.get('timeframe')
+        if timeframe not in INTERVALS:
+            raise ValueError('Unsupported gold timeframe.')
+        from feed_cache import with_cache
+        market, offline = with_cache(f'gold-{timeframe}', lambda: fetch_gold(timeframe))
+        if offline:
+            # Last good candles, clearly marked: the UI shows an offline banner and never analyses them as live.
+            market = {**market, **offline, 'stale': True}
+        print(json.dumps({'market': market}, allow_nan=False))
     except Exception as error:
         print(json.dumps({'error': str(error) if isinstance(error, ValueError) else 'Invalid market data request.'}))

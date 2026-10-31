@@ -146,8 +146,28 @@ def record_calendar_actuals(events, now=None):
                 pass
 
 
+def append_history(events, path=None):
+    """Keep every released USD high-impact event we have seen, for event-day reaction stats."""
+    path = path or CACHE / 'history.json'
+    history = read_json(path) or {}
+    changed = False
+    for e in events or []:
+        if e.get('currency') == 'USD' and e.get('impact') == 'High' and str(e.get('actual') or '').strip():
+            row = {k: e.get(k) for k in ('title', 'date', 'dateET', 'consensus', 'previous', 'actual')}
+            if history.get(e['id']) != row:
+                history[e['id']] = row
+                changed = True
+    if changed:
+        atomic_json(path, history)
+    return history
+
+
 def save_calendar(result):
     atomic_json(CACHE / 'calendar.json', result)
+    try:
+        append_history(result.get('events'))
+    except Exception:
+        pass
     try:
         from database import upsert_calendar_events
         upsert_calendar_events(result.get('events', []), fetched_at=result.get('fetchedAt'))
@@ -167,7 +187,7 @@ def calendar():
             return save_calendar(result) if result != cached else result
         try:
             req = Request(FEED_URL, headers={'User-Agent': 'MacroAnalysis/1.0', 'Accept': 'application/json'})
-            with urlopen(req, timeout=25) as response:
+            with urlopen(req, timeout=15) as response:
                 raw = response.read(2_000_001)
             if len(raw) > 2_000_000:
                 raise ValueError('Calendar response is too large.')
@@ -186,7 +206,8 @@ def calendar():
             return save_calendar(result)
         except (OSError, ValueError, HTTPError, URLError):
             if cached:
-                return with_actuals({**cached, 'stale': True, 'warning': 'Calendar refresh failed. Showing the last saved schedule; event times may have changed.'}, now)
+                return with_actuals({**cached, 'stale': True, 'offline': True, 'cachedAt': cached.get('fetchedAt'),
+                                     'warning': 'Calendar refresh failed. Showing the last saved schedule; event times may have changed.'}, now)
             raise ValueError('The calendar provider is unavailable. Please try again shortly.') from None
 
 
