@@ -166,7 +166,9 @@ def refresh():
     archive_by_id = {s['id']:s for s in archive['series']}
     downloads, errors = {}, {}
     with ThreadPoolExecutor(max_workers=4) as executor:
-        tasks = {executor.submit(fetch_fred, sid):sid for sid in dict.fromkeys(x[0] for x in FRED.values())}
+        from market_context import MARKET_SERIES
+        wanted = dict.fromkeys([x[0] for x in FRED.values()] + [x[0] for x in MARKET_SERIES.values()])
+        tasks = {executor.submit(fetch_fred, sid):sid for sid in wanted}
         for future in as_completed(tasks):
             sid = tasks[future]
             try:
@@ -217,11 +219,18 @@ def refresh():
                  rawEnd=item['values'][-1][0],skipped=0,gaps=[],frequency='Monthly',
                  note='Official ISM headline PMI, manually verified from the August 2026 report. Only the report’s 12-month history is included here. Percentiles describe this short window. Use the archive for older workbook data. This series needs manual updates; Refresh does not download it.')
         result.append(s)
+    from market_context import MARKET_SERIES, build_market_context, release_status
+    for s in result:
+        s['release'] = release_status(s)
+    market_ids = {x[0] for x in MARKET_SERIES.values()} - {x[0] for x in FRED.values()}
+    market_errors = {k: errors.pop(k) for k in list(errors) if k in market_ids}
+    market = build_market_context(downloads, market_errors)
     order={s['id']:i for i,s in enumerate(archive['series'])}
     # Supplemental FRED series (e.g. TIPS) sit after workbook archive indicators.
     result.sort(key=lambda s: order.get(s['id'], len(order) + list(SUPPLEMENTAL).index(s['id']) if s['id'] in SUPPLEMENTAL else 999))
     payload=dict(source='FRED downloads and verified ISM reports', mode='current', built=stamp(),
-                 refreshedAt=stamp(), errors=errors, series=result,
+                 refreshedAt=stamp(), errors=errors, series=result, marketContext=market,
+                 marketContextErrors=market_errors,
                  latest=max(s['points'][-1][0] for s in result), earliest=min(s['points'][0][0] for s in result))
     payload['fingerprint']=fingerprint(payload)
     try:
