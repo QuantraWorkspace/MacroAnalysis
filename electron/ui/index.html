@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quantra Terminal</title>
+  <title>Kairos Macro Terminal</title>
   <link rel="stylesheet" href="./vendor/toastify.css">
   <style>/* ==========================================================================
    QUANTRA MACRO TRADING TERMINAL & OBSERVATORY - PRO DESIGN SYSTEM
@@ -14,27 +14,34 @@
    THEME TOKENS: INSTITUTIONAL DARK (DEFAULT) & EXECUTIVE LIGHT
    -------------------------------------------------------------------------- */
 :root, [data-theme="dark"] {
+  /* Kairos brand palette, sampled from assets/kairos-logo.png */
+  --kairos-navy: #010318;      /* logo background */
+  --kairos-deep: #013DD1;      /* deep end of the arrow gradient */
+  --kairos-blue: #0059FD;      /* primary electric blue */
+  --kairos-sky: #37AAFD;       /* light blue accent */
+  --kairos-ice: #F2F9FF;       /* near-white highlight */
+
   color-scheme: dark;
-  --bg: #0b1220;
+  --bg: #010318;
   --bg-gradient: none;
-  --bg-surface: #101b2b;
-  --bg-card: #111d2d;
-  --bg-card-hover: #192a40;
-  --bg-card-solid: #111d2d;
-  --bg-inset: #0d1726;
-  --bg-overlay: rgba(3, 8, 17, 0.78);
+  --bg-surface: #060B1F;
+  --bg-card: #0A1026;
+  --bg-card-hover: #111B3A;
+  --bg-card-solid: #0A1026;
+  --bg-inset: #040819;
+  --bg-overlay: rgba(1, 3, 24, 0.8);
 
-  --border: #28374b;
-  --border-subtle: #203044;
-  --border-hover: #415570;
-  --border-focus: #80b0ff;
-  --border-card: #28374b;
-  --border-light: #415570;
+  --border: #1A2648;
+  --border-subtle: #121C3A;
+  --border-hover: #2B4380;
+  --border-focus: #37AAFD;
+  --border-card: #1A2648;
+  --border-light: #2B4380;
 
-  --text-main: #dbe4ef;
-  --text-secondary: #b0bfd1;
-  --text-muted: #94a5ba;
-  --text-highlight: #f0f5fc;
+  --text-main: #DCE7F7;
+  --text-secondary: #AFC0DA;
+  --text-muted: #8FA3C2;
+  --text-highlight: #F2F9FF;
 
   --bullish: #63d6aa;
   --bullish-bg: rgba(16, 185, 129, 0.12);
@@ -50,9 +57,9 @@
   --neutral-bg: rgba(245, 158, 11, 0.12);
   --neutral-border: rgba(245, 158, 11, 0.3);
 
-  --accent-cyan: #80b0ff;
-  --accent-cyan-bg: rgba(102, 156, 255, 0.12);
-  --accent-cyan-border: rgba(128, 176, 255, 0.35);
+  --accent-cyan: #37AAFD;
+  --accent-cyan-bg: rgba(55, 170, 253, 0.12);
+  --accent-cyan-border: rgba(55, 170, 253, 0.35);
   --accent-cyan-glow: transparent;
 
   --accent-purple: #b0bfd1;
@@ -60,8 +67,8 @@
   --accent-purple-border: rgba(162, 169, 181, 0.18);
   --accent-purple-glow: transparent;
 
-  --accent-blue: #3b82f6;
-  --on-accent: #0b1220; /* text on a filled accent button */
+  --accent-blue: #0059FD;
+  --on-accent: #F2F9FF; /* text on a filled accent button */
 
   --chart-grid: rgba(255, 255, 255, 0.05);
   --chart-crosshair: rgba(255, 255, 255, 0.2);
@@ -90,7 +97,7 @@
   --bg-gradient: none;
   --bg-surface: #f8fafd;
   --bg-card: #ffffff;
-  --bg-card-hover: #edf3fc;
+  --bg-card-hover: #EAF2FF;
   --bg-card-solid: #ffffff;
   --bg-inset: #f4f7fb;
   --bg-overlay: rgba(15, 23, 42, 0.4);
@@ -98,7 +105,7 @@
   --border: #d4dde8;
   --border-subtle: #e5ebf2;
   --border-hover: #9eafc5;
-  --border-focus: #255eb3;
+  --border-focus: #013DD1;
   --border-card: #d4dde8;
   --border-light: #9eafc5;
 
@@ -121,9 +128,9 @@
   --neutral-bg: rgba(217, 119, 6, 0.1);
   --neutral-border: rgba(217, 119, 6, 0.25);
 
-  --accent-cyan: #255eb3;
-  --accent-cyan-bg: rgba(37, 94, 179, 0.08);
-  --accent-cyan-border: rgba(37, 94, 179, 0.25);
+  --accent-cyan: #013DD1;
+  --accent-cyan-bg: rgba(1, 61, 209, 0.08);
+  --accent-cyan-border: rgba(1, 61, 209, 0.25);
   --accent-cyan-glow: transparent;
 
   --accent-purple: #606b79;
@@ -131,7 +138,7 @@
   --accent-purple-border: rgba(96, 107, 121, 0.15);
   --accent-purple-glow: transparent;
 
-  --accent-blue: #2563eb;
+  --accent-blue: #0059FD;
   --on-accent: #ffffff;
 
   --chart-grid: rgba(15, 23, 42, 0.06);
@@ -212,13 +219,22 @@ a:hover {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
-  background: var(--accent-cyan-bg);
+  background: var(--kairos-navy);
   border: 1px solid var(--accent-cyan-border);
+  overflow: hidden;
   display: grid;
   place-items: center;
   box-shadow: none;
   position: relative;
   flex-shrink: 0;
+}
+
+.brand-glyph .brand-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  display: block;
 }
 
 .brand-glyph svg {
@@ -2530,12 +2546,12 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
     <aside class="sidebar" aria-label="Terminal navigation">
       <div class="side-drag" aria-hidden="true"></div>
       <div class="side-brand">
-        <div class="brand-glyph" title="Quantra Terminal">
-          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        <div class="brand-glyph" title="Kairos Macro Terminal">
+          <img class="brand-logo" alt="Kairos" src="data:image/png;base64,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">
         </div>
         <div class="brand-text">
-          <span class="brand-title">QUANTRA</span>
-          <span class="brand-tag">Terminal</span>
+          <span class="brand-title">KAIROS</span>
+          <span class="brand-tag">Macro Terminal</span>
         </div>
       </div>
 
@@ -3106,7 +3122,7 @@ footer { margin-top: 28px !important; padding-top: 16px !important; font-size: 1
     <!-- Footer -->
     <footer style="margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); flex-wrap: wrap; gap: 12px;">
       <div>
-        <strong>QUANTRA</strong> · Terminal
+        <strong>KAIROS</strong> · Macro Terminal
       </div>
       <div>
         Economic data · Relative value · Event research

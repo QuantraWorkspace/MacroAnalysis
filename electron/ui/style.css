@@ -7,27 +7,34 @@
    THEME TOKENS: INSTITUTIONAL DARK (DEFAULT) & EXECUTIVE LIGHT
    -------------------------------------------------------------------------- */
 :root, [data-theme="dark"] {
+  /* Kairos brand palette, sampled from assets/kairos-logo.png */
+  --kairos-navy: #010318;      /* logo background */
+  --kairos-deep: #013DD1;      /* deep end of the arrow gradient */
+  --kairos-blue: #0059FD;      /* primary electric blue */
+  --kairos-sky: #37AAFD;       /* light blue accent */
+  --kairos-ice: #F2F9FF;       /* near-white highlight */
+
   color-scheme: dark;
-  --bg: #0b1220;
+  --bg: #010318;
   --bg-gradient: none;
-  --bg-surface: #101b2b;
-  --bg-card: #111d2d;
-  --bg-card-hover: #192a40;
-  --bg-card-solid: #111d2d;
-  --bg-inset: #0d1726;
-  --bg-overlay: rgba(3, 8, 17, 0.78);
+  --bg-surface: #060B1F;
+  --bg-card: #0A1026;
+  --bg-card-hover: #111B3A;
+  --bg-card-solid: #0A1026;
+  --bg-inset: #040819;
+  --bg-overlay: rgba(1, 3, 24, 0.8);
 
-  --border: #28374b;
-  --border-subtle: #203044;
-  --border-hover: #415570;
-  --border-focus: #80b0ff;
-  --border-card: #28374b;
-  --border-light: #415570;
+  --border: #1A2648;
+  --border-subtle: #121C3A;
+  --border-hover: #2B4380;
+  --border-focus: #37AAFD;
+  --border-card: #1A2648;
+  --border-light: #2B4380;
 
-  --text-main: #dbe4ef;
-  --text-secondary: #b0bfd1;
-  --text-muted: #94a5ba;
-  --text-highlight: #f0f5fc;
+  --text-main: #DCE7F7;
+  --text-secondary: #AFC0DA;
+  --text-muted: #8FA3C2;
+  --text-highlight: #F2F9FF;
 
   --bullish: #63d6aa;
   --bullish-bg: rgba(16, 185, 129, 0.12);
@@ -43,9 +50,9 @@
   --neutral-bg: rgba(245, 158, 11, 0.12);
   --neutral-border: rgba(245, 158, 11, 0.3);
 
-  --accent-cyan: #80b0ff;
-  --accent-cyan-bg: rgba(102, 156, 255, 0.12);
-  --accent-cyan-border: rgba(128, 176, 255, 0.35);
+  --accent-cyan: #37AAFD;
+  --accent-cyan-bg: rgba(55, 170, 253, 0.12);
+  --accent-cyan-border: rgba(55, 170, 253, 0.35);
   --accent-cyan-glow: transparent;
 
   --accent-purple: #b0bfd1;
@@ -53,8 +60,8 @@
   --accent-purple-border: rgba(162, 169, 181, 0.18);
   --accent-purple-glow: transparent;
 
-  --accent-blue: #3b82f6;
-  --on-accent: #0b1220; /* text on a filled accent button */
+  --accent-blue: #0059FD;
+  --on-accent: #F2F9FF; /* text on a filled accent button */
 
   --chart-grid: rgba(255, 255, 255, 0.05);
   --chart-crosshair: rgba(255, 255, 255, 0.2);
@@ -83,7 +90,7 @@
   --bg-gradient: none;
   --bg-surface: #f8fafd;
   --bg-card: #ffffff;
-  --bg-card-hover: #edf3fc;
+  --bg-card-hover: #EAF2FF;
   --bg-card-solid: #ffffff;
   --bg-inset: #f4f7fb;
   --bg-overlay: rgba(15, 23, 42, 0.4);
@@ -91,7 +98,7 @@
   --border: #d4dde8;
   --border-subtle: #e5ebf2;
   --border-hover: #9eafc5;
-  --border-focus: #255eb3;
+  --border-focus: #013DD1;
   --border-card: #d4dde8;
   --border-light: #9eafc5;
 
@@ -114,9 +121,9 @@
   --neutral-bg: rgba(217, 119, 6, 0.1);
   --neutral-border: rgba(217, 119, 6, 0.25);
 
-  --accent-cyan: #255eb3;
-  --accent-cyan-bg: rgba(37, 94, 179, 0.08);
-  --accent-cyan-border: rgba(37, 94, 179, 0.25);
+  --accent-cyan: #013DD1;
+  --accent-cyan-bg: rgba(1, 61, 209, 0.08);
+  --accent-cyan-border: rgba(1, 61, 209, 0.25);
   --accent-cyan-glow: transparent;
 
   --accent-purple: #606b79;
@@ -124,7 +131,7 @@
   --accent-purple-border: rgba(96, 107, 121, 0.15);
   --accent-purple-glow: transparent;
 
-  --accent-blue: #2563eb;
+  --accent-blue: #0059FD;
   --on-accent: #ffffff;
 
   --chart-grid: rgba(15, 23, 42, 0.06);
@@ -205,13 +212,22 @@ a:hover {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
-  background: var(--accent-cyan-bg);
+  background: var(--kairos-navy);
   border: 1px solid var(--accent-cyan-border);
+  overflow: hidden;
   display: grid;
   place-items: center;
   box-shadow: none;
   position: relative;
   flex-shrink: 0;
+}
+
+.brand-glyph .brand-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  display: block;
 }
 
 .brand-glyph svg {
