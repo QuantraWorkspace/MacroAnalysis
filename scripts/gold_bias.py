@@ -257,6 +257,18 @@ def monthly_returns_from_points(points):
     return returns
 
 
+MIN_RELIABLE_SAMPLE = 20
+
+
+def rate_stats(hits, n):
+    """Hit rate with a 95% Wilson interval; flags samples too small to read as skill."""
+    from market_context import wilson
+    interval = wilson(hits, n)
+    return dict(hitRate=(hits / n) if n else None,
+                hitLow=interval[0] if interval else None, hitHigh=interval[1] if interval else None,
+                smallSample=n < MIN_RELIABLE_SAMPLE)
+
+
 def backtest(series_list, gold_points, start_month=None, end_month=None, freeze_only=False):
     """Replay month-start vintage bias vs realized gold returns.
 
@@ -306,14 +318,13 @@ def backtest(series_list, gold_points, start_month=None, end_month=None, freeze_
     by_strength = {}
     for key in ('weak', 'medium', 'strong'):
         subset = [e for e in directional if e.get('strength') == key]
-        by_strength[key] = dict(
-            scored=len(subset),
-            hitRate=(sum(1 for e in subset if e['hit']) / len(subset)) if subset else None)
+        by_strength[key] = dict(scored=len(subset), **rate_stats(sum(1 for e in subset if e['hit']), len(subset)))
     choppy = [e for e in events if e['bias'] == 'choppy']
     return dict(
         months=len(events),
         hitRate=(hits / len(events)) if events else None,
         directionalHitRate=(dir_hits / len(directional)) if directional else None,
+        directionalStats=rate_stats(dir_hits, len(directional)),
         directionalMonths=len(directional),
         choppyMonths=len(choppy),
         byStrength=by_strength,

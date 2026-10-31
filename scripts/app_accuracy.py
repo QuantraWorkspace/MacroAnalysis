@@ -167,13 +167,18 @@ def observe_gold_bias(market):
                        scoredAt=datetime.now(timezone.utc).isoformat())
 
 
+def _rate_stats(hits, n):
+    from gold_bias import rate_stats
+    return rate_stats(hits, n)
+
+
 def gold_bias_report(rows, historical=None):
     scored = [r for r in rows if r.get('actualBias') is not None]
     pending = [r for r in rows if r.get('actualBias') is None]
     hits = sum(1 for r in scored if r.get('hit'))
     return dict(
         scored=len(scored), pending=len(pending),
-        hitRate=(hits / len(scored)) if scored else None,
+        **_rate_stats(hits, len(scored)),
         events=sorted(rows, key=lambda r: r['month'], reverse=True)[:36],
         historical=historical)
 
