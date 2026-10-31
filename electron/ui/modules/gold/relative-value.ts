@@ -5,7 +5,7 @@ import { showToast } from '../core/notifications';
 import { renderSourceStatus } from '../core/sources';
 import { state, terminalInsights } from '../core/state';
 import { GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, freezeGoldBiasSnapshot, goldBiasReason, tipsBenchmark } from './bias';
-import { deltaLabel, getLatestIndicatorPair, summary } from '../macro/calculations';
+import { deltaLabel, getLatestIndicatorPair } from '../macro/calculations';
 import { switchView } from '../shell/navigation';
 
 function renderExogenous() {
@@ -22,20 +22,24 @@ function renderExogenous() {
     ? `${escape(market.timeframe)} · ${market.stale ? 'stale feed' : 'live feed'}`
     : 'Waiting for gold feed';
 
+  const vintage = bias.vintage || bias.month;
   const driverRows = GOLD_BIAS_DRIVERS.map(id => {
     const source = DATA.series.find(s => s.id === id);
     const tip = id === 'tips' ? tipsBenchmark() : null;
     if (!source && !tip) return '';
-    const reading = source ? summary(source) : { last: tip ? [tip.date || `${state.cutoff}-01`, tip.value] : null, delta: null };
+    const pts = source ? source.points.filter(p => p[0].slice(0, 7) <= vintage) : [];
+    const last = pts.length ? pts[pts.length - 1] : null;
+    const prev = pts.length > 1 ? pts[pts.length - 2] : null;
+    const delta = last && prev ? last[1] - prev[1] : null;
     const name = source ? source.name : '10-year TIPS real yield';
-    const valueText = source && reading.last
-      ? escape(fmt(source, reading.last[1]))
+    const valueText = source && last
+      ? escape(fmt(source, last[1]))
       : tip
         ? `${number(tip.value, 2)}%`
         : '—';
-    const metaText = reading.last
-      ? `${escape(dateLabel(reading.last[0]))}${source && reading.delta !== null ? ` · ${escape(deltaLabel(source, reading.delta))}` : tip?.status ? ` · ${escape(tip.status)}` : ''}`
-      : '—';
+    const metaText = last
+      ? `${escape(dateLabel(last[0]))}${source && delta !== null ? ` · ${escape(deltaLabel(source, delta))}` : tip?.status ? ` · ${escape(tip.status)}` : ''}`
+      : tip?.status ? escape(tip.status) : '—';
     const item = bias.items.find(x => x.id === id);
     const tilt = item
       ? item.score > 0.5 ? 'support' : item.score < -0.5 ? 'pressure' : 'neutral'
@@ -65,18 +69,19 @@ function renderExogenous() {
         <div class="gold-hero-bias">
           <div class="gold-hero-month">${escape(month)}</div>
           <div class="gold-hero-stance ${bias.pill}">${escape(bias.label)}</div>
-          <div class="gold-hero-score">Score ${scoreText}</div>
+          <div class="gold-hero-score">Score ${scoreText}${bias.strength ? ` · ${escape(bias.strength)}` : ''}</div>
+          <div class="gold-hero-feed">${bias.freezeEligible ? 'Tracked in Accuracy' : 'Display only · needs medium+'}</div>
         </div>
       </header>
       <p class="gold-hero-desc">${escape(bias.desc)}</p>
       <p class="gold-hero-why">${escape(goldBiasReason(bias.items))}</p>
       <div class="gold-drivers">
-        <div class="gold-drivers-label">US drivers</div>
+        <div class="gold-drivers-label">US drivers · as of ${escape(monthName(bias.vintage || bias.month))}</div>
         ${driverRows || '<div class="gold-driver-empty">No driver readings at this cutoff.</div>'}
       </div>
       <footer class="gold-relative-footer">
         <div class="gold-relative-notes">
-          ${scenarioNote ? `<span>${escape(scenarioNote)}</span>` : '<span>Bias uses current calendar month · driver dates can lag</span>'}
+          ${scenarioNote ? `<span>${escape(scenarioNote)}</span>` : `<span>Month-start vintage · drivers through ${escape(monthName(bias.vintage || bias.month))}</span>`}
         </div>
         <button id="relative-open-gold" class="btn-secondary">Open chart</button>
       </footer>

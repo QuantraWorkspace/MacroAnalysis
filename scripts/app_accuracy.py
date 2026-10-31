@@ -7,10 +7,14 @@ import json
 import math
 import secrets
 from technical_structure import SECONDS
-from gold_bias import compute_from_series, classify_return, monthly_gold_returns, calendar_month
+from gold_bias import (
+    compute_from_series, classify_return, monthly_gold_returns,
+    calendar_month, backtest, vintage_cutoff, should_freeze,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 LEDGER = ROOT / '.local' / 'analytics' / 'outcomes.json'
+BACKTEST_CACHE = ROOT / '.local' / 'analytics' / 'gold_bias_backtest.json'
 
 @contextmanager
 def ledger():
@@ -121,12 +125,20 @@ def freeze_gold_bias(payload=None, data=None):
     driver_ids = {item.get('id') for item in (result.get('items') or []) if isinstance(item, dict)}
     if 'tips' not in driver_ids and 'usd' not in driver_ids:
         return None
+    # Weak / choppy setups stay display-only — live ledger tracks medium+ edge filters.
+    if not should_freeze(result):
+        return None
     with ledger() as store:
         if month in store['goldBias']:
             return store['goldBias'][month]
+        strength = result.get('strength')
+        if strength not in ('weak', 'medium', 'strong', None):
+            strength = None
         row = dict(
             month=month, bias=bias, label=result.get('label') or bias.upper(),
-            net=float(result['net']), source=result.get('source') or 'observed',
+            net=float(result['net']), strength=strength,
+            vintage=result.get('vintage'),
+            source=result.get('source') or 'observed',
             frozenAt=result.get('frozenAt') or datetime.now(timezone.utc).isoformat(),
             items=[{k: item.get(k) for k in ('id', 'name', 'value', 'change', 'score')}
                    for item in (result.get('items') or []) if isinstance(item, dict)][:12],
@@ -155,14 +167,83 @@ def observe_gold_bias(market):
                        scoredAt=datetime.now(timezone.utc).isoformat())
 
 
-def gold_bias_report(rows):
+def gold_bias_report(rows, historical=None):
     scored = [r for r in rows if r.get('actualBias') is not None]
     pending = [r for r in rows if r.get('actualBias') is None]
     hits = sum(1 for r in scored if r.get('hit'))
     return dict(
         scored=len(scored), pending=len(pending),
         hitRate=(hits / len(scored)) if scored else None,
-        events=sorted(rows, key=lambda r: r['month'], reverse=True)[:36])
+        events=sorted(rows, key=lambda r: r['month'], reverse=True)[:36],
+        historical=historical)
+
+
+def load_backtest_cache(max_age_hours=24):
+    if not BACKTEST_CACHE.exists():
+        return None
+    try:
+        payload = json.loads(BACKTEST_CACHE.read_text())
+        generated = parse_time(payload['generatedAt'])
+        if datetime.now(timezone.utc) - generated > timedelta(hours=max_age_hours):
+            return None
+        return payload.get('result')
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+        return None
+
+
+def save_backtest_cache(result):
+    BACKTEST_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    temp = BACKTEST_CACHE.with_suffix('.tmp')
+    temp.write_text(json.dumps(dict(generatedAt=datetime.now(timezone.utc).isoformat(), result=result), allow_nan=False))
+    temp.replace(BACKTEST_CACHE)
+
+
+def fetch_gold_monthly_points():
+    """Monthly GC=F closes from Yahoo Finance (keyless chart API)."""
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+    params = urlencode(dict(interval='1mo', range='max'))
+    url = 'https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?' + params
+    request = Request(url, headers={'User-Agent': 'Quantra/1.0', 'Accept': 'application/json'})
+    with urlopen(request, timeout=30) as response:
+        raw = json.loads(response.read(2_000_000).decode('utf-8'))
+    result = raw['chart']['result'][0]
+    stamps = result['timestamp']
+    closes = result['indicators']['quote'][0]['close']
+    points = []
+    for stamp, close in zip(stamps, closes):
+        if close is None or not finite(close):
+            continue
+        month = datetime.fromtimestamp(stamp, timezone.utc).strftime('%Y-%m-01')
+        points.append([month, float(close)])
+    if len(points) < 24:
+        raise ValueError('Insufficient gold monthly history.')
+    return points
+
+
+def historical_gold_backtest(series_list):
+    """Month-start vintage backtest vs monthly GC=F (cached ~24h)."""
+    cached = load_backtest_cache()
+    if cached is not None:
+        return cached
+    try:
+        points = fetch_gold_monthly_points()
+        end = vintage_cutoff(calendar_month())
+        # Primary dashboard metric: medium+ freezes only (matches live ledger rule).
+        result = backtest(
+            series_list, points,
+            start_month='2006-02', end_month=end, freeze_only=True)
+        all_dir = backtest(
+            series_list, points,
+            start_month='2006-02', end_month=end, freeze_only=False)
+        result['source'] = 'Yahoo GC=F monthly · change-led · medium+ freezes'
+        result['events'] = result.get('events') or []
+        result['allDirectionalHitRate'] = all_dir.get('directionalHitRate')
+        result['allDirectionalMonths'] = all_dir.get('directionalMonths')
+        save_backtest_cache(result)
+        return result
+    except Exception:
+        return None
 
 
 def report(data=None):
@@ -206,12 +287,15 @@ def report(data=None):
         g['scored']+=1;g['mae']+=abs(row['estimate']-row['actual']);g['baselineMae']+=abs(row['baseline']-row['actual']);g['bias']+=row['estimate']-row['actual']
     for g in groups.values():
         for field in ('mae','baselineMae','bias'): g[field]=g[field]/g['scored'] if g['scored'] else None
+    historical = None
+    if data and data.get('mode') == 'current' and data.get('series'):
+        historical = historical_gold_backtest(data['series'])
     from accuracy import report as calendar_report
     return dict(calendar=calendar_report(), indicators=dict(groups=list(groups.values()),
         scored=sum(g['scored'] for g in groups.values()),pending=sum(g['pending'] for g in groups.values()),
         events=sorted(indicators,key=lambda r:r['predictedAt'],reverse=True)[:100]),
         technical=dict(total=len(technical),events=sorted(technical,key=lambda r:r['analyzedAt'],reverse=True)[:50]),
-        goldBias=gold_bias_report(gold_rows),
+        goldBias=gold_bias_report(gold_rows, historical=historical),
         generatedAt=datetime.now(timezone.utc).isoformat())
 
 if __name__=='__main__':

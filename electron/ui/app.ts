@@ -1,3 +1,4 @@
+/// <reference path="./globals.d.ts" />
 import { initAnalytics, renderAnalytics } from './modules/analytics/dashboard';
 import { renderAccuracy } from './modules/calendar/accuracy';
 import { initAnalysisModal } from './modules/calendar/analysis-modal';

@@ -41,6 +41,7 @@ Thumbs.db
 # Artifacts & temp
 dashboard/preview-*.png
 electron/ui/*.json
+!electron/ui/tsconfig.json
 electron/ui/preview-*.png
 
 # Brainstorming companion files
