@@ -46,3 +46,9 @@ electron/ui/preview-*.png
 
 # Brainstorming companion files
 .superpowers/
+
+# Local runtime database (created automatically on first run)
+data/quantra.db
+
+# Course reference spreadsheets (not used by the app)
+data/Video *.xlsx
