@@ -1,0 +1,503 @@
+"""Multi-currency macro scorecards and a central bank tracker.
+
+Free, no-key, official or OECD-via-FRED sources only. Every input carries its source,
+latest date and URL; anything that cannot be downloaded is reported as unavailable with
+the reason instead of being estimated.
+
+Scoring mirrors the USD scorecard (electron/ui/modules/macro/calculations.ts):
+  each input -> clamp(score, -10, 10); pillar = mean of available inputs;
+  net = (growth*0.25 + inflation*0.35 + employment*0.20 + monetary*0.20) * 10.
+Adaptations (documented in ADAPTATIONS and shown in the UI):
+  * growth: real GDP % y/y vs 1.5% trend, x2 (USD uses annualised q/q vs 2%, x2);
+  * inflation: headline CPI y/y vs 2%, x3 (same as USD);
+  * employment: unemployment-rate change over 12 months, -0.2pp = +1 (USD uses payrolls);
+  * monetary: policy rate (rate-2.25)*2.2 and 10y yield (y-2.5)*2.4 (same as USD);
+  * if a whole pillar is unavailable, the remaining weights are rescaled and the
+    currency is marked partial.
+"""
+from datetime import date, datetime, timezone
+import csv
+import io
+import json
+import re
+import html as htmllib
+from urllib.request import Request, urlopen
+
+UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'}
+WEIGHTS = {'growth': 0.25, 'inflation': 0.35, 'employment': 0.20, 'monetary': 0.20}
+ADAPTATIONS = [
+    'Growth uses real GDP % change vs a year earlier (trend 1.5%, x2); the USD card uses annualised q/q GDP vs 2%.',
+    'Employment uses the 12-month change in the unemployment rate (-0.2pp = +1); the USD card uses payroll gains.',
+    'Inflation (CPI y/y vs 2%, x3) and monetary inputs (policy rate, 10y yield) use the same formulas as the USD card.',
+    'If a whole pillar is unavailable its weight is spread over the remaining pillars and the score is marked partial.',
+    'Where only q/q GDP growth is published (OECD via FRED), y/y is compounded from the last four quarters.',
+]
+FRED_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id={}'
+
+
+def clamp(v, lo=-10.0, hi=10.0):
+    return max(lo, min(hi, v))
+
+
+PLAIN_UA = {'User-Agent': 'Mozilla/5.0 (Kairos Macro Terminal)'}
+
+
+def _get(url, timeout=20):
+    # FRED stalls on browser user agents; the BoE/BoJ/SNB pages want one.
+    headers = PLAIN_UA if 'stlouisfed.org' in url else UA
+    with urlopen(Request(url, headers=headers), timeout=timeout) as r:
+        return r.read(8_000_000).decode('utf-8-sig', 'ignore')
+
+
+# ---------- parsers (pure, fixture-tested) ----------
+def parse_fred_csv(text):
+    rows = []
+    for r in csv.reader(io.StringIO(text)):
+        if len(r) < 2 or not re.match(r'\d{4}-\d{2}-\d{2}', r[0]):
+            continue
+        try:
+            rows.append((r[0], float(r[1])))
+        except ValueError:
+            continue
+    return rows
+
+
+def parse_ecb_csv(text):
+    rows = [(r['TIME_PERIOD'], float(r['OBS_VALUE'])) for r in csv.DictReader(io.StringIO(text))
+            if r.get('OBS_VALUE') not in (None, '', 'NaN')]
+    return sorted(_norm(d, v) for d, v in rows)
+
+
+def _norm(d, v):
+    if re.fullmatch(r'\d{4}-\d{2}', d):
+        d += '-01'
+    m = re.fullmatch(r'(\d{4})[ -]?Q([1-4])', d)
+    if m:
+        d = f'{m.group(1)}-{(int(m.group(2)) - 1) * 3 + 1:02d}-01'
+    return (d, v)
+
+
+def parse_ons(text, freq):
+    data = json.loads(text)
+    key = {'M': 'months', 'Q': 'quarters'}[freq]
+    out = []
+    for p in data.get(key, []):
+        try:
+            v = float(p['value'])
+        except (KeyError, ValueError):
+            continue
+        if freq == 'M':
+            d = datetime.strptime(p['date'], '%Y %b').date().isoformat()
+        else:
+            d = _norm(p['date'].replace(' ', ''), v)[0]
+        out.append((d, v))
+    return sorted(out)
+
+
+def parse_boe(text):
+    out = []
+    for r in csv.reader(io.StringIO(text)):
+        if len(r) < 2:
+            continue
+        try:
+            out.append((datetime.strptime(r[0].strip(), '%d %b %Y').date().isoformat(), float(r[1])))
+        except ValueError:
+            continue
+    return sorted(out)
+
+
+def parse_valet(text, series):
+    obs = json.loads(text).get('observations', [])
+    return sorted((o['d'], float(o[series]['v'])) for o in obs if o.get(series, {}).get('v') not in (None, ''))
+
+
+def parse_snb(text, code):
+    out = []
+    for line in text.splitlines():
+        parts = [p.strip('"') for p in line.split(';')]
+        if len(parts) == 3 and parts[1] == code and parts[2] not in ('',):
+            try:
+                out.append(_norm(parts[0], float(parts[2])))
+            except ValueError:
+                pass
+    return sorted(out)
+
+
+def parse_eurostat(text):
+    d = json.loads(text)
+    idx = d['dimension']['time']['category']['index']
+    vals = d.get('value', {})
+    return sorted(_norm(t, float(vals[str(i)])) for t, i in idx.items() if str(i) in vals)
+
+
+def _txt(page):
+    page = re.sub(r'(?s)<(script|style).*?</\1>', ' ', page)
+    return htmllib.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', page)))
+
+
+MON = {m: i for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], 1)}
+
+
+def parse_ecb_meetings(page):
+    t = _txt(page)
+    out = [f'{y}-{m}-{d}' for d, m, y in re.findall(r'(\d{2})/(\d{2})/(\d{4}) Governing Council of the ECB: monetary policy meeting[^0-9]*?\(Day 2\)', t)]
+    return sorted(set(out))
+
+
+def parse_boe_meetings(page):
+    t = _txt(page)
+    out = []
+    for block in re.split(r'(\d{4}) confirmed dates', t)[1:]:
+        pass
+    parts = re.split(r'(\d{4}) confirmed dates', t)
+    for i in range(1, len(parts) - 1, 2):
+        year = int(parts[i])
+        body = parts[i + 1].split('confirmed dates')[0]
+        body = re.split(r'\d{4} (?:confirmed|provisional) dates|Current Bank Rate', body)[0]
+        for d, m in re.findall(r'(?:Monday|Tuesday|Wednesday|Thursday|Friday) (\d{1,2}) ([A-Z][a-z]+)', body):
+            if m[:3].lower() in MON:
+                out.append(date(year, MON[m[:3].lower()], int(d)).isoformat())
+    return sorted(set(out))
+
+
+def parse_boj_meetings(page):
+    t = _txt(page)
+    out = []
+    parts = re.split(r'Table : (\d{4}) Date of MPM', t)
+    for i in range(1, len(parts) - 1, 2):
+        year = int(parts[i])
+        body = parts[i + 1]
+        # Meeting dates are two-day spans like "Jan. 22 (Thurs.), 23 (Fri.)"; the second day is the decision.
+        for m, _d1, d2 in re.findall(r'([A-Z][a-z]{2,4})\.? (\d{1,2}) \([A-Za-z.]+\), (\d{1,2}) \(', body):
+            if m[:3].lower() in MON:
+                out.append(date(year, MON[m[:3].lower()], int(d2)).isoformat())
+    return sorted(set(out))
+
+
+def parse_snb_meetings(page):
+    t = _txt(page)
+    out = [f'{y}-{m}-{d}' for d, m, y in re.findall(r'(\d{2})\.(\d{2})\.(\d{4}) \d{2}:\d{2} Monetary policy assessment', t)]
+    return sorted(set(out))
+
+
+# ---------- derived values ----------
+def yoy_from_qoq(rows):
+    if len(rows) < 4:
+        return None
+    g = 1.0
+    for _, v in rows[-4:]:
+        g *= 1 + v / 100
+    return (rows[-1][0], (g - 1) * 100)
+
+
+def change_over(rows, months=12):
+    """Latest value minus the value ~months earlier (monthly or quarterly rows)."""
+    if len(rows) < 2:
+        return None
+    d, v = rows[-1]
+    y, m = int(d[:4]), int(d[5:7]) - months
+    while m <= 0:
+        y, m = y - 1, m + 12
+    target = f'{y}-{m:02d}'
+    prior = [r for r in rows if r[0][:7] <= target]
+    return (d, v - prior[-1][1]) if prior else None
+
+
+def last_change(rows):
+    """Most recent date the series value changed, with the size of the move."""
+    for i in range(len(rows) - 1, 0, -1):
+        if abs(rows[i][1] - rows[i - 1][1]) > 1e-9:
+            return dict(date=rows[i][0], change=round(rows[i][1] - rows[i - 1][1], 4), previous=rows[i - 1][1])
+    return None
+
+
+def stance_trend(rows, today):
+    """Direction of policy-rate changes over the past 12 months."""
+    cutoff = f'{today.year - 1}-{today.month:02d}-{today.day:02d}'
+    moves = [rows[i][1] - rows[i - 1][1] for i in range(1, len(rows)) if rows[i][0] >= cutoff and abs(rows[i][1] - rows[i - 1][1]) > 1e-9]
+    if not moves:
+        return 'On hold (no change in 12 months)'
+    ups, downs = sum(m > 0 for m in moves), sum(m < 0 for m in moves)
+    latest = 'hike' if moves[-1] > 0 else 'cut'
+    if ups and not downs:
+        return f'Tightening ({ups} hike{"s" if ups > 1 else ""} in 12 months)'
+    if downs and not ups:
+        return f'Easing ({downs} cut{"s" if downs > 1 else ""} in 12 months)'
+    return f'Mixed ({ups} up, {downs} down; latest a {latest})'
+
+
+def proxy_read(proxy, rate):
+    if proxy is None or rate is None:
+        return None
+    gap = proxy - rate
+    if gap > 0.15:
+        txt = 'market proxy above policy rate: pricing hikes'
+    elif gap < -0.15:
+        txt = 'market proxy below policy rate: pricing cuts'
+    else:
+        txt = 'market proxy near policy rate: pricing a hold'
+    return dict(gap=round(gap, 3), read=txt)
+
+
+def _age_days(d, today):
+    try:
+        return (today - date.fromisoformat(d)).days
+    except (TypeError, ValueError):
+        return 10 ** 6
+
+
+# ---------- input specs ----------
+def fred(sid):
+    return dict(kind='fred', id=sid, url=f'https://fred.stlouisfed.org/series/{sid}', provider='OECD via FRED')
+
+
+def ecb(key, label):
+    flow, k = key.split('/', 1)
+    return dict(kind='ecb', id=key, url=f'https://data.ecb.europa.eu/data/datasets/{flow}/{key.replace("/", ".")}', provider='ECB Data Portal',
+                fetch=f'https://data-api.ecb.europa.eu/service/data/{key}?startPeriod=2023-01&format=csvdata', label=label)
+
+
+def unavailable(reason):
+    return dict(kind='none', reason=reason)
+
+
+RBA_BLOCK = 'RBA statistics site returns "Access Denied" to automated downloads and ABS data needs a dataflow the API did not resolve; no other free monthly source found.'
+CURRENCIES = {
+    'EUR': dict(name='Euro area', bank='ECB', inputs=dict(
+        gdp=dict(kind='eurostat', id='namq_10_gdp EA20 CLV_PCH_SM', provider='Eurostat', transform='level',
+                 url='https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table',
+                 fetch='https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/namq_10_gdp?geo=EA20&unit=CLV_PCH_SM&s_adj=SCA&na_item=B1GQ&sinceTimePeriod=2023-Q1'),
+        cpi={**ecb('ICP/M.U2.N.000000.4.ANR', 'HICP y/y'), 'transform': 'level'},
+        unemployment={**ecb('LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T', 'Unemployment rate'), 'transform': 'level'},
+        policy={**ecb('FM/D.U2.EUR.4F.KR.DFR.LEV', 'Deposit facility rate'), 'transform': 'level'},
+        y10={**ecb('YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y', '10y AAA govt yield'), 'transform': 'level'},
+        proxy={**ecb('YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y', '2y AAA govt yield'), 'transform': 'level', 'label': '2y AAA euro area govt yield'})),
+    'GBP': dict(name='United Kingdom', bank='BoE', inputs=dict(
+        gdp=dict(kind='ons', id='IHYR', freq='Q', provider='ONS', url='https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyr/qna',
+                 fetch='https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyr/qna/data'),
+        cpi=dict(kind='ons', id='D7G7', freq='M', provider='ONS', url='https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23',
+                 fetch='https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23/data'),
+        unemployment=dict(kind='ons', id='MGSX', freq='M', provider='ONS', url='https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms',
+                          fetch='https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms/data'),
+        policy=dict(kind='boe', id='IUDBEDR', provider='Bank of England', label='Bank Rate', url='https://www.bankofengland.co.uk/boeapps/database/fromshowcolumns.asp?SeriesCodes=IUDBEDR',
+                    fetch='https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/2023&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y'),
+        y10=fred('IRLTLT01GBM156N'),
+        proxy={**fred('IR3TIB01GBM156N'), 'label': '3m interbank rate (OECD)'})),
+    'JPY': dict(name='Japan', bank='BoJ', inputs=dict(
+        gdp={**fred('NAEXKP01JPQ657S'), 'transform': 'qoq_to_yoy'},
+        cpi=unavailable('Japan CPI on FRED/OECD stopped in 2021; the official e-Stat API needs a registered key.'),
+        unemployment=fred('LRHUTTTTJPM156S'),
+        policy={**fred('IRSTCI01JPM156N'), 'label': 'Overnight call rate (OECD monthly)', 'note': 'Proxy for the BoJ target: the BoJ does not publish its policy rate as a free machine-readable series.'},
+        y10=fred('IRLTLT01JPM156N'),
+        proxy={**fred('IR3TIB01JPM156N'), 'label': '3m interbank rate (OECD)'})),
+    'AUD': dict(name='Australia', bank='RBA', inputs=dict(
+        gdp={**fred('NAEXKP01AUQ657S'), 'transform': 'qoq_to_yoy'},
+        cpi=unavailable(RBA_BLOCK),
+        unemployment=fred('LRHUTTTTAUM156S'),
+        policy={**fred('IRSTCI01AUM156N'), 'label': 'Overnight interbank rate (OECD monthly)', 'note': 'Proxy for the RBA cash rate target: RBA tables block automated downloads.'},
+        y10=fred('IRLTLT01AUM156N'),
+        proxy={**fred('IR3TIB01AUM156N'), 'label': '3m interbank rate (OECD)'})),
+    'CAD': dict(name='Canada', bank='BoC', inputs=dict(
+        gdp={**fred('NAEXKP01CAQ657S'), 'transform': 'qoq_to_yoy'},
+        cpi=dict(kind='valet', id='STATIC_TOTALCPICHANGE', provider='Bank of Canada Valet', url='https://www.bankofcanada.ca/rates/price-indexes/cpi/',
+                 fetch='https://www.bankofcanada.ca/valet/observations/STATIC_TOTALCPICHANGE/json?recent=1'),
+        unemployment=fred('LRHUTTTTCAM156S'),
+        policy=dict(kind='valet', id='V39079', provider='Bank of Canada Valet', label='Target for the overnight rate', url='https://www.bankofcanada.ca/rates/interest-rates/key-variables/',
+                    fetch='https://www.bankofcanada.ca/valet/observations/V39079/json?start_date=2023-01-01'),
+        y10=dict(kind='valet', id='BD.CDN.10YR.DQ.YLD', provider='Bank of Canada Valet', url='https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/',
+                 fetch='https://www.bankofcanada.ca/valet/observations/BD.CDN.10YR.DQ.YLD/json?recent=5'),
+        proxy=dict(kind='valet', id='BD.CDN.2YR.DQ.YLD', provider='Bank of Canada Valet', label='2y Government of Canada yield', url='https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/',
+                   fetch='https://www.bankofcanada.ca/valet/observations/BD.CDN.2YR.DQ.YLD/json?recent=5'))),
+    'CHF': dict(name='Switzerland', bank='SNB', inputs=dict(
+        gdp={**fred('NAEXKP01CHQ657S'), 'transform': 'qoq_to_yoy'},
+        cpi=dict(kind='snb', id='plkopr VVP', code='VVP', provider='SNB data portal', url='https://data.snb.ch/en/topics/snb/cube/plkopr',
+                 fetch='https://data.snb.ch/api/cube/plkopr/data/csv/en?fromDate=2024-01'),
+        unemployment=unavailable('No free machine-readable Swiss unemployment series found (OECD/FRED has none; SECO/FSO need manual downloads).'),
+        policy=dict(kind='snb', id='snbgwdzid ZIG', code='ZIG', provider='SNB data portal', label='SNB policy rate', url='https://data.snb.ch/en/topics/snb/cube/snbgwdzid',
+                    fetch='https://data.snb.ch/api/cube/snbgwdzid/data/csv/en?fromDate=2023-01-01'),
+        y10=fred('IRLTLT01CHM156N'),
+        proxy={**fred('IR3TIB01CHM156N'), 'label': '3m interbank rate (OECD)'})),
+}
+USD_BANK = dict(name='United States', bank='Fed', inputs=dict(
+    policy={**fred('DFEDTARU'), 'provider': 'Federal Reserve via FRED', 'label': 'Fed funds target (upper bound)'},
+    proxy={**fred('DGS2'), 'provider': 'US Treasury via FRED', 'label': '2y Treasury yield'}))
+
+MEETINGS = {
+    'Fed': dict(url='https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm', parser='fomc'),
+    'ECB': dict(url='https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html', parser=parse_ecb_meetings),
+    'BoJ': dict(url='https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm', parser=parse_boj_meetings),
+    'BoE': dict(url='https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates', parser=parse_boe_meetings),
+    'SNB': dict(url='https://www.snb.ch/en/services-events/digital-services/event-schedule', parser=parse_snb_meetings),
+    'RBA': dict(url='https://www.rba.gov.au/schedules-events/board-meeting-schedules.html', unavailable='RBA site returns 403 Forbidden to automated requests.'),
+    'BoC': dict(url='https://www.bankofcanada.ca/press/upcoming-events/?event_type=interest-rate-announcement', unavailable='BoC schedule page renders dates with JavaScript; no machine-readable calendar found.'),
+}
+
+
+# ---------- fetching ----------
+def fetch_rows(spec, get=_get):
+    kind = spec['kind']
+    if kind == 'fred':
+        return parse_fred_csv(get(FRED_URL.format(spec['id'])))
+    if kind == 'ecb':
+        return parse_ecb_csv(get(spec['fetch']))
+    if kind == 'eurostat':
+        return parse_eurostat(get(spec['fetch']))
+    if kind == 'ons':
+        return parse_ons(get(spec['fetch']), spec['freq'])
+    if kind == 'boe':
+        return parse_boe(get(spec['fetch']))
+    if kind == 'valet':
+        return parse_valet(get(spec['fetch']), spec['id'])
+    if kind == 'snb':
+        return parse_snb(get(spec['fetch']), spec['code'])
+    raise ValueError('unknown source')
+
+
+def build_input(spec, rows, offline=None):
+    if spec['kind'] == 'none':
+        return dict(available=False, reason=spec['reason'])
+    if not rows:
+        return dict(available=False, reason=f'{spec["provider"]} {spec["id"]}: no observations returned.', url=spec['url'])
+    latest = yoy_from_qoq(rows) if spec.get('transform') == 'qoq_to_yoy' else rows[-1]
+    if latest is None:
+        return dict(available=False, reason='Not enough quarters to compute y/y.', url=spec['url'])
+    out = dict(available=True, date=latest[0], value=round(latest[1], 4), provider=spec['provider'], series=spec['id'],
+               url=spec['url'], label=spec.get('label'), note=spec.get('note'))
+    if offline:
+        out.update(offline)
+    return out
+
+
+def score_currency(inputs, unemp_change):
+    s = {}
+    if inputs['gdp']['available']:
+        s['gdp'] = clamp((inputs['gdp']['value'] - 1.5) * 2.0)
+    if inputs['cpi']['available']:
+        s['cpi'] = clamp((inputs['cpi']['value'] - 2.0) * 3.0)
+    if unemp_change is not None:
+        s['unemployment'] = clamp(-unemp_change * 5.0)
+    if inputs['policy']['available']:
+        s['policy'] = clamp((inputs['policy']['value'] - 2.25) * 2.2)
+    if inputs['y10']['available']:
+        s['y10'] = clamp((inputs['y10']['value'] - 2.5) * 2.4)
+    pillars = {
+        'growth': [s[k] for k in ('gdp',) if k in s],
+        'inflation': [s[k] for k in ('cpi',) if k in s],
+        'employment': [s[k] for k in ('unemployment',) if k in s],
+        'monetary': [s[k] for k in ('policy', 'y10') if k in s],
+    }
+    avg = {p: (sum(v) / len(v) if v else None) for p, v in pillars.items()}
+    used = {p: w for p, w in WEIGHTS.items() if avg[p] is not None}
+    total = sum(used.values())
+    net = None if not total else sum(avg[p] * w for p, w in used.items()) / total * 10.0
+    return dict(inputScores={k: round(v, 3) for k, v in s.items()},
+                pillars={p: (None if v is None else round(v, 3)) for p, v in avg.items()},
+                score=None if net is None else round(net, 2), partial=len(used) < 4,
+                missingPillars=[p for p in WEIGHTS if avg[p] is None])
+
+
+def bank_entry(bank, ccy, spec_policy, policy_rows, spec_proxy, proxy_in, meetings, today, policy_in=None):
+    pol = policy_in or build_input(spec_policy, policy_rows)
+    entry = dict(bank=bank, currency=ccy, policy=pol)
+    if pol['available'] and spec_policy.get('note'):
+        entry['lastChange'] = None
+        entry['trend'] = None
+        entry['changeReason'] = 'Official decision history is not freely machine-readable; the monthly market rate shown moves without decisions, so last change and trend are not inferred.'
+    elif pol['available']:
+        lc = last_change(policy_rows)
+        entry['lastChange'] = lc
+        entry['trend'] = stance_trend(policy_rows, today)
+    entry['proxy'] = proxy_in
+    entry['proxyRead'] = proxy_read(proxy_in.get('value') if proxy_in.get('available') else None, pol.get('value'))
+    if entry['proxyRead'] and _age_days(proxy_in.get('date'), today) > 120:
+        entry['proxyRead'] = dict(gap=None, read=f'proxy last published {proxy_in["date"]}; too stale to compare with the current policy rate')
+    entry['meetings'] = meetings
+    upcoming = [d for d in meetings.get('dates', []) if d >= today.isoformat()]
+    entry['nextMeeting'] = upcoming[0] if upcoming else None
+    return entry
+
+
+def build(fetched, meetings, today=None):
+    """fetched: {(ccy, field): (rows, offline_or_None) | Exception-string}; pure."""
+    today = today or date.today()
+    currencies, banks = {}, []
+    for ccy, cfg in CURRENCIES.items():
+        ins, rows_by = {}, {}
+        for field, spec in cfg['inputs'].items():
+            got = fetched.get((ccy, field))
+            if spec['kind'] == 'none':
+                ins[field] = build_input(spec, None)
+            elif isinstance(got, tuple):
+                rows_by[field] = got[0]
+                ins[field] = build_input(spec, got[0], got[1])
+            else:
+                ins[field] = dict(available=False, reason=str(got or 'Download failed.'), url=spec.get('url'))
+        uc = change_over(rows_by['unemployment']) if ins['unemployment']['available'] else None
+        if uc:
+            ins['unemployment']['change12m'] = round(uc[1], 3)
+        sc = score_currency(ins, uc[1] if uc else None)
+        currencies[ccy] = dict(name=cfg['name'], bank=cfg['bank'], inputs=ins, **sc)
+        banks.append(bank_entry(cfg['bank'], ccy, cfg['inputs']['policy'], rows_by.get('policy', []),
+                                cfg['inputs']['proxy'], ins['proxy'], meetings.get(cfg['bank'], {}), today, ins['policy']))
+    usd_ins = {}
+    usd_rows = {}
+    for field, spec in USD_BANK['inputs'].items():
+        got = fetched.get(('USD', field))
+        if isinstance(got, tuple):
+            usd_rows[field] = got[0]
+            usd_ins[field] = build_input(spec, got[0], got[1])
+        else:
+            usd_ins[field] = dict(available=False, reason=str(got or 'Download failed.'), url=spec['url'])
+    banks.insert(0, bank_entry('Fed', 'USD', USD_BANK['inputs']['policy'], usd_rows.get('policy', []),
+                               USD_BANK['inputs']['proxy'], usd_ins['proxy'], meetings.get('Fed', {}), today, usd_ins['policy']))
+    return dict(builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), today=today.isoformat(),
+                weights=WEIGHTS, adaptations=ADAPTATIONS, currencies=currencies, banks=banks,
+                toneRule='Statement tone is not scored: no transparent free text rule was added; stance uses rate changes and the market proxy only.')
+
+
+def fetch_all(get=_get):
+    from feed_cache import with_cache
+    fetched = {}
+    jobs = [(c, f, s) for c, cfg in CURRENCIES.items() for f, s in cfg['inputs'].items() if s['kind'] != 'none']
+    jobs += [('USD', f, s) for f, s in USD_BANK['inputs'].items()]
+    cache_rows = {}
+    for ccy, field, spec in jobs:   # sequential: FRED throttles parallel requests
+        key = f'fx-{spec["kind"]}-{spec["id"]}'
+        if key in cache_rows:
+            fetched[(ccy, field)] = cache_rows[key]
+            continue
+        try:
+            rows, off = with_cache(key, lambda s=spec: fetch_rows(s, get) or (_ for _ in ()).throw(ValueError('No observations returned.')))
+            fetched[(ccy, field)] = cache_rows[key] = (rows, off)
+        except Exception as e:
+            fetched[(ccy, field)] = f'{spec["provider"]} {spec["id"]}: {e if isinstance(e, ValueError) else "download failed"}'
+    meetings = {}
+    for bank, m in MEETINGS.items():
+        if 'unavailable' in m:
+            meetings[bank] = dict(available=False, reason=m['unavailable'], url=m['url'])
+            continue
+        try:
+            if m['parser'] == 'fomc':
+                from event_reaction import parse_fomc
+                parser = parse_fomc
+            else:
+                parser = m['parser']
+            dates, off = with_cache(f'fx-meetings-{bank}', lambda u=m['url'], p=parser: p(get(u)) or (_ for _ in ()).throw(ValueError('Calendar page could not be parsed.')))
+            meetings[bank] = dict(available=True, dates=dates, url=m['url'], **(off or {}))
+        except Exception as e:
+            meetings[bank] = dict(available=False, reason=str(e) if isinstance(e, ValueError) else 'Calendar unavailable.', url=m['url'])
+    return build(fetched, meetings)
+
+
+if __name__ == '__main__':
+    import sys
+    try:
+        from feed_cache import load, save
+        cached = load('fx-scorecards')
+        fresh = cached and '--refresh' not in sys.argv and (datetime.now(timezone.utc) - datetime.fromisoformat(cached['savedAt'])).total_seconds() < 6 * 3600
+        payload = cached['payload'] if fresh else fetch_all()
+        if not fresh:
+            save('fx-scorecards', payload)
+        print(json.dumps(payload, allow_nan=False))
+    except Exception as error:
+        print(json.dumps({'error': str(error) if isinstance(error, ValueError) else 'FX scorecard data unavailable.'}))
