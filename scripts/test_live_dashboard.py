@@ -8,12 +8,13 @@ from unittest.mock import patch
 from live_data import parse_fred, transformed, OUT, fingerprint
 from forecast import context, validate, config, generate
 
+# Frozen snapshot of a real FRED/ISM refresh (refreshedAt 2026-10-30) so these
+# tests never depend on the network, the local database, or today's date.
+FIXTURE = Path(__file__).parent / 'fixtures' / 'current_snapshot.json'
+FIXTURE_TODAY = date(2026, 10, 30)
+
 def load_current_data():
-    current_file = OUT / 'current.json'
-    if current_file.exists():
-        return json.loads(current_file.read_text())
-    from database import get_macro_snapshot
-    return get_macro_snapshot('current')
+    return json.loads(FIXTURE.read_text())
 
 class DataTests(unittest.TestCase):
     def test_csv_missing_future_and_duplicates(self):
@@ -34,9 +35,9 @@ class DataTests(unittest.TestCase):
 
     def test_all_current_series_recent_and_valid(self):
         data=load_current_data()
-        self.assertEqual(len(data['series']),15)
+        self.assertEqual(len(data['series']),17)
         self.assertEqual(data['errors'],{})
-        self.assertEqual(len({s['seriesId'] for s in data['series'] if s['provider']=='FRED'}),12)
+        self.assertEqual(len({s['seriesId'] for s in data['series'] if s['provider']=='FRED'}),14)
         for s in data['series']:
             self.assertGreaterEqual(s['points'][-1][0],'2026-04-01')
             self.assertEqual(len({p[0] for p in s['points']}),len(s['points']))
@@ -44,12 +45,12 @@ class DataTests(unittest.TestCase):
         self.assertIn('2025-11-01',cpi['gaps'])
         self.assertNotIn('2025-10-01',[p[0] for p in cpi['points']])
         self.assertEqual(data['fingerprint'],fingerprint(data))
-        self.assertEqual(len(context(data)['targets']),14)
+        self.assertEqual(len(context(data,FIXTURE_TODAY)['targets']),16)
 
 class ForecastTests(unittest.TestCase):
     def setUp(self):
         self.data=load_current_data()
-        self.ctx=context(self.data)
+        self.ctx=context(self.data,FIXTURE_TODAY)
         self.response={'outlook':'Test fixture only','predictions':[dict(id=t['id'],target_date=t['target_date'],estimate=t['last_value'],low=t['last_value'],high=t['last_value'],reason='Test fixture',risk='Test fixture') for t in self.ctx['targets']]}
 
     def test_output_rejections(self):
@@ -64,7 +65,7 @@ class ForecastTests(unittest.TestCase):
 
     def test_failed_or_stale_excluded(self):
         d=copy.deepcopy(self.data);d['series'][0]['status']='refresh_failed'
-        self.assertNotIn(d['series'][0]['id'],{t['id'] for t in context(d)['targets']})
+        self.assertNotIn(d['series'][0]['id'],{t['id'] for t in context(d,FIXTURE_TODAY)['targets']})
         d['refreshedAt']='2020-01-01'
         with self.assertRaises(ValueError):context(d)
         with self.assertRaises(ValueError):context({'mode':'archive'})
@@ -72,7 +73,7 @@ class ForecastTests(unittest.TestCase):
     def test_gap_aware_benchmark(self):
         cpi=next(t for t in self.ctx['targets'] if t['id']=='cpi')
         self.assertIn('2025-11-01',cpi['gaps_before'])
-        self.assertEqual(cpi['target_date'],'2026-09-01')
+        self.assertEqual(cpi['target_date'],'2026-10-01')
 
     def test_generation_and_secret_storage_isolated(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -86,8 +87,8 @@ class ForecastTests(unittest.TestCase):
                 env.write_text('GEMINI_API_KEY=updated-test-key\n')
                 self.assertEqual(config()['key'],'updated-test-key')
                 with patch('forecast.call_gemini',return_value=copy.deepcopy(self.response)):
-                    result=generate(self.data)
-                self.assertEqual(len(result['predictions']),15)
+                    result=generate(self.data,FIXTURE_TODAY)
+                self.assertEqual(len(result['predictions']),17)
                 jobs=next(x for x in result['predictions'] if x['id']=='jobs')
                 payroll=next(x for x in result['predictions'] if x['id']=='payrolls')
                 self.assertAlmostEqual(payroll['estimate'],payroll['last_value']+jobs['estimate']/1000)

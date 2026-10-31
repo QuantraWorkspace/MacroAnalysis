@@ -197,11 +197,11 @@ def call_gemini(ctx, settings):
         raise ValueError('Intelligent Engine returned unreadable forecast data. Nothing was saved.') from None
     return validate(result,ctx)
 
-def generate(data):
+def generate(data, today=None):
     settings=config()
     if not settings['key']:
         raise ValueError('Configure Intelligent Engine API key in settings. No model forecast has been generated.')
-    ctx=context(data)
+    ctx=context(data, today)
     result=call_gemini(ctx,settings)
     by_id={s['id']:s for s in data['series']}
     inputs={s['id']:s for s in ctx['targets']}

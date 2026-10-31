@@ -17,9 +17,16 @@ ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = ROOT / 'data' / 'quantra.db'
 
 
-def get_connection(db_path=None):
+_INITIALIZED = set()
+
+
+def get_connection(db_path=None, _skip_init=False):
     path = Path(db_path) if db_path else DB_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Create the schema the first time a database is opened in this process, so a
+    # fresh clone (no data/quantra.db) works without a separate setup step.
+    if not _skip_init and str(path.resolve()) not in _INITIALIZED:
+        init_db(path)
     conn = sqlite3.connect(str(path), timeout=10.0)
     conn.row_factory = sqlite3.Row
     # High-concurrency WAL mode configuration
@@ -32,7 +39,9 @@ def get_connection(db_path=None):
 
 def init_db(db_path=None):
     """Initialize database schema with all required tables and indexes."""
-    with get_connection(db_path) as conn:
+    path = Path(db_path) if db_path else DB_PATH
+    _INITIALIZED.add(str(path.resolve()))
+    with get_connection(path, _skip_init=True) as conn:
         conn.executescript("""
         CREATE TABLE IF NOT EXISTS calendar_events (
             id TEXT PRIMARY KEY,
