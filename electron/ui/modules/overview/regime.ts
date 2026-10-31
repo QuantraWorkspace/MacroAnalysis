@@ -15,7 +15,7 @@ function renderQuadrantChart(gx, iy) {
   }
 
   const w = root.clientWidth || 400;
-  const h = 330;
+  const h = 420;
   const pad = 42;
   const midX = w / 2;
   const midY = h / 2;
@@ -47,43 +47,43 @@ function renderQuadrantChart(gx, iy) {
       <!-- Quadrant Background Zones -->
       <!-- Q2: Stagflation (Top Left) -->
       <rect x="${pad}" y="${pad}" width="${midX - pad}" height="${midY - pad}" fill="rgba(244, 63, 94, 0.08)" rx="4" />
-      <text x="${pad + 12}" y="${pad + 20}" fill="var(--bearish)" font-size="11" font-weight="800">Q2: STAGFLATION</text>
-      <text x="${pad + 12}" y="${pad + 34}" fill="var(--text-muted)" font-size="9.5">Growth decelerating · Inflation sticky</text>
+      <text x="${pad + 12}" y="${pad + 20}" fill="var(--bearish)" font-size="15" font-weight="700">Q2 · Stagflation</text>
+      <text x="${pad + 12}" y="${pad + 38}" fill="var(--text-muted)" font-size="12">Growth decelerating · Inflation sticky</text>
 
       <!-- Q1: Reflation (Top Right) -->
       <rect x="${midX}" y="${pad}" width="${midX - pad}" height="${midY - pad}" fill="rgba(16, 185, 129, 0.08)" rx="4" />
-      <text x="${w - pad - 12}" y="${pad + 20}" text-anchor="end" fill="var(--bullish)" font-size="11" font-weight="800">Q1: REFLATION</text>
-      <text x="${w - pad - 12}" y="${pad + 34}" text-anchor="end" fill="var(--text-muted)" font-size="9.5">Growth expanding · Pricing power</text>
+      <text x="${w - pad - 12}" y="${pad + 20}" text-anchor="end" fill="var(--bullish)" font-size="15" font-weight="700">Q1 · Reflation</text>
+      <text x="${w - pad - 12}" y="${pad + 38}" text-anchor="end" fill="var(--text-muted)" font-size="12">Growth expanding · Pricing power</text>
 
       <!-- Q3: Deflation (Bottom Left) -->
       <rect x="${pad}" y="${midY}" width="${midX - pad}" height="${midY - pad}" fill="rgba(168, 85, 247, 0.08)" rx="4" />
-      <text x="${pad + 12}" y="${h - pad - 22}" fill="var(--accent-purple)" font-size="11" font-weight="800">Q3: DEFLATION</text>
-      <text x="${pad + 12}" y="${h - pad - 10}" fill="var(--text-muted)" font-size="9.5">Contraction · Aggressive easing</text>
+      <text x="${pad + 12}" y="${h - pad - 26}" fill="var(--accent-purple)" font-size="15" font-weight="700">Q3 · Deflation</text>
+      <text x="${pad + 12}" y="${h - pad - 10}" fill="var(--text-muted)" font-size="12">Contraction · Aggressive easing</text>
 
       <!-- Q4: Goldilocks (Bottom Right) -->
       <rect x="${midX}" y="${midY}" width="${midX - pad}" height="${midY - pad}" fill="rgba(0, 210, 255, 0.08)" rx="4" />
-      <text x="${w - pad - 12}" y="${h - pad - 22}" text-anchor="end" fill="var(--accent-cyan)" font-size="11" font-weight="800">Q4: GOLDILOCKS</text>
-      <text x="${w - pad - 12}" y="${h - pad - 10}" text-anchor="end" fill="var(--text-muted)" font-size="9.5">Growth robust · Inflation easing</text>
+      <text x="${w - pad - 12}" y="${h - pad - 26}" text-anchor="end" fill="var(--accent-cyan)" font-size="15" font-weight="700">Q4 · Goldilocks</text>
+      <text x="${w - pad - 12}" y="${h - pad - 10}" text-anchor="end" fill="var(--text-muted)" font-size="12">Growth robust · Inflation easing</text>
 
       <!-- Center Crosshair Axes -->
       <line x1="${pad}" y1="${midY}" x2="${w - pad}" y2="${midY}" stroke="var(--chart-crosshair)" stroke-width="1.5" stroke-dasharray="3 3"/>
       <line x1="${midX}" y1="${pad}" x2="${midX}" y2="${h - pad}" stroke="var(--chart-crosshair)" stroke-width="1.5" stroke-dasharray="3 3"/>
 
       <!-- Axis Labels -->
-      <text x="${w - pad}" y="${midY - 8}" text-anchor="end" fill="var(--text-secondary)" font-size="10" font-weight="700">Growth (+)</text>
-      <text x="${pad}" y="${midY - 8}" text-anchor="start" fill="var(--text-secondary)" font-size="10" font-weight="700">Growth (-)</text>
-      <text x="${midX + 8}" y="${pad + 14}" fill="var(--text-secondary)" font-size="10" font-weight="700">Inflation (+)</text>
-      <text x="${midX + 8}" y="${h - pad - 6}" fill="var(--text-secondary)" font-size="10" font-weight="700">Inflation (-)</text>
+      <text x="${w - pad}" y="${midY - 8}" text-anchor="end" fill="var(--text-secondary)" font-size="12" font-weight="700">Growth (+)</text>
+      <text x="${pad}" y="${midY - 8}" text-anchor="start" fill="var(--text-secondary)" font-size="12" font-weight="700">Growth (-)</text>
+      <text x="${midX}" y="${pad - 8}" text-anchor="middle" fill="var(--text-secondary)" font-size="13" font-weight="700">Inflation (+)</text>
+      <text x="${midX}" y="${h - pad + 18}" text-anchor="middle" fill="var(--text-secondary)" font-size="13" font-weight="700">Inflation (-)</text>
 
       <!-- Trailing Vector (3M ago -> Now) -->
       <line x1="${prevX}" y1="${prevY}" x2="${ptX}" y2="${ptY}" stroke="#00d2ff" stroke-width="2.5" stroke-dasharray="4 3" marker-end="url(#arrow)" opacity="0.8"/>
       <circle cx="${prevX}" cy="${prevY}" r="4" fill="#64748b"/>
-      <text x="${prevX}" y="${prevY - 8}" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="var(--font-mono)">3M Ago</text>
+      <text x="${prevX}" y="${prevY - 8}" text-anchor="middle" fill="#94a3b8" font-size="12" font-family="var(--font-mono)">3M Ago</text>
 
       <!-- Current Coordinate Point with Pulse Glow -->
       <circle cx="${ptX}" cy="${ptY}" r="18" fill="url(#ptGlow)"/>
       <circle cx="${ptX}" cy="${ptY}" r="6.5" fill="#00d2ff" stroke="#ffffff" stroke-width="2"/>
-      <text x="${ptX}" y="${ptY - 12}" text-anchor="middle" fill="var(--text-highlight)" font-size="11" font-weight="800" font-family="var(--font-mono)">${state.simActive ? 'SIM' : 'NOW'}</text>
+      <text x="${ptX}" y="${ptY - 12}" text-anchor="middle" fill="var(--text-highlight)" font-size="13" font-weight="800" font-family="var(--font-mono)">${state.simActive ? 'SIM' : 'NOW'}</text>
     </svg>
   `;
 }
