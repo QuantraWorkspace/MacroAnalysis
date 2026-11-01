@@ -1,4 +1,5 @@
 """USD calendar and per-event Gemini research. Secrets never leave this backend."""
+from log_util import warn
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -162,6 +163,11 @@ def append_history(events, path=None):
 
 def save_calendar(result):
     atomic_json(CACHE / 'calendar.json', result)
+    try:
+        from surprise_index import save_events
+        save_events(result.get('events'))
+    except Exception as error:
+        warn('surprise history', error)
     try:
         append_history(result.get('events'))
     except Exception:
