@@ -22,3 +22,17 @@ export const CHART_COLORS = {
   label: '#94a3b8',
   outline: '#ffffff',
 };
+
+export const FEED_TIMEOUT_MS = 200000;
+
+// Trade ideas: model output from bias + pair scores, never advice.
+export const IDEAS = {
+  minPairScore: 20,          // |pair score| needed before a pair idea is listed
+  stopMoves: 1.5,            // stop distance in mean daily moves
+  targetMoves: 3.0,          // target distance in mean daily moves
+};
+
+// Position sizing contract sizes (units per standard lot).
+export const CONTRACTS = { XAUUSD: 100, FX: 100000 };
+
+export const COMMAND_BAR_MAX_RESULTS = 8;
