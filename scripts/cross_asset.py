@@ -1,0 +1,96 @@
+"""Cross-asset context: levels, 1d/1w/1m changes and rolling correlation of daily returns with gold."""
+from datetime import date, datetime, timedelta, timezone
+import json
+import math
+import sys
+
+from config import CROSS_ASSETS, CROSS_ASSET_TTL_H, CROSS_CORR_DAYS, CROSS_LOOKBACK_DAYS, FRED_CSV_URL, FRED_SERIES_URL, XAUS_CHART_URL
+
+
+def value_on_or_before(rows, day):
+    prior = [r for r in rows if r[0] <= day]
+    return prior[-1] if prior else None
+
+
+def changes(rows, diff=False):
+    """Change of the latest value vs the value ~N calendar days earlier (absolute if diff, else %)."""
+    if not rows:
+        return {}
+    d, v = rows[-1]
+    out = {}
+    for label, days in CROSS_LOOKBACK_DAYS.items():
+        ref = rows[-2] if label == '1d' and len(rows) > 1 else value_on_or_before(rows, (date.fromisoformat(d) - timedelta(days=days)).isoformat())
+        if not ref or ref[0] == d or (not diff and not ref[1]):
+            out[label] = None
+        else:
+            out[label] = round(v - ref[1], 4) if diff else round((v / ref[1] - 1) * 100, 3)
+    return out
+
+
+def returns(rows, diff=False):
+    return {d: (v - p if diff else (v / p - 1)) for (_, p), (d, v) in zip(rows, rows[1:]) if diff or p}
+
+
+def correlation(a, b, window=CROSS_CORR_DAYS):
+    days = sorted(set(a) & set(b))[-window:]
+    if len(days) < max(10, window // 3):
+        return None, len(days)
+    x, y = [a[d] for d in days], [b[d] for d in days]
+    mx, my = sum(x) / len(x), sum(y) / len(y)
+    sx = math.sqrt(sum((i - mx) ** 2 for i in x))
+    sy = math.sqrt(sum((j - my) ** 2 for j in y))
+    if not sx or not sy:
+        return None, len(days)
+    return round(sum((i - mx) * (j - my) for i, j in zip(x, y)) / (sx * sy), 3), len(days)
+
+
+def build(series, gold_rows, errors=None, today=None):
+    """series: {asset id: rows}; pure."""
+    errors = errors or {}
+    gold_ret = returns(gold_rows) if gold_rows else {}
+    out = []
+    for spec in CROSS_ASSETS:
+        rows = series.get(spec['id'])
+        base = dict(id=spec['id'], name=spec['name'], unit=spec['unit'], series=spec['series'], note=spec.get('note'),
+                    url=FRED_SERIES_URL.format(spec['series']))
+        if not rows:
+            out.append({**base, 'available': False, 'reason': errors.get(spec['id'], 'No observations returned.')})
+            continue
+        diff = spec.get('diff', False)
+        monthly = spec.get('monthly', False)
+        corr, n = correlation(returns(rows, diff), gold_ret) if gold_ret and not monthly else (None, 0)
+        chg = changes(rows, diff)
+        if monthly:   # only a month-on-month change is meaningful
+            chg = {'1d': None, '1w': None, '1m': round((rows[-1][1] / rows[-2][1] - 1) * 100, 3) if len(rows) > 1 and rows[-2][1] else None}
+        out.append({**base, 'available': True, 'date': rows[-1][0], 'value': rows[-1][1], 'changes': chg,
+                    'changeKind': 'abs' if diff else 'pct', 'goldCorr': corr, 'corrDays': n,
+                    'corrNote': 'monthly series; daily correlation not computed' if monthly else None})
+    gold = dict(available=bool(gold_rows), date=gold_rows[-1][0] if gold_rows else None,
+                value=gold_rows[-1][1] if gold_rows else None, changes=changes(gold_rows) if gold_rows else {},
+                reason=errors.get('gold'))
+    return dict(builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), corrDays=CROSS_CORR_DAYS,
+                gold=gold, assets=out)
+
+
+def fetch_all():
+    from feed_cache import with_cache
+    from fx_scorecards import _get, parse_fred_csv
+    series, errors = {}, {}
+    for spec in CROSS_ASSETS:
+        try:
+            rows, _ = with_cache(f'cross-{spec["series"]}', lambda s=spec: parse_fred_csv(_get(FRED_CSV_URL.format(s['series']))) or (_ for _ in ()).throw(ValueError('empty')))
+            series[spec['id']] = [r for r in rows if r[0] >= (date.today() - timedelta(days=800)).isoformat()]
+        except Exception as e:
+            errors[spec['id']] = f'FRED {spec["series"]}: {e if isinstance(e, ValueError) else "download failed"}'
+    gold = []
+    try:
+        raw, _ = with_cache('cross-gold', lambda: json.loads(_get(XAUS_CHART_URL + 'symbol=xau&interval=1d&range=2y')))
+        gold = [(datetime.fromtimestamp(p['t'], timezone.utc).date().isoformat(), float(p['c'])) for p in raw.get('points', []) if p.get('c') is not None]
+    except Exception as e:
+        errors['gold'] = f'XAUS gold daily: {e if isinstance(e, ValueError) else "download failed"}'
+    return build(series, gold, errors)
+
+
+if __name__ == '__main__':
+    from feed_cache import cached_or_fetch
+    print(json.dumps(cached_or_fetch('cross-asset', fetch_all, CROSS_ASSET_TTL_H, '--refresh' in sys.argv), allow_nan=False))

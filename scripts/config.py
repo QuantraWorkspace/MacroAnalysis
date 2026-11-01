@@ -45,3 +45,66 @@ LOOPBACK_NAMES = ('127.0.0.1', 'localhost')
 GEMINI_GENERATE_URL = 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
 TIMEOUT_GEMINI = 60
 GEMINI_RETRY_429_S = 2.0
+
+# ---- Cross-asset context (free FRED daily series; gold from XAUS). ----
+# DXY (ICE) is not free; the Fed broad dollar index is used and labelled as a substitute.
+CROSS_ASSETS = [
+    dict(id='spx', name='S&P 500', source='fred', series='SP500', unit='index'),
+    dict(id='ndx', name='Nasdaq Composite', source='fred', series='NASDAQCOM', unit='index'),
+    dict(id='wti', name='WTI crude', source='fred', series='DCOILWTICO', unit='$/bbl'),
+    dict(id='brent', name='Brent crude', source='fred', series='DCOILBRENTEU', unit='$/bbl'),
+    dict(id='copper', name='Copper (IMF monthly)', source='fred', series='PCOPPUSDM', unit='$/t', monthly=True,
+         note='Daily COMEX copper is not free; IMF global copper price is monthly.'),
+    dict(id='vix', name='VIX', source='fred', series='VIXCLS', unit='index'),
+    dict(id='dollar', name='Broad USD index (DXY substitute)', source='fred', series='DTWEXBGS', unit='index',
+         note='ICE DXY is licensed; this is the Fed trade-weighted broad dollar index.'),
+    dict(id='real10', name='US 10y real yield (TIPS)', source='fred', series='DFII10', unit='%', diff=True),
+    dict(id='btc', name='Bitcoin (Coinbase)', source='fred', series='CBBTCUSD', unit='$'),
+]
+CROSS_CORR_DAYS = 60          # rolling window for daily-return correlation with gold
+CROSS_LOOKBACK_DAYS = {'1d': 1, '1w': 7, '1m': 30}
+CROSS_ASSET_TTL_H = 6
+
+# ---- Economic surprise index ----
+SURPRISE_WINDOWS_DAYS = (30, 90)
+SURPRISE_CLIP = 3.0
+SURPRISE_MIN_HISTORY = 4      # past surprises of the same event needed to use their std as scale
+SURPRISE_STORE = LOCAL_DIR / 'calendar' / 'surprises.json'
+
+# ---- News (free RSS) ----
+NEWS_FEEDS = [
+    dict(id='fed', name='Federal Reserve', url='https://www.federalreserve.gov/feeds/press_all.xml', bank=True),
+    dict(id='ecb', name='ECB', url='https://www.ecb.europa.eu/rss/press.html', bank=True),
+    dict(id='boe', name='Bank of England', url='https://www.bankofengland.co.uk/rss/news', bank=True),
+    dict(id='fxstreet', name='FXStreet', url='https://www.fxstreet.com/rss/news'),
+    dict(id='investing', name='Investing.com', url='https://www.investing.com/rss/news_1.rss'),
+]
+NEWS_MAX_ITEMS = 60
+NEWS_TTL_MIN = 20
+
+# ---- Morning brief ----
+BRIEF_DIR = LOCAL_DIR / 'brief'
+
+# ---- Trade journal (SQLite) ----
+JOURNAL_DEFAULT_CONTRACT = {'XAUUSD': 100.0}   # units per standard lot; FX = 100,000
+
+# ---- ALFRED vintages (needs a free FRED API key in .env as FRED_API_KEY) ----
+ALFRED_OBS_URL = 'https://api.stlouisfed.org/fred/series/observations'
+ALFRED_KEY_URL = 'https://fred.stlouisfed.org/docs/api/api_key.html'
+
+# Rule-based headline tagging: asset tags by keyword, impact by keyword weight.
+NEWS_ASSET_RULES = {
+    'XAU': r'\bgold\b|bullion|xau',
+    'USD': r'\bfed\b|fomc|powell|dollar|treasur|\bu\.?s\.?\b|payroll|\bcpi\b',
+    'EUR': r'\becb\b|lagarde|euro\b|eurozone|euro area|\beur',
+    'GBP': r'bank of england|\bboe\b|bailey|sterling|\bgbp|\buk\b|britain',
+    'JPY': r'\bboj\b|bank of japan|ueda|\byen\b|\bjpy|japan',
+    'AUD': r'\brba\b|reserve bank of australia|aussie|\baud\b|australia',
+    'CAD': r'bank of canada|\bboc\b|loonie|\bcad\b|canada',
+    'CHF': r'\bsnb\b|swiss|franc|\bchf\b',
+    'OIL': r'\boil\b|crude|opec|brent|\bwti\b',
+    'EQ': r'stocks|equities|s&p|nasdaq|dow\b',
+    'CRYPTO': r'bitcoin|crypto|\bbtc\b',
+}
+NEWS_HIGH_IMPACT = r'rate decision|raises|cuts? (interest )?rates?|hike|monetary policy (statement|decision)|inflation|payrolls|emergency|intervention|recession|tariff'
+NEWS_MEDIUM_IMPACT = r'speech|testimony|minutes|remarks|gdp|pmi|retail sales|outlook|forecast'
