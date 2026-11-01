@@ -32,6 +32,8 @@ def config():
             if name in ('INTELLIGENT_ENGINE_API_KEY','GEMINI_API_KEY','GOOGLE_API_KEY') and v:
                 keys.append(v)
     env_key = os.environ.get('INTELLIGENT_ENGINE_API_KEY') or os.environ.get('GEMINI_API_KEY') or os.environ.get('GOOGLE_API_KEY')
+    from secrets_store import keychain_get
+    env_key = keychain_get('GEMINI_API_KEY') or env_key
     if env_key:
         keys = [env_key]
     return {'key': keys[0] if keys else '', 'keys': keys,

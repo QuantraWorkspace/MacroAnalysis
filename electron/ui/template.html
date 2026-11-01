@@ -69,6 +69,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
             <span class="nav-label">Accuracy</span><kbd>6</kbd>
           </button>
+          <button class="nav-item" data-view="pro" id="tab-pro" title="Risk &amp; models (-)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span class="nav-label">Risk &amp; models</span><kbd>-</kbd>
+          </button>
           <button class="nav-item" data-view="workspace" id="tab-workspace" title="My workspace (7)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
             <span class="nav-label">My workspace</span><kbd>7</kbd>
@@ -659,6 +663,17 @@
     <section id="view-accuracy" class="view-section" aria-label="Accuracy dashboard">
       <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">Accuracy dashboard</h2><p>Frozen predictions, observed outcomes, and clear measurement coverage.</p></div><button id="refresh-analytics" class="btn-secondary">Refresh outcomes</button></div>
       <div id="analytics-content" class="panel" aria-live="polite">Open this view to load saved outcomes.</div>
+    </section>
+    <section id="view-pro" class="view-section" aria-label="Risk and models" data-tabs="health:Data health,models:Model cards,backtest:Walk-forward backtest,risk:Portfolio risk,import:Broker import,keys:API keys">
+      <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">Risk &amp; models</h2><p>Data health, model cards with honest accuracy, walk-forward backtest, portfolio risk and read-only broker import.</p></div>
+        <div class="panel-actions"><span id="pro-status" class="mc-meta"></span><button type="button" class="btn-secondary" id="pro-refresh">Refresh</button></div></div>
+      <div data-tablist></div>
+      <section data-tab="health" class="panel" aria-label="Data health"><div class="ta-panel-heading"><h3>Data health</h3><span>Freshness · gaps · outliers</span></div><div id="pro-health-content"></div></section>
+      <section data-tab="models" class="panel" aria-label="Model cards"><div class="ta-panel-heading"><h3>Model cards</h3><span>Inputs · method · limits · accuracy</span></div><div id="pro-models-content"></div></section>
+      <section data-tab="backtest" class="panel" aria-label="Walk-forward backtest"><div class="ta-panel-heading"><h3>Walk-forward backtest</h3><span>Out of sample · net of costs</span></div><div id="pro-backtest-content"></div></section>
+      <section data-tab="risk" class="panel" aria-label="Portfolio risk"><div class="ta-panel-heading"><h3>Portfolio risk</h3><span>Journal open trades</span></div><div id="pro-risk-content"></div></section>
+      <section data-tab="import" class="panel" aria-label="Broker import"><div class="ta-panel-heading"><h3>Broker statement import</h3><span>MT4 / MT5 · read-only</span></div><div id="pro-import-content"></div></section>
+      <section data-tab="keys" class="panel" aria-label="API keys"><div class="ta-panel-heading"><h3>API keys</h3><span>macOS keychain</span></div><div id="pro-keys-content"></div></section>
     </section>
     <section id="view-workspace" class="view-section" aria-label="Watchlist and paper-trading journal">
       <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">My workspace</h2><p>Save your watchlist and review simulated XAU/USD decisions.</p></div><button id="refresh-workspace" class="btn-secondary">Refresh workspace</button></div><div id="workspace-content" class="panel" aria-live="polite">Open this view to load your workspace.</div>

@@ -11,5 +11,11 @@
   "gold-drivers": {"script": "gold_drivers.py", "flags": ["--refresh"], "timeoutMs": 180000},
   "why-gold":     {"script": "why_gold.py", "flags": [], "timeoutMs": 120000},
   "heatmap":      {"script": "risk_heatmap.py", "flags": ["--refresh"], "timeoutMs": 60000},
-  "releases":     {"script": "event_summary.py", "flags": [], "timeoutMs": 180000}
+  "releases":     {"script": "event_summary.py", "flags": [], "timeoutMs": 180000},
+  "health":        {"script": "data_health.py", "flags": [], "timeoutMs": 30000},
+  "keys":          {"script": "secrets_store.py", "commands": ["status", "set", "delete"], "timeoutMs": 20000},
+  "model-cards":   {"script": "model_cards.py", "flags": [], "timeoutMs": 120000},
+  "backtest-wf":   {"script": "backtest_wf.py", "flags": ["--refresh"], "timeoutMs": 180000},
+  "risk":          {"script": "risk.py", "flags": [], "timeoutMs": 120000},
+  "broker-import": {"script": "mt_import.py", "commands": ["preview", "import"], "timeoutMs": 60000}
 }

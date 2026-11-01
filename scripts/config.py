@@ -182,3 +182,54 @@ HEATMAP_CURRENCIES = ('USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD')
 HEATMAP_IMPACT_SCORE = {'High': 3, 'Medium': 2, 'Low': 1}
 # Rate decisions recognised in the ForexFactory schedule (covers banks without a machine-readable calendar: RBA, BoC, RBNZ).
 CB_DECISION_TITLES = r'cash rate|overnight rate|official cash rate|federal funds rate|main refinancing rate|official bank rate|policy rate|monetary policy statement|rate statement'
+
+# ---- v12 pro layer ----
+# API keys: macOS keychain (service below) first, then the environment, then .env. Values are never printed.
+KEYCHAIN_SERVICE = 'kairos-macro-terminal'
+MANAGED_KEYS = {
+    'GEMINI_API_KEY': 'Gemini summaries, briefs and research (free key at aistudio.google.com)',
+    'FRED_API_KEY': 'ALFRED vintages for the honest backtest (free key at fredaccount.stlouisfed.org)',
+    'TELEGRAM_BOT_TOKEN': 'Optional Telegram alerts (from @BotFather)',
+    'TELEGRAM_CHAT_ID': 'Optional Telegram alerts: your chat id',
+}
+FEED_MAX_INPUT_BYTES = 2_000_000          # POST /api/feed body cap (broker statements can be large)
+
+# Data health: a series is "aging" past cadence*AGING + grace and "stale" past cadence*STALE + grace.
+HEALTH_AGING_FACTOR = 1.5
+HEALTH_STALE_FACTOR = 3.0
+HEALTH_GRACE_DAYS = {'daily': 4, 'weekly': 7, 'monthly': 45, 'quarterly': 100}
+HEALTH_GAP_FACTOR = 3.0                   # a gap > cadence * factor counts as missing data
+HEALTH_GAP_LOOKBACK_DAYS = 730
+HEALTH_OUTLIER_Z = 5.0                    # latest change vs the last 250 changes
+HEALTH_FEED_TTL_H = {'news': 6, 'brief': 24, 'cot': 168, 'cross-asset': 24, 'surprises': 24}
+
+# Forecast accuracy and the walk-forward backtest.
+ACCURACY_MIN_N = 12
+BACKTEST_COST_BPS = 3.0                   # round-trip cost per position change (spread + commission), bps of notional
+BACKTEST_THRESHOLD_GRID = (1.0, 1.5, 2.0, 2.5, 3.0, 4.0)   # |net| needed to take a position; chosen in-sample
+BACKTEST_TRAIN_MONTHS = 60
+BACKTEST_TEST_MONTHS = 12
+BACKTEST_START_MONTH = '2006-02'
+BACKTEST_TTL_H = 24
+
+# Risk layer.
+RISK_LOOKBACK_DAYS = 500
+RISK_VAR_LEVELS = (95, 99)
+RISK_STRESS = [
+    dict(id='usd_up', label='USD +2% vs all', usd=2.0),
+    dict(id='usd_down', label='USD −2% vs all', usd=-2.0),
+    dict(id='real_up', label='Real yields +50bp', realBp=50),
+    dict(id='gold_down', label='Gold −5%', gold=-5.0),
+    dict(id='risk_off', label='Risk-off: USD +1%, gold +2%, JPY/CHF +2%', usd=1.0, gold=2.0, havens={'JPY': 2.0, 'CHF': 2.0}),
+]
+# FRED daily FX used for P&L: (series, quote convention) -> USD per unit of the currency.
+RISK_FX_SERIES = {'EUR': ('DEXUSEU', 'usd_per'), 'GBP': ('DEXUSUK', 'usd_per'), 'AUD': ('DEXUSAL', 'usd_per'),
+                  'NZD': ('DEXUSNZ', 'usd_per'), 'JPY': ('DEXJPUS', 'per_usd'), 'CHF': ('DEXSZUS', 'per_usd'),
+                  'CAD': ('DEXCAUS', 'per_usd')}
+
+# Broker statement import (MT4/MT5 HTML or CSV). Read-only: no credentials, no trading.
+IMPORT_MAX_ROWS = 5000
+IMPORT_TAG = 'Imported from'
+# Known publication lags (cache-key prefix -> extra days): FRED H.10 FX and the broad dollar post a week late; SNB daily SARON monthly.
+HEALTH_PUBLICATION_LAG_DAYS = {'cross-DEX': 7, 'cross-DTWEXBGS': 7, 'fx-snb-snbgwdzid': 7}
+IMPORT_SYMBOL_ALIASES = {'GOLD': 'XAUUSD', 'XAU': 'XAUUSD', 'SILVER': 'XAGUSD'}

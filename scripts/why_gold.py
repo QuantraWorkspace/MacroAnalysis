@@ -6,6 +6,7 @@ a key the rule-based explanation lists the same inputs. Cached per gold date.
 """
 from datetime import datetime, timedelta, timezone
 import json
+import re
 import sys
 
 from config import CACHE_DIR, WHY_GOLD_DIR, WHY_GOLD_NEWS_H
@@ -25,6 +26,21 @@ def inputs(decomp, news, releases, day):
     return [dict(n=i + 1, **c) for i, c in enumerate(cites)]
 
 
+def move_words(pct):
+    """'rose 0.52%' / 'fell 1.29%' / 'was flat': the sign lives in the verb, never as a minus after 'fell'."""
+    if pct is None:
+        return 'moved (size unavailable)'
+    return 'was flat' if abs(pct) < 0.005 else f"{'rose' if pct > 0 else 'fell'} {abs(pct):.2f}%"
+
+
+NEG_AFTER_DOWN = re.compile(r'\b(down|fell|declined|dropped|lower|decreased|slid|lost)(\s+by)?\s+-(?=\d)', re.I)
+
+
+def clean_signs(text):
+    """Remove the double negative ('moved down by -1.29%') that LLM text sometimes produces."""
+    return NEG_AFTER_DOWN.sub(lambda m: f"{m[1]}{m[2] or ''} ", text)
+
+
 def rule_text(decomp, cites):
     if not decomp.get('available'):
         return 'Driver model unavailable; see the cited headlines and releases.'
@@ -32,7 +48,7 @@ def rule_text(decomp, cites):
     parts = [f"{d['name']} {d['contribution']:+.2f}% [{i + 1}]" for i, d in enumerate(decomp['drivers'])]
     lead = top[0]
     big_resid = abs(decomp['unexplained']) > abs(decomp['goldMove']) / 2
-    return (f"Gold moved {decomp['goldMove']:+.2f}% on {decomp['date']}. Model attribution: " + ', '.join(parts) +
+    return (f"Gold {move_words(decomp['goldMove'])} on {decomp['date']}. Model attribution: " + ', '.join(parts) +
             f". Largest driver: {lead['name']}. " + ('Most of the move is unexplained by rates, USD and VIX, so flows or news likely dominated; see headlines.' if big_resid else ''))
 
 
@@ -68,9 +84,10 @@ def build(generate=None, now=None, out_dir=None):
         from gemini import generate_text
         text = (generate or generate_text)(
             'Explain in at most 5 sentences why gold moved, for an FX/gold trader. Use ONLY the numbered inputs and cite them like [3]. '
-            'If the inputs do not explain the move, say so. No advice.\n' + json.dumps(dict(move=decomp.get('goldMove'), date=day, inputs=cites)), 400)
+            'If the inputs do not explain the move, say so. No advice. Describe moves with "rose" or "fell" and an unsigned percentage '
+            f'(start with: "Gold {move_words(decomp.get("goldMove"))} on {day}").\n' + json.dumps(dict(movePct=decomp.get('goldMove'), date=day, inputs=cites)), 400)
         if text:
-            out.update(text=text.strip(), mode='ai')
+            out.update(text=clean_signs(text.strip()), mode='ai')
     except ValueError as error:
         out['note'] += f' AI failed ({error}); rule-based text shown.'
     atomic_json(path, out)

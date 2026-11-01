@@ -9,13 +9,15 @@ Provides high-performance, single-file ACID persistence for:
 """
 
 from log_util import warn
+import os
 import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
 from config import ROOT
-DB_PATH = ROOT / 'data' / 'quantra.db'
+# QUANTRA_DB_PATH lets tests and demo captures use a scratch database instead of data/quantra.db.
+DB_PATH = Path(os.environ['QUANTRA_DB_PATH']) if os.environ.get('QUANTRA_DB_PATH') else ROOT / 'data' / 'quantra.db'
 
 
 _INITIALIZED = set()

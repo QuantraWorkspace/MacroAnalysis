@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, parse_qs
 from pathlib import Path
 import argparse
 import json
+from config import FEED_MAX_INPUT_BYTES
 import re
 import secrets
 import threading
@@ -157,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'error':'Request origin or session token rejected'},403)
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if not 0<=length<=(200000 if urlsplit(self.path).path == '/api/technical-analysis' else 20000 if urlsplit(self.path).path in ('/api/workspace', '/api/feed') else 4096):
+            if not 0<=length<=(200000 if urlsplit(self.path).path == '/api/technical-analysis' else FEED_MAX_INPUT_BYTES if urlsplit(self.path).path == '/api/feed' else 20000 if urlsplit(self.path).path == '/api/workspace' else 4096):
                 return self.reply({'error':'Request too large'},413)
             body=json.loads(self.rfile.read(length) or b'{}')
             if not isinstance(body,dict):

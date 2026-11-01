@@ -21,6 +21,7 @@ import { initAlerts, runAlertCheck } from './modules/alerts/center';
 import { initFx, renderFx } from './modules/fx/view';
 import { initMarkets, renderMarkets } from './modules/markets/view';
 import { initTrading, renderTrading } from './modules/trading/view';
+import { initPro, renderPro } from './modules/pro/view';
 import { initCommandBar } from './modules/shell/command-bar';
 import { initTableAlign } from './modules/core/table-align';
 import { initEventDay, openEventDay, renderNextEventCard } from './modules/calendar/event-day';
@@ -39,6 +40,7 @@ registerViews({
   markets: () => { void renderMarkets(); },
   trading: () => { void renderTrading(); },
   accuracy: () => { void renderAnalytics(); },
+  pro: () => { void renderPro(); },
   workspace: () => { void renderWorkspace(); }
 });
 
@@ -74,6 +76,7 @@ updateAllTimestamps();
 initFx(() => switchView('fx'));
 initMarkets();
 initTrading();
+initPro();
 initCommandBar(switchView, selectTab);
 initTableAlign();
 initAlerts();

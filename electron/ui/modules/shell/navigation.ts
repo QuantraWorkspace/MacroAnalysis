@@ -21,6 +21,7 @@ const VIEW_META = {
   exogenous:   { group: 'Gold',   label: 'XAU/USD value',      key: '4' },
   technical:   { group: 'Gold',   label: 'Technical analysis', key: '5' },
   accuracy:    { group: 'Review', label: 'Accuracy',           key: '6' },
+  pro:         { group: 'Review', label: 'Risk & models',      key: '-' },
   workspace:   { group: 'Review', label: 'My workspace',       key: '7' }
 };
 
