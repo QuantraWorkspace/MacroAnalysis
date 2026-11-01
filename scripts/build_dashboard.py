@@ -1,3 +1,4 @@
+from log_util import warn
 from datetime import datetime, date
 from collections import Counter
 import json
@@ -98,8 +99,8 @@ def render(payload):
         from database import save_macro_snapshot, checkpoint_db
         save_macro_snapshot('current', payload)
         checkpoint_db()
-    except Exception:
-        pass
+    except Exception as error:
+        warn('build_dashboard', error)
     print(f"Built {len(payload['series'])} indicators")
 
 if __name__ == "__main__":
@@ -121,7 +122,7 @@ if __name__ == "__main__":
         try:
             save_macro_snapshot('archive', payload)
             checkpoint_db()
-        except Exception:
-            pass
+        except Exception as error:
+            warn('build_dashboard', error)
 
     render(payload)

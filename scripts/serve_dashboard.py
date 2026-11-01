@@ -1,4 +1,5 @@
 """Local-only dashboard server. Keys stay in the backend, outside the served folder."""
+from log_util import warn
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 from pathlib import Path
@@ -19,8 +20,8 @@ def current():
         data = get_macro_snapshot('current')
         if data:
             return data
-    except Exception:
-        pass
+    except Exception as error:
+        warn('serve_dashboard', error)
     path=OUT/'current.json'
     return json.loads(path.read_text()) if path.exists() else json.loads((OUT/'data.json').read_text())
 
@@ -114,8 +115,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 from database import get_latest_forecast_run
                 result = get_latest_forecast_run()
-            except Exception:
-                pass
+            except Exception as error:
+                warn('serve_dashboard', error)
             if not result:
                 f=OUT/'forecast.json'
                 result=json.loads(f.read_text()) if f.exists() else None
@@ -163,7 +164,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(result['data'],mime=result['mime'],filename=result['filename'])
             except ValueError as error:
                 return self.reply({'error':str(error)},400)
-            except Exception:
+            except Exception as error:
+                warn('serve_dashboard', error)
                 return self.reply({'error':'The analysis could not be exported. Please try again.'},503)
         if path=='/api/workspace':
             from workspace import write
@@ -200,7 +202,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({'success': True, 'row': row})
             except ValueError as error:
                 return self.reply({'error': str(error)}, 400)
-            except Exception:
+            except Exception as error:
+                warn('serve_dashboard', error)
                 return self.reply({'error': 'Gold bias could not be frozen.'}, 503)
         if path not in ('/api/refresh','/api/forecast'):
             return self.reply({'error':'Not found'},404)
@@ -214,7 +217,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'forecast':result})
         except ValueError as e:
             return self.reply({'error':str(e)},400)
-        except Exception:
+        except Exception as error:
+            warn('serve_dashboard', error)
             return self.reply({'error':'The operation failed. Previous data was preserved. Retry or check the local server setup.'},500)
         finally:
             LOCK.release()

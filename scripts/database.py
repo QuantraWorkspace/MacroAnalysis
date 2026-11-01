@@ -8,6 +8,7 @@ Provides high-performance, single-file ACID persistence for:
 5. User settings and state
 """
 
+from log_util import warn
 import json
 import sqlite3
 from datetime import datetime, timezone
@@ -518,8 +519,8 @@ def save_macro_snapshot(snapshot_id, payload, db_path=None):
     if isinstance(payload, dict) and 'series' in payload:
         try:
             sync_macro_series_to_db(payload, db_path=db_path)
-        except Exception:
-            pass
+        except Exception as error:
+            warn('database', error)
 
 
 def get_macro_snapshot(snapshot_id='current', db_path=None):
@@ -636,8 +637,8 @@ def migrate_existing_data(db_path=None):
                 run_id = 'initial-baseline'
                 save_forecast_run(run_id, f_data, db_path=db_path)
                 count_forecasts += 1
-        except Exception:
-            pass
+        except Exception as error:
+            warn('database', error)
 
     forecasts_dir = ROOT / '.local' / 'forecasts'
     if forecasts_dir.exists():

@@ -1,4 +1,5 @@
 """Download published observations. Gemini never supplies the observed data."""
+from log_util import warn
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timezone
 from urllib.request import Request, urlopen
@@ -237,8 +238,8 @@ def refresh():
         from database import save_macro_snapshot, checkpoint_db
         save_macro_snapshot('current', payload)
         checkpoint_db()
-    except Exception:
-        pass
+    except Exception as error:
+        warn('live_data', error)
     render(payload)
     return payload
 
