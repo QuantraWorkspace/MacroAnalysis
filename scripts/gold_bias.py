@@ -46,9 +46,11 @@ def vintage_cutoff(month):
 
 
 def latest_pair(series, cutoff=None):
+    """Latest two values known by `cutoff` (YYYY-MM). Points may carry a third element, the publication date:
+    then availability is decided by publication (released in or before the cutoff month), not by reference month."""
     points = series.get('points') or []
     if cutoff:
-        points = [p for p in points if p[0][:7] <= cutoff]
+        points = [p for p in points if (p[2] if len(p) > 2 and p[2] else p[0])[:7] <= cutoff]
     if not points:
         return None, None
     curr = points[-1][1]
@@ -242,7 +244,11 @@ def monthly_returns_from_points(points):
     for i, month in enumerate(months):
         if month in returns or i == 0:
             continue
-        prev = monthly_levels[months[i - 1]]
+        y, mo = int(month[:4]), int(month[5:7])
+        prev_key = f'{y - 1}-12' if mo == 1 else f'{y}-{mo - 1:02d}'
+        if months[i - 1] != prev_key:
+            continue                                    # a skipped bar is not a one-month return
+        prev = monthly_levels[prev_key]
         curr = monthly_levels[month]
         if finite(prev) and prev != 0 and finite(curr):
             returns[month] = round((curr / prev - 1.0) * 100.0, 3)

@@ -32,23 +32,23 @@ def first_release(observations):
 
 
 def fetch_vintages(series_id, start='2015-01-01', get=None):
+    """First releases via ALFRED output_type=4 (chunked when a series has too many vintages) vs today's values."""
     key = env_value('FRED_API_KEY')
     if not key:
         return dict(status())
     from fx_scorecards import _get
+    from signal_history import AlfredAuthError, fetch_first_release
     get = get or _get
-    q = dict(series_id=series_id, api_key=key, file_type='json', observation_start=start,
-             realtime_start=start, realtime_end=date.today().isoformat())
     try:
-        raw = json.loads(get(ALFRED_OBS_URL + '?' + urlencode(q)))
-    except Exception:
+        first = fetch_first_release(series_id, start, get=get)
+        q = dict(series_id=series_id, api_key=key, file_type='json', observation_start=start)
+        raw = json.loads(get(ALFRED_OBS_URL + '?' + urlencode(q)))      # no real-time window = current vintage
+    except AlfredAuthError as e:
+        return dict(status(), error=str(e))
+    except Exception:  # noqa: BLE001 - the URL carries the key
         return dict(status(), error=f'ALFRED download failed for {series_id}.')
-    first = first_release(raw.get('observations', []))
-    latest = {}
-    for o in raw.get('observations', []):
-        if o.get('value') not in (None, '.') and o['realtime_end'] >= date.today().isoformat():
-            latest[o['date']] = float(o['value'])
-    rows = [dict(r, latest=latest.get(r['date'])) for r in first]
+    latest = {o['date']: float(o['value']) for o in raw.get('observations', []) if o.get('value') not in (None, '.')}
+    rows = [dict(date=r['date'], realtime_start=r.get('released'), value=r['value'], latest=latest.get(r['date'])) for r in first]
     revisions = [abs(r['latest'] - r['value']) for r in rows if r['latest'] is not None]
     return dict(status(), series=series_id, rows=rows[-36:], meanAbsRevision=round(sum(revisions) / len(revisions), 4) if revisions else None)
 

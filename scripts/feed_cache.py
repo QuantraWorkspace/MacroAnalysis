@@ -80,10 +80,13 @@ def cached_or_fetch(key, fetch, ttl_hours, force=False, cache_dir=None):
             if age < ttl_hours * 3600:
                 return cached['payload']
         payload = fetch()
-        save(key, payload, cache_dir)
+        if not (isinstance(payload, dict) and payload.get('error')):      # never cache an error payload
+            save(key, payload, cache_dir)
         return payload
     except Exception as error:
         cached = load(key, cache_dir)
+        if cached and not isinstance(cached['payload'], dict):
+            return cached['payload']                                       # list payloads: last good copy as-is
         if cached:
             return {**cached['payload'], 'offline': True, 'cachedAt': cached['savedAt'], 'offlineReason': str(error) if isinstance(error, ValueError) else 'Source unavailable.'}
         return {'error': str(error) if isinstance(error, ValueError) else 'Data unavailable.'}

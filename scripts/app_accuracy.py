@@ -13,7 +13,7 @@ from gold_bias import (
 
 from config import ANALYTICS_DIR
 LEDGER = ANALYTICS_DIR / 'outcomes.json'
-BACKTEST_CACHE = ANALYTICS_DIR / 'gold_bias_backtest.json'
+BACKTEST_CACHE = ANALYTICS_DIR / 'gold_bias_backtest_pit.json'   # v14: point-in-time (old look-ahead cache ignored)
 
 @contextmanager
 def ledger():
@@ -225,25 +225,49 @@ def fetch_gold_monthly_points():
     return points
 
 
+def gold_month_end_points():
+    """[[YYYY-MM-01, month-end close]] for complete months from GC=F daily closes (gaps-free monthly returns)."""
+    import gold_series
+    rows, err = gold_series.daily()
+    if rows is None:
+        raise RuntimeError(f'Gold daily history unavailable: {err}')
+    ends = gold_series.month_end_closes(rows, gold_series.current_month())
+    return [[f'{m}-01', c] for m, (_, c) in sorted(ends.items())]
+
+
 def historical_gold_backtest(series_list):
-    """Month-start vintage backtest vs monthly GC=F (cached ~24h)."""
+    """Month-start vintage backtest vs monthly GC=F (cached ~24h).
+
+    Point-in-time when FRED_API_KEY is available: ALFRED first releases, each counted from the month it was published,
+    so a month's call only uses data that existed at the start of that month. Without a key the renderer's revised series
+    are used and the result is flagged lookAhead (revisions + release-date look-ahead)."""
     cached = load_backtest_cache()
     if cached is not None:
         return cached
     try:
-        points = fetch_gold_monthly_points()
+        from signal_history import alfred_series
+        pit, prov = alfred_series()
+        points = gold_month_end_points()
         end = vintage_cutoff(calendar_month())
-        # Primary dashboard metric: medium+ freezes only (matches live ledger rule).
-        result = backtest(
-            series_list, points,
-            start_month='2006-02', end_month=end, freeze_only=True)
-        all_dir = backtest(
-            series_list, points,
-            start_month='2006-02', end_month=end, freeze_only=False)
-        result['source'] = 'Yahoo GC=F monthly · change-led · medium+ freezes'
+        from config import BACKTEST_START_MONTH
+        use = pit if pit is not None else series_list
+        result = backtest(use, points, start_month=BACKTEST_START_MONTH, end_month=end, freeze_only=True)
+        all_dir = backtest(use, points, start_month=BACKTEST_START_MONTH, end_month=end, freeze_only=False)
+        result['source'] = 'Yahoo GC=F daily → month-end closes · change-led · medium+ freezes'
         result['events'] = result.get('events') or []
         result['allDirectionalHitRate'] = all_dir.get('directionalHitRate')
         result['allDirectionalMonths'] = all_dir.get('directionalMonths')
+        result['allHitRate'] = all_dir.get('hitRate')               # every month, 3 classes, any strength
+        result['allMonths'] = all_dir.get('months')
+        result['pointInTime'] = pit is not None
+        result['provenance'] = prov
+        if pit is not None:
+            old = backtest(series_list, points, start_month=BACKTEST_START_MONTH, end_month=end, freeze_only=False)
+            result['lookAheadDirectionalHitRate'] = old.get('directionalHitRate')
+            result['lookAheadDirectionalMonths'] = old.get('directionalMonths')
+            result['dataNote'] = 'Point-in-time: ALFRED first releases, each counted from the month it was published.'
+        else:
+            result['dataNote'] = 'Look-ahead: revised data, and prior-month releases are used before they were published. Add FRED_API_KEY for a point-in-time record.'
         save_backtest_cache(result)
         return result
     except Exception:

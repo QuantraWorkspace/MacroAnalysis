@@ -7,6 +7,25 @@ import { state, terminalInsights } from '../core/state';
 import { GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, freezeGoldBiasSnapshot, goldBiasReason, tipsBenchmark } from './bias';
 import { deltaLabel, getLatestIndicatorPair } from '../macro/calculations';
 import { switchView } from '../shell/navigation';
+import { runFeed } from '../core/feed';
+
+const V2_LABEL = { MOM_LF: '12-month momentum, long or cash', TREND_or_RYUSD_LF: 'Trend or falling real yield and dollar, long or cash', V2_COMPOSITE_LS: 'Driver composite, long or short' };
+
+export function liveModelHtml(d) {
+  if (!d?.available) return `<span class="fx-chip" data-state="error">v2 unavailable</span> ${escape(d?.reason || 'Not built yet')}`;
+  const k = d.decision.v2Model, m = d.models[k], c = d.current[k] || {};
+  const stance = c.pos == null ? (c.net == null ? 'Unavailable' : c.net > 0 ? 'Long' : c.net < 0 ? 'Short' : 'Flat') : c.pos ? 'Long gold' : 'Cash (no long signal)';
+  const live = d.decision.live === 'v2';
+  return `<span class="fx-chip" data-state="${live ? 'ok' : 'warning'}">${live ? 'Live model: v2' : 'v2 experimental'}</span> <strong>${escape(stance)}</strong> for ${escape(monthName(d.month))} · ${escape(V2_LABEL[k] || k)}
+    <small>Out of sample ${escape(m.fromMonth)}–${escape(m.toMonth)}: Sharpe ${m.strategy.sharpeAnn} vs ${m.buyHold.sharpeAnn} buy-and-hold, max drawdown ${number(m.strategy.maxDrawdownPct, 1)}% vs ${number(m.buyHold.maxDrawdownPct, 1)}%, deflated Sharpe ${number(m.deflated.probability, 2)}. ${escape(d.decision.framing || '')} ${live ? 'The v1 score below is kept for reference and is what the Accuracy ledger tracks.' : ''}</small>`;
+}
+
+async function renderLiveModel() {
+  const el = $('gold-live-model');
+  if (!el) return;
+  try { const r = await runFeed('gold-bias-v2', [], undefined, { cacheKey: 'gold-bias-v2' }); el.innerHTML = liveModelHtml(r.data || { reason: r.note }); }
+  catch (e) { el.innerHTML = liveModelHtml({ reason: String(e?.message || e) }); }
+}
 
 function renderExogenous() {
   const market = terminalInsights.gold;
@@ -73,7 +92,8 @@ function renderExogenous() {
           <div class="gold-hero-feed">${bias.freezeEligible ? 'Tracked in Accuracy' : 'Display only · needs medium+'}</div>
         </div>
       </header>
-      <p class="gold-hero-desc">${escape(bias.desc)}</p>
+      <p class="gold-live-model mc-meta" id="gold-live-model">Loading live model…</p>
+      <p class="gold-hero-desc"><strong>v1 (in-sample-tuned):</strong> ${escape(bias.desc)}</p>
       <p class="gold-hero-why">${escape(goldBiasReason(bias.items))}</p>
       <div class="gold-drivers">
         <div class="gold-drivers-label">US drivers · as of ${escape(monthName(bias.vintage || bias.month))}</div>
@@ -87,6 +107,7 @@ function renderExogenous() {
       </footer>
     </article>`;
   $('relative-open-gold').addEventListener('click', () => switchView('technical'));
+  renderLiveModel();
   renderSourceStatus();
 }
 

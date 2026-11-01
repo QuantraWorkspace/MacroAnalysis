@@ -88,8 +88,9 @@ def test_walk_forward_uses_only_past_and_charges_costs():
 
 def test_deflated_sharpe_penalises_many_trials():
     import backtest_wf as b
-    p1, _ = b.deflated_sharpe(0.2, 120, 0.0, 3.0, [0.2, 0.0])
-    p2, sr0 = b.deflated_sharpe(0.2, 120, 0.0, 3.0, [0.2, -0.2, 0.15, -0.1, 0.05, 0.1, -0.15, 0.0])
+    trials = [0.2, -0.2, 0.15, -0.1, 0.05, 0.1, -0.15, 0.0, 0.12, -0.05]
+    p1, _, _ = b.deflated_sharpe(0.2, 120, 0.0, 3.0, trials, 10)
+    p2, sr0, _ = b.deflated_sharpe(0.2, 120, 0.0, 3.0, trials, 100)
     assert sr0 > 0 and p2 < p1 <= 1
 
 
@@ -154,8 +155,8 @@ def test_why_gold_no_double_negative():
 def test_monthly_dates_values_by_publication_month():
     import signal_history as s
     rows = [dict(date='2025-09-01', value=100.0, released='2025-10-15'), dict(date='2026-09-01', value=103.0, released='2026-10-15')]
-    assert s._monthly(rows, 'yoy') == [['2026-10-01', 3.0]]
-    assert s._monthly([dict(date='2026-10-30', value=2.6, released='2026-10-31')], 'level') == [['2026-10-01', 2.6]]
+    assert s._monthly(rows, 'yoy') == [['2026-09-01', 3.0, '2026-10-15']]   # reference-dated; release carried for availability
+    assert s._monthly([dict(date='2026-10-30', value=2.6, released='2026-10-31')], 'level') == [['2026-10-01', 2.6, '2026-10-31']]
 
 
 def test_first_release_chunks_when_too_many_vintages(monkeypatch):

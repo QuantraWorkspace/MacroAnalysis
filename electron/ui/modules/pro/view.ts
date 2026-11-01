@@ -53,7 +53,16 @@ function accuracyBlock(card) {
       <tr><td><strong>Gold bias model</strong></td><td>${pct(a.hitRate)}</td></tr><tr><td>Persistence (last month's class)</td><td>${pct(a.persistence)}</td></tr>
       <tr><td>Climatology (most common class so far)</td><td>${pct(a.climatology)}</td></tr>
       <tr><td>Model, directional calls only</td><td>${pct(a.directionalHitRate)} <small>${a.directionalN} calls</small></td></tr></tbody></table></div>
+      <p class="mc-meta">${chip('aging', 'In-sample-tuned')} Weights were chosen on this same history, so these rates flatter v1.</p>
       <p class="mc-meta">${a.n} months, ${escape(a.fromMonth)} to ${escape(a.toMonth)}. Brier: ${escape(a.brierNote)}</p>${a.pointInTime ? `<p class="mc-meta">${chip('fresh', 'Point-in-time')} ${escape(a.dataNote)}</p>` : `<p class="fx-warn">${escape(a.dataNote)}</p>`}`;
+  }
+  if (card.id === 'gold-bias-v2') {
+    if (!a.available) return na(a.reason);
+    const names = { v1: 'v1 driver score (in-sample-tuned)', V2_COMPOSITE_LS: 'v2 composite (long/short)', MOM_LF: 'v2 12-month momentum (long/cash)', TREND_or_RYUSD_LF: 'v2 trend or falling real yield & dollar (long/cash)' };
+    const dec = card.decision || {};
+    return `<div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Model, out of sample</th><th>Sharpe (ann.)</th><th>Max drawdown</th><th>Deflated Sharpe</th></tr></thead><tbody>
+      ${Object.entries(a.summary).map(([k, x]) => `<tr${k === dec.v2Model ? ' aria-current="true"' : ''}><td>${escape(names[k] || k)}${k === dec.v2Model ? ' <small>chosen v2</small>' : ''}</td><td>${x.sharpe ?? '—'}</td><td>${number(x.maxDD, 1)}%</td><td>${x.deflated == null ? '—' : number(x.deflated, 2)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="mc-meta">${chip(dec.live === 'v2' ? 'fresh' : 'aging', dec.live === 'v2' ? 'Live' : 'Experimental')} ${escape(dec.rule || '')} ${escape(dec.framing || '')} ${escape(dec.caveat || '')}</p><p class="mc-meta">${escape(a.note)}</p>`;
   }
   if (card.id === 'forecasts') {
     if (!a.available) return na(a.reason);
@@ -66,7 +75,7 @@ function accuracyBlock(card) {
 
 export function modelsHtml(d, note) {
   if (!d) return na(note);
-  const cards = d.cards.map(c => `<article class="model-card"><h4 class="section-subtitle">${escape(c.name)}</h4><p class="mc-meta">Output: ${escape(c.output)} · ${escape(c.source)}</p>
+  const cards = d.cards.map(c => `<article class="model-card"><h4 class="section-subtitle">${escape(c.name)}${c.status ? ` ${chip(c.status === 'live' ? 'fresh' : 'aging', c.status === 'live' ? 'Live' : c.status === 'selectable' ? 'Selectable' : 'Experimental')}` : ''}</h4><p class="mc-meta">Output: ${escape(c.output)} · ${escape(c.source)}</p>
     <div class="model-card-grid"><div><h5>Inputs</h5><ul>${c.inputs.map(i => `<li>${escape(i.name)}${i.weight != null ? ` <small>weight ${number(i.weight, 2)}</small>` : ''}</li>`).join('')}</ul></div>
     <div><h5>Method</h5><p>${escape(c.method)}</p></div><div><h5>Limits</h5><ul>${c.limits.map(l => `<li>${escape(l)}</li>`).join('')}</ul></div></div>
     <h5>Accuracy vs naive benchmarks</h5>${accuracyBlock(c)}</article>`).join('');
@@ -77,23 +86,39 @@ export function modelsHtml(d, note) {
   return cards + cons;
 }
 
-export function backtestHtml(d, note) {
+const MODEL_NAMES = { v1: 'v1 driver score', V2_COMPOSITE_LS: 'v2 composite (long/short)', MOM_LF: 'v2 12-month momentum (long/cash)', TREND_or_RYUSD_LF: 'v2 trend or falling real yield & dollar (long/cash)' };
+let btData = null, btModel = null;
+
+export function backtestHtml(d, note, pick) {
   if (!d) return na(note);
   if (!d.available) return na(d.reason);
-  const s = d.strategy, b = d.buyHold, f = d.deflated;
-  const curve = (() => { const v = d.curve; const lo = Math.min(0, ...v), hi = Math.max(...v), r = hi - lo || 1, w = 600, h = 80;
-    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" width="100%" height="${h}" aria-label="Cumulative out-of-sample return"><polyline fill="none" stroke="currentColor" stroke-width="1.5" points="${v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - (x - lo) / r * h).toFixed(1)}`).join(' ')}"/></svg>`; })();
+  const dec = d.decision, sel = pick && d.models[pick] ? pick : (dec.live === 'v2' ? dec.v2Model : 'v1');
+  const m = d.models[sel], s = m.strategy, b = m.buyHold, f = m.deflated;
+  const curve = (() => { const v = m.curve; const lo = Math.min(0, ...v), hi = Math.max(...v), r = hi - lo || 1, w = 600, h = 80;
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" width="100%" height="${h}" aria-label="Compounded out-of-sample return"><polyline fill="none" stroke="currentColor" stroke-width="1.5" points="${v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - (x - lo) / r * h).toFixed(1)}`).join(' ')}"/></svg>`; })();
+  const role = k => k === 'v1' ? (dec.live === 'v1' ? chip('fresh', 'Live') : chip('aging', 'Selectable')) : k === dec.v2Model ? (dec.live === 'v2' ? chip('fresh', 'Live') : chip('aging', 'Experimental')) : chip('', 'Candidate');
+  const cmp = Object.entries(d.models).map(([k, x]) => `<tr${k === sel ? ' aria-current="true"' : ''}><td><button type="button" class="btn-secondary" data-bt-model="${escape(k)}" aria-pressed="${k === sel}">${escape(MODEL_NAMES[k] || k)}</button><small>${escape(d.labels[k] || '')}</small></td><td>${role(k)}</td>
+    <td>${x.strategy.sharpeAnn ?? '—'}</td><td>${number(x.strategy.maxDrawdownPct, 1)}%</td><td>${signed(x.strategy.cagrPct, 1)}%</td><td>${pct(x.exposure)}</td><td>${x.deflated.probability == null ? '—' : number(x.deflated.probability, 2)}</td></tr>`).join('')
+    + `<tr><td><strong>Buy and hold gold</strong><small>benchmark</small></td><td></td><td>${b.sharpeAnn}</td><td>${number(b.maxDrawdownPct, 1)}%</td><td>${signed(b.cagrPct, 1)}%</td><td>100%</td><td>—</td></tr>`;
   const row = (label, x) => `<tr><td><strong>${label}</strong></td><td>${x.months}</td><td>${signed(x.meanPct, 2)}%</td><td>${number(x.volPct, 1)}%</td><td>${x.sharpeAnn ?? '—'}</td><td>${signed(x.totalPct, 1)}%</td><td>${number(x.maxDrawdownPct, 1)}%</td><td>${pct(x.hitRate)}</td></tr>`;
-  return `${d.pointInTime ? `<p class="mc-meta">${chip('fresh', 'Point-in-time')} ${escape(d.dataNote)}</p>` : `<p class="fx-warn">${escape(d.dataNote)} Add FRED_API_KEY in API keys for a point-in-time run.</p>`}
-    <p class="mc-intro">Walk-forward: threshold chosen on the previous ${d.config.trainMonths} months, traded for the next ${d.config.testMonths} (${d.foldCount} folds). Cost ${d.config.costBps} bp per position change.</p>
-    <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Out of sample</th><th>Months</th><th>Mean / month</th><th>Vol (ann.)</th><th>Sharpe (ann.)</th><th>Total</th><th>Max drawdown</th><th>Hit rate</th></tr></thead><tbody>${row('Gold bias, net of costs', s)}${row('Buy and hold gold', b)}</tbody></table></div>
-    <div class="stat-grid"><div class="fx-hero"><span>Deflated Sharpe</span><strong>${f.probability == null ? '—' : number(f.probability, 2)}</strong><small>${f.probability >= 0.95 ? 'passes' : 'below'} the 0.95 bar · ${f.trials} thresholds tried</small></div>
-      <div class="fx-hero"><span>Sharpe per month vs luck bar</span><strong>${number(f.srPerMonth, 3)}</strong><small>expected max of unskilled trials ${number(f.sr0PerMonth, 3)} · skew ${f.skew} · kurtosis ${f.kurtosis}</small></div>
-      <div class="fx-hero"><span>Best in-sample Sharpe (ann.)</span><strong>${number(f.bestInSampleAnn, 2)}</strong><small>vs ${s.sharpeAnn} out of sample</small></div></div>
-    <h4 class="section-subtitle">Cumulative out-of-sample return (% of notional)</h4>${curve}
-    <h4 class="section-subtitle">Recent folds</h4><div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Train</th><th>Test</th><th>Chosen threshold</th></tr></thead><tbody>
-    ${d.folds.map(x => `<tr><td>${escape(x.trainFrom)} → ${escape(x.trainTo)}</td><td>${escape(x.testFrom)} → ${escape(x.testTo)}</td><td>|net| ≥ ${x.threshold}</td></tr>`).join('')}</tbody></table></div>
-    <h4 class="section-subtitle">FX pair signals</h4>${na(d.fxPairs.reason)}
+  const full = Object.entries(d.fullPeriod).map(([k, x]) => `${escape(MODEL_NAMES[k] || 'Buy and hold')}: Sharpe ${x.strategy.sharpeAnn}, max DD ${number(x.strategy.maxDrawdownPct, 1)}%`).join(' · ');
+  return `${d.pointInTime ? `<p class="mc-meta">${chip('fresh', 'Point-in-time')} ${escape(d.dataNote)}</p>` : `<p class="fx-warn">${escape(d.dataNote)} Deflated Sharpe is withheld. Add FRED_API_KEY in API keys for a point-in-time run.</p>`}
+    <div class="stat-grid"><div class="fx-hero"><span>Decision</span><strong>${dec.live === 'v2' ? 'v2 live' : 'v1 stays live'}</strong><small>${escape(MODEL_NAMES[dec.v2Model])} · ${escape(dec.framing || (dec.ship ? '' : 'v2 shown as experimental'))}</small></div>
+      <div class="fx-hero"><span>Rule checks</span><strong>${dec.beatsV1DeflatedSharpe ? '✓' : '✗'} DSR · ${dec.beatsBuyHoldSharpe ? '✓' : '✗'} Sharpe · ${dec.beatsBuyHoldDrawdown ? '✓' : '✗'} DD</strong><small>${escape(dec.rule)}</small></div>
+      <div class="fx-hero"><span>Trials counted</span><strong>${d.trials.count}</strong><small>${d.trials.dev} from Dev's research + ${d.trials.ours} thresholds tried here</small></div></div>
+    ${dec.caveat ? `<p class="fx-warn">${escape(dec.caveat)}</p>` : ''}
+    <h4 class="section-subtitle">Out of sample, ${escape(m.fromMonth)} to ${escape(m.toMonth)} (${d.months} months, same months for every model)</h4>
+    <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Model (select)</th><th>Role</th><th>Sharpe (ann.)</th><th>Max drawdown</th><th>CAGR</th><th>Time in market</th><th>Deflated Sharpe</th></tr></thead><tbody>${cmp}</tbody></table></div>
+    <h4 class="section-subtitle">${escape(MODEL_NAMES[sel] || sel)}</h4>
+    <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Out of sample</th><th>Months</th><th>Mean / month</th><th>Vol (ann.)</th><th>Sharpe (ann.)</th><th>Total</th><th>Max drawdown</th><th>Hit rate</th></tr></thead><tbody>${row('Model, net of costs', s)}${row('Buy and hold gold', b)}</tbody></table></div>
+    <div class="stat-grid"><div class="fx-hero"><span>Deflated Sharpe</span><strong>${f.probability == null ? '—' : number(f.probability, 2)}</strong><small>${f.probability == null ? escape(f.reason || '') : `${f.probability >= 0.95 ? 'passes' : 'below'} the 0.95 bar · ${f.trials} trials, variance from ${f.trialSharpes}`}</small></div>
+      <div class="fx-hero"><span>Sharpe per month vs luck bar</span><strong>${f.srPerMonth == null ? '—' : number(f.srPerMonth, 3)}</strong><small>expected max of unskilled trials ${f.sr0PerMonth == null ? '—' : number(f.sr0PerMonth, 3)} · skew ${f.skew ?? '—'} · kurtosis ${f.kurtosis ?? '—'}</small></div></div>
+    <h4 class="section-subtitle">Compounded out-of-sample return (%)</h4>${curve}
+    ${m.folds.length ? `<h4 class="section-subtitle">Recent folds</h4><div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Train</th><th>Test</th><th>Chosen threshold</th><th>Train Sharpe (ann.)</th></tr></thead><tbody>
+    ${m.folds.map(x => `<tr><td>${escape(x.trainFrom)} → ${escape(x.trainTo)}</td><td>${escape(x.testFrom)} → ${escape(x.testTo)}</td><td>|net| ≥ ${x.threshold}</td><td>${x.trainSharpeAnn ?? '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mc-meta">Parameter-free rule: nothing is trained, so there are no folds.</p>'}
+    <p class="mc-meta">Since 2006 (all months, for comparison with Dev's research): ${full}.</p>
+    <p class="mc-meta">${escape(d.trials.note)} Cost ${d.config.costBpsPerSide} bp per side per unit of position change. ${escape(d.goldSeries)}</p>
+    <h4 class="section-subtitle">FX pair signals</h4>${na(d.fxPairs?.reason)}
     <p class="mc-meta">${escape(d.note)} Built ${escape(formatTimestamp(d.builtAt))}.</p>`;
 }
 
@@ -137,7 +162,7 @@ const loaders = {
   health: async () => { const r = await runFeed('health', [], undefined, { cacheKey: 'health' }); set('pro-health-content', healthHtml(r.data, r.note)); },
   keys: async () => { const r = await runFeed('keys', ['status']); set('pro-keys-content', keysHtml(r.data, r.note)); },
   models: async () => { const r = await runFeed('model-cards', [], undefined, { cacheKey: 'model-cards' }); set('pro-models-content', modelsHtml(r.data, r.note)); },
-  backtest: async force => { const r = await runFeed('backtest-wf', force ? ['--refresh'] : [], undefined, { cacheKey: 'backtest-wf' }); set('pro-backtest-content', backtestHtml(r.data, r.note)); },
+  backtest: async force => { const r = await runFeed('backtest-wf', force ? ['--refresh'] : [], undefined, { cacheKey: 'backtest-wf' }); btData = r; set('pro-backtest-content', backtestHtml(r.data, r.note, btModel)); },
   risk: async () => { const r = await runFeed('risk', [], undefined, { cacheKey: 'risk' }); set('pro-risk-content', riskHtml(r.data, r.note)); },
   import: async () => { if (!$('mt-file')) set('pro-import-content', importHtml(lastImport)); },
 };
@@ -164,6 +189,8 @@ export function initPro() {
   document.addEventListener('click', async e => {
     const del = e.target.closest?.('[data-key-delete]');
     if (del) { const r = await runFeed('keys', ['delete'], { name: del.dataset.keyDelete }); set('pro-keys-content', keysHtml(r.data, r.note)); }
+    const pick = e.target.closest?.('[data-bt-model]');
+    if (pick && btData) { btModel = pick.dataset.btModel; set('pro-backtest-content', backtestHtml(btData.data, btData.note, btModel)); return; }
     const cmd = e.target.closest?.('#mt-preview') ? 'preview' : e.target.closest?.('#mt-import') ? 'import' : null;
     if (!cmd) return;
     const body = await readStatement();

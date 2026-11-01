@@ -205,7 +205,7 @@ HEALTH_FEED_TTL_H = {'news': 6, 'brief': 24, 'cot': 168, 'cross-asset': 24, 'sur
 
 # Forecast accuracy and the walk-forward backtest.
 ACCURACY_MIN_N = 12
-BACKTEST_COST_BPS = 3.0                   # round-trip cost per position change (spread + commission), bps of notional
+BACKTEST_COST_BPS_PER_SIDE = 1.5          # cost per unit of |position change| (one side: spread/2 + commission); a full round trip = 3 bp
 BACKTEST_THRESHOLD_GRID = (1.0, 1.5, 2.0, 2.5, 3.0, 4.0)   # |net| needed to take a position; chosen in-sample
 BACKTEST_TRAIN_MONTHS = 60
 BACKTEST_TEST_MONTHS = 12
@@ -233,3 +233,32 @@ IMPORT_TAG = 'Imported from'
 # Known publication lags (cache-key prefix -> extra days): FRED H.10 FX and the broad dollar post a week late; SNB daily SARON monthly.
 HEALTH_PUBLICATION_LAG_DAYS = {'cross-DEX': 7, 'cross-DTWEXBGS': 7, 'fx-snb-snbgwdzid': 7}
 IMPORT_SYMBOL_ALIASES = {'GOLD': 'XAUUSD', 'XAU': 'XAUUSD', 'SILVER': 'XAGUSD'}
+
+# ---- Gold bias v2 (experimental unless it passes the ship rule) ----
+# Each input is a point-in-time monthly feature with a FIXED economic sign (no fitted weights): composite = mean of
+# expanding-window z-scores (clipped), using only data published before the month starts. Lag = publication delay (days).
+GOLD_V2_FEATURES = [
+    dict(id='real_chg', name='10y real yield, 1m change', series='DFII10', kind='change', sign=-1, lagDays=1),
+    dict(id='usd_chg', name='Broad dollar, 1m % change', series='DTWEXBGS', kind='pct', sign=-1, lagDays=8),
+    dict(id='bei_chg', name='10y breakeven, 1m change', series='T10YIE', kind='change', sign=1, lagDays=1),
+    dict(id='vix', name='VIX level', series='VIXCLS', kind='level', sign=1, lagDays=1),
+    dict(id='mom', name='Gold 3m momentum', series='gold', kind='momentum', months=3, sign=1, lagDays=0),
+    dict(id='trend', name='Gold vs 10m average', series='gold', kind='trend', months=10, sign=1, lagDays=0),
+    dict(id='liq_chg', name='Net liquidity, 13w change', series='netliq', kind='change13w', sign=1, lagDays=2),
+    dict(id='cot_pct', name='COT speculator percentile (3y)', series='cot', kind='cot', sign=-1, lagDays=3),
+]
+GOLD_V2_UNAVAILABLE = {'surprise': 'Surprise index history starts 2026-05 (ForexFactory archive), far too short for a walk-forward test.'}
+GOLD_V2_Z_MIN_MONTHS = 36          # expanding z-score needs this much history before a feature counts
+GOLD_V2_Z_CLIP = 3.0
+GOLD_V2_THRESHOLD_GRID = (0.0, 0.1, 0.2, 0.3, 0.5)
+# Deflated Sharpe: trial-Sharpe variance needs at least this many trials; every spec ever tried counts toward N.
+DSR_MIN_TRIALS = 10
+RESEARCH_TRIALS_FILE = 'research/dev_trials_2006.csv'   # in data/: Dev's 23 point-in-time specs (annualised Sharpe), 2006+
+GOLD_V2_CANDIDATES = ('V2_COMPOSITE_LS', 'MOM_LF', 'TREND_or_RYUSD_LF')
+GOLD_MOM_MONTHS = 12
+GOLD_TREND_MONTHS = 10   # |composite| needed to trade; chosen walk-forward only
+GOLD_V2_COT_HISTORY_START = '2003-01-01'
+GOLD_V2_TTL_H = 24
+GOLD_LIVE_MODEL_FILE = 'gold_bias_live.json'          # in data/: records which model version is live and why
+GOLD_DAILY_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?period1=946684800&period2={now}&interval=1d'   # explicit period: range=max silently downsamples
+GOLD_DAILY_TTL_H = 24

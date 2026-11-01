@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import json
 import sys
 
-from config import ACCURACY_MIN_N, ROOT
+from config import ACCURACY_MIN_N, GOLD_LIVE_MODEL_FILE, GOLD_V2_FEATURES, ROOT
 
 SIGN = lambda x: (x > 0) - (x < 0)  # noqa: E731
 
@@ -40,6 +40,14 @@ def gold_bias_accuracy(rows):
                 brierNote='Not applicable: the bias is a 3-class rule output, not a probability.')
 
 
+def median(xs):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    k = len(xs) // 2
+    return xs[k] if len(xs) % 2 else round((xs[k - 1] + xs[k]) / 2, 4)
+
+
 def indicator_forecast_accuracy():
     """Forecast engine point estimates vs the realised value, against persistence (last value) and the engine's baseline."""
     from database import get_connection
@@ -47,7 +55,9 @@ def indicator_forecast_accuracy():
         with get_connection() as c:
             rows = c.execute('''SELECT p.indicator_id id, p.name, p.target_date, p.last_value, p.estimate, p.low, p.high, p.baseline, o.value actual
                 FROM forecast_predictions p JOIN macro_observations o ON o.series_id = p.indicator_id AND o.observation_date = p.target_date
-                WHERE p.estimate IS NOT NULL AND p.last_value IS NOT NULL''').fetchall()
+                WHERE p.estimate IS NOT NULL AND p.last_value IS NOT NULL
+                  AND p.rowid = (SELECT MIN(q.rowid) FROM forecast_predictions q
+                                 WHERE q.indicator_id = p.indicator_id AND q.target_date = p.target_date AND q.estimate IS NOT NULL)''').fetchall()
     except Exception as e:  # noqa: BLE001
         return dict(available=False, reason=f'Database unavailable: {type(e).__name__}')
     rows = [dict(r) for r in rows]
@@ -68,10 +78,12 @@ def indicator_forecast_accuracy():
                         coverage=round(sum(r['low'] <= r['actual'] <= r['high'] for r in cover) / len(cover) * 100, 1) if cover else None))
     us = sorted(p['theilU'] for p in per if p['theilU'] is not None)
     n = sum(p['n'] for p in per)
-    return dict(available=True, n=n, indicators=per, medianTheilU=us[len(us) // 2] if us else None,
+    return dict(available=True, n=n, indicators=per, medianTheilU=median(us),
                 smallSample=n < ACCURACY_MIN_N, beatsRandomWalk=sum(u < 1 for u in us), of=len(us),
                 note='Theil U = model MAE / random-walk MAE (< 1 beats "no change"). Coverage = share of actuals inside the low–high range. '
-                     'Runs are re-forecasts of the same targets, so observations overlap.')
+                     'Only the earliest run per indicator and target month is scored (re-runs would overlap and inflate n). '
+                     'Actuals are the latest database values, not first prints: no first-release archive exists for these yet, '
+                     'so revisions after the forecast count against or for the model.')
 
 
 def consensus_accuracy():
@@ -95,18 +107,29 @@ def consensus_accuracy():
                      'called the sign of the change vs previous correctly, when both moved.')
 
 
+def v2_accuracy(summary):
+    if not summary:
+        return dict(available=False, reason='v2 has not been evaluated yet: open Backtest to build it.')
+    return dict(available=True, summary=summary,
+                note='Out-of-sample walk-forward on the same months for every model, point-in-time inputs, costs included.')
+
+
 def cards():
     model = json.loads((ROOT / 'data' / 'gold_bias_model.json').read_text())
     try:
         fx = json.loads((ROOT / '.local' / 'cache' / 'fx-scorecards.json').read_text())['payload']
     except (OSError, ValueError, KeyError):
         fx = {}
-    gold = dict(id='gold-bias', name='Gold monthly bias', output='Bullish / bearish / choppy for XAU/USD this month, with strength',
+    try:
+        live = json.loads((ROOT / 'data' / GOLD_LIVE_MODEL_FILE).read_text())
+    except (OSError, ValueError):
+        live = {}
+    gold = dict(id='gold-bias', name='Gold monthly bias v1', status='live' if live.get('live', 'v1') == 'v1' else 'selectable', output='Bullish / bearish / choppy for XAU/USD this month, with strength',
                 inputs=[dict(name=d['name'], weight=d['weight'], id=d['id']) for d in model['drivers']],
                 method='Change-led score of US drivers from the prior completed month (month-start vintage): each driver scores its '
                        'change (and a light level anchor), weighted and clamped to ±10. |net| ≥ '
                        f"{model['thresholds']['direction']} gives a direction; strength from |net|.",
-                limits=['Weights were tuned on 2006–2026 data: in-sample, so the backtest flatters it.',
+                limits=['In-sample-tuned: weights were chosen by looking at 2006–2026 data, so even its walk-forward record flatters it.',
                         'Point-in-time only with FRED_API_KEY (ALFRED first releases dated by publication month); otherwise revised data with look-ahead.',
                         'US-only drivers; ignores central-bank buying, ETF flows, positioning and geopolitics, which dominated 2022–2026.',
                         'Monthly horizon only; says nothing about intramonth path or entries.'],
@@ -127,7 +150,19 @@ def cards():
               limits=['Few scored months so far: treat skill numbers as provisional.', 'Re-runs for the same target month overlap.',
                       'Model output; not investment advice.'],
               source='scripts/forecast.py · forecast_predictions table')
-    return [gold, fxcard, fc]
+    v2name = live.get('v2Model') or 'not built yet'
+    v2 = dict(id='gold-bias-v2', name=f'Gold monthly bias v2 ({v2name})', status='live' if live.get('live') == 'v2' else 'experimental',
+              output='Long gold or cash for the month (no shorts)' if v2name.endswith('_LF') else 'Long / short / flat gold for the month',
+              inputs=[dict(name=f['name']) for f in GOLD_V2_FEATURES],
+              method=('Chosen from three point-in-time candidates by out-of-sample deflated Sharpe: an equal-weight composite of the '
+                      'listed drivers (long/short), 12-month momentum (long or cash) and trend-or-falling-real-yield-and-dollar (long or '
+                      'cash). The two rules have no parameters; the composite tunes only its threshold, walk-forward.'),
+              limits=['No candidate clears the 0.95 deflated-Sharpe bar: the value is risk reduction versus buy-and-hold, not a proven edge.',
+                      'Its Sharpe is below buy-and-hold out of sample; it wins on max drawdown by sitting in cash in downtrends.',
+                      'Rule chosen after seeing Dev\'s 2006–2026 research; all 34 specs tried are counted in the deflated Sharpe.',
+                      'GC=F front-month futures with no roll adjustment; surprise index history too short to test.'],
+              source='scripts/gold_bias_v2.py · data/gold_bias_live.json', decision=live.get('decision'), summary=live.get('summary'))
+    return [gold, v2, fxcard, fc]
 
 
 def build():
@@ -140,8 +175,9 @@ def build():
     from backtest_wf import fx_pairs_status
     c = cards()
     c[0]['accuracy'] = gold_acc
-    c[1]['accuracy'] = dict(available=False, reason=fx_pairs_status()['reason'])
-    c[2]['accuracy'] = indicator_forecast_accuracy()
+    c[1]['accuracy'] = v2_accuracy(c[1].get('summary'))
+    c[2]['accuracy'] = dict(available=False, reason=fx_pairs_status()['reason'])
+    c[3]['accuracy'] = indicator_forecast_accuracy()
     return dict(builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), cards=c, consensus=consensus_accuracy())
 
 

@@ -2,12 +2,14 @@
 
 Driver data: ALFRED first-release vintages when FRED_API_KEY is available (point-in-time), otherwise the
 latest-revised values in data/quantra.db, which carry hindsight (revisions). The payload always says which.
-Gold: monthly GC=F closes from Yahoo (cached).
+Gold: month-end GC=F closes built from daily data (gold_series), complete months only.
+Each first-release point carries its publication date: [reference month, value, released], and gold_bias.latest_pair
+only uses points released before the bias month starts.
 """
 import json
 
 from feed_cache import cached_or_fetch
-from gold_bias import DRIVERS, compute_from_series, monthly_returns_from_points
+from gold_bias import DRIVERS, compute_from_series, vintage_cutoff, calendar_month
 
 GOLD_MONTHLY_TTL_H = 24
 ALFRED_TTL_H = 24
@@ -24,32 +26,38 @@ def db_series():
     return [dict(id=k, points=v) for k, v in by.items()]
 
 
-def _monthly(rows, transform):
-    """Monthly values dated by the month they were FIRST PUBLISHED (not the reference month), so a month-start
-    vintage only sees data that existed then: e.g. September CPI (released mid-October) first counts for November."""
-    by, rel = {}, {}
-    for r in rows:
-        by[r['date'][:7]] = r['value']              # last first-release value in the reference month
-        rel[r['date'][:7]] = max(rel.get(r['date'][:7], ''), r.get('released') or r['date'])
-    vals = {}
+def _monthly(rows, transform, gaps=None):
+    """[[YYYY-MM-01, value, released], ...] by reference month. For daily series the month value is the last first-release
+    observation of the month and `released` is that observation's own release date. YoY needs the exact year-ago
+    reference month; months without it are skipped and counted in gaps['yoyMissing']."""
+    by = {}
+    for r in sorted(rows, key=lambda r: r['date']):
+        by[r['date'][:7]] = (r['value'], r.get('released') or r['date'])
+    out, missing = [], 0
+    first = min(by) if by else None
     for m in sorted(by):
+        v, rel = by[m]
         if transform == 'yoy':
             prev = by.get(f'{int(m[:4]) - 1}-{m[5:]}')
-            if not prev:
+            if not prev or not prev[0]:
+                missing += f'{int(m[:4]) - 1}-{m[5:]}' >= first       # a year-ago month inside the series is a real gap
                 continue
-            vals[m] = round((by[m] / prev - 1) * 100, 3)
-        else:
-            vals[m] = by[m]
-    out = {}
-    for m, v in vals.items():
-        out[rel[m][:7]] = v                          # latest reference month published in that calendar month
-    return [[f'{k}-01', out[k]] for k in sorted(out)]
+            v = round((v / prev[0] - 1) * 100, 3)
+        out.append([f'{m}-01', v, rel])
+    if gaps is not None:
+        gaps['yoyMissing'] = gaps.get('yoyMissing', 0) + missing
+    return out
 
 
 ALFRED_CHUNK_YEARS = 4    # ALFRED caps vintage dates per request (~2000); daily series need chunked real-time windows
 
 
+class AlfredAuthError(ValueError):
+    pass
+
+
 def _alfred_obs(params, get):
+    from urllib.error import HTTPError
     from urllib.parse import urlencode
     from config import ALFRED_OBS_URL
     from env_util import env_value
@@ -57,6 +65,15 @@ def _alfred_obs(params, get):
     q = dict(params, api_key=env_value('FRED_API_KEY'), file_type='json', output_type=4)
     try:
         raw = json.loads((get or _get)(ALFRED_OBS_URL + '?' + urlencode(q)))
+    except HTTPError as e:
+        body = ''
+        try:
+            body = e.read(2000).decode('utf-8', 'ignore')
+        except Exception:  # noqa: BLE001
+            pass
+        if 'api_key' in body or e.code in (401, 403):
+            raise AlfredAuthError('ALFRED rejected the FRED_API_KEY (check the key in API keys).') from None
+        raise ValueError(f"ALFRED HTTP {e.code} for {params['series_id']}" + (' (too many vintages)' if 'vintage dates' in body else '') + '.') from None
     except Exception as e:  # noqa: BLE001 - the URL carries the key, so report the type only
         raise ValueError(f"ALFRED download failed for {params['series_id']} ({type(e).__name__}).") from None
     return [dict(date=o['date'], value=float(o['value']), released=o.get('realtime_start')) for o in raw.get('observations', []) if o.get('value') not in (None, '.')]
@@ -68,6 +85,8 @@ def fetch_first_release(series_id, start='2003-01-01', get=None, today=None):
     from datetime import date
     try:
         return _alfred_obs(dict(series_id=series_id, observation_start=start, realtime_start='1776-07-04', realtime_end='9999-12-31'), get)
+    except AlfredAuthError:
+        raise                                   # never hide a bad key behind the chunked fallback
     except ValueError:
         pass
     today = today or date.today()
@@ -92,26 +111,27 @@ def alfred_series():
     out, prov = [], {}
     for d in DRIVERS:
         sid, transform = FRED[d]
-        rows = cached_or_fetch(f'alfred-first-v2-{sid}', lambda sid=sid: fetch_first_release(sid), ALFRED_TTL_H)
+        rows = cached_or_fetch(f'alfred-first-v3-{sid}', lambda sid=sid: fetch_first_release(sid), ALFRED_TTL_H)
         if isinstance(rows, dict) or not rows:
             prov[d] = f"unavailable ({rows.get('error') if isinstance(rows, dict) else 'empty'})"
             continue
-        out.append(dict(id=d, points=_monthly(rows, transform)))
-        prov[d] = f'ALFRED first release ({sid})'
+        gaps = {}
+        out.append(dict(id=d, points=_monthly(rows, transform, gaps)))
+        prov[d] = f'ALFRED first release ({sid})' + (f", {gaps['yoyMissing']} month(s) without a year-ago first print skipped" if gaps.get('yoyMissing') else '')
     return out, prov
 
 
 def gold_returns():
-    from app_accuracy import fetch_gold_monthly_points
-    pts = cached_or_fetch('gold-monthly', fetch_gold_monthly_points, GOLD_MONTHLY_TTL_H)
-    if isinstance(pts, dict) and pts.get('error'):
-        return None, pts['error']
-    # Yahoo repeats the in-progress bar as a second point with the same date; keep one point per date.
-    pts = list({p[0]: p for p in pts}.values())
-    return monthly_returns_from_points(pts), None
+    from gold_series import current_month, daily, monthly_returns
+    rows, err = daily()
+    if rows is None:
+        return None, err
+    return monthly_returns(rows, through=current_month()), None
 
 
 def history(start_month=None, end_month=None, use_alfred=True):
+    """Bias calls vs realised gold, completed months only (end defaults to the last completed month)."""
+    end_month = end_month or vintage_cutoff(calendar_month())
     rets, err = gold_returns()
     if rets is None:
         return dict(available=False, reason=f'Gold monthly history unavailable: {err}')
