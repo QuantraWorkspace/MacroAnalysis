@@ -1,10 +1,15 @@
-const { app, BrowserWindow, ipcMain, net, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, net, dialog, Notification, crashReporter } = require('electron');
+const runtime = require('./runtime');
+const { PROJECT_DIR, PYTHON } = runtime;
+runtime.captureConsole();
+runtime.installCrashHandling(app, crashReporter);
 const path = require('path');
 const fs = require('fs');
 const { execFile, spawn } = require('child_process');
 const { promisify } = require('util');
 const execFileAsync = promisify(execFile);
-const SCRIPTS_DIR = path.join(__dirname, '..', 'scripts');
+const SCRIPTS_DIR = path.join(PROJECT_DIR, 'scripts');
+const UI_DIR = path.join(PROJECT_DIR, 'electron', 'ui');
 const JSON_MARKER = '__KAIROS_JSON__';
 const FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='; // keep in sync with scripts/config.py
 
@@ -12,7 +17,7 @@ const FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='; // k
 function saveSnapshot(data: unknown): Promise<boolean> {
   return new Promise(resolve => {
     try {
-      const child = spawn('python3', [path.join(SCRIPTS_DIR, 'database.py'), 'save-macro-snapshot', 'current'], { stdio: ['pipe', 'ignore', 'pipe'] });
+      const child = spawn(PYTHON, [path.join(SCRIPTS_DIR, 'database.py'), 'save-macro-snapshot', 'current'], { stdio: ['pipe', 'ignore', 'pipe'] });
       let stderr = '';
       child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
       child.on('error', (err: Error) => { console.warn('[DB] Snapshot save failed to start:', err.message); resolve(false); });
@@ -57,9 +62,9 @@ function parseMarkedJson(stdout: string) {
 
 async function dbCommand(action: string, ...args: string[]) {
   try {
-    const scriptPath = path.join(__dirname, '..', 'scripts', 'database.py');
+    const scriptPath = path.join(PROJECT_DIR, 'scripts', 'database.py');
     const fullArgs = [scriptPath, action, ...args];
-    const { stdout } = await execFileAsync('python3', fullArgs, { timeout: 30000, maxBuffer: 10000000 });
+    const { stdout } = await execFileAsync(PYTHON, fullArgs, { timeout: 30000, maxBuffer: 10000000 });
     return JSON.parse(stdout);
   } catch (err) {
     console.error(`[DB Command ${action} Error]:`, err);
@@ -70,9 +75,9 @@ async function dbCommand(action: string, ...args: string[]) {
 async function calendarCommand(action: string, eventId?: string, payload?: object) {
   if (!['calendar', 'accuracy'].includes(action) && (typeof eventId !== 'string' || !/^[a-f0-9]{24}$/.test(eventId))) return { error: 'Invalid calendar event.' };
   try {
-    const args = [path.join(__dirname, '..', 'scripts', 'economic_calendar.py'), action, '--data', getDataFilePath()];
+    const args = [path.join(PROJECT_DIR, 'scripts', 'economic_calendar.py'), action, '--data', getDataFilePath()];
     if (eventId) args.push('--event', eventId);
-    const command = execFileAsync('python3', args, { timeout: 190000, maxBuffer: 2000000 });
+    const command = execFileAsync(PYTHON, args, { timeout: 190000, maxBuffer: 2000000 });
     if (payload) command.child.stdin.end(JSON.stringify(payload));
     const { stdout } = await command;
     return JSON.parse(stdout);
@@ -86,8 +91,8 @@ async function exportEventAnalysis(payload) {
   if (typeof eventId !== 'string' || !/^[a-f0-9]{24}$/.test(eventId)) return { error: 'Invalid calendar event.' };
   if (!['xlsx', 'pdf'].includes(format)) return { error: 'Choose Excel or PDF for the export.' };
   try {
-    const args = [path.join(__dirname, '..', 'scripts', 'analysis_export.py'), '--event', eventId, '--format', format];
-    const { stdout } = await execFileAsync('python3', args, { timeout: 30000, maxBuffer: 15000000 });
+    const args = [path.join(PROJECT_DIR, 'scripts', 'analysis_export.py'), '--event', eventId, '--format', format];
+    const { stdout } = await execFileAsync(PYTHON, args, { timeout: 30000, maxBuffer: 15000000 });
     const result = JSON.parse(stdout);
     if (result.error) return { error: result.error };
     const expectedMime = format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -111,7 +116,7 @@ async function exportEventAnalysis(payload) {
 
 // Load .env from project root if present
 try {
-  require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+  require('dotenv').config({ path: path.join(PROJECT_DIR, '.env') });
 } catch (e) {
   // dotenv optional
 }
@@ -140,7 +145,7 @@ function ensureDataFile() {
   const target = getDataFilePath();
   if (!fs.existsSync(target)) {
     const candidates = [
-      path.join(__dirname, 'ui', 'current.json')
+      path.join(UI_DIR, 'current.json')
     ];
     for (const c of candidates) {
       if (fs.existsSync(c)) {
@@ -158,7 +163,7 @@ function ensureDataFile() {
   // Also check forecast file
   const forecastTarget = getForecastFilePath();
   if (!fs.existsSync(forecastTarget)) {
-    const defaultForecast = path.join(__dirname, 'ui', 'forecast.json');
+    const defaultForecast = path.join(UI_DIR, 'forecast.json');
     if (fs.existsSync(defaultForecast)) {
       try {
         fs.copyFileSync(defaultForecast, forecastTarget);
@@ -286,7 +291,7 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 720,
     title: 'Kairos Macro Terminal',
-    icon: path.join(__dirname, '..', 'assets', 'AppIcon.icns'),
+    icon: path.join(PROJECT_DIR, 'assets', 'AppIcon.icns'),
     backgroundColor: '#010318',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 16 },
@@ -299,7 +304,7 @@ function createWindow() {
     }
   });
 
-  const indexPath = path.join(__dirname, 'ui', 'index.html');
+  const indexPath = path.join(UI_DIR, 'index.html');
   mainWindow.loadFile(indexPath);
 
   mainWindow.on('closed', () => {
@@ -323,7 +328,7 @@ function registerIpcHandlers() {
     ensureDataFile();
     const data = await readJsonFile(getDataFilePath());
     if (data) return data;
-    const fallback = await readJsonFile(path.join(__dirname, 'ui', 'current.json'));
+    const fallback = await readJsonFile(path.join(UI_DIR, 'current.json'));
     if (fallback) return fallback;
     throw new Error('Macro data file is missing or invalid.');
   });
@@ -362,10 +367,10 @@ function registerIpcHandlers() {
       if (!savedDb && !savedFile) throw new Error('Refreshed data could not be saved to SQLite or the local file.');
 
       // Also trigger python refresh if available and python script exists
-      const pyScript = path.join(__dirname, '..', 'scripts', 'live_data.py');
+      const pyScript = path.join(PROJECT_DIR, 'scripts', 'live_data.py');
       if (fs.existsSync(pyScript)) {
         try {
-          execFileAsync('python3', [pyScript]).catch(e => console.log('Background py refresh note:', e.message));
+          execFileAsync(PYTHON, [pyScript]).catch(e => console.log('Background py refresh note:', e.message));
         } catch (e) {
           // non-blocking
         }
@@ -380,7 +385,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('macro:gold-market-data', async (_event, timeframe) => {
     try {
-      const command = execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'gold_market_data.py')], { timeout: 30000, maxBuffer: 1000000 });
+      const command = execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'gold_market_data.py')], { timeout: 30000, maxBuffer: 1000000 });
       command.child.stdin.end(JSON.stringify({ timeframe }));
       return JSON.parse((await command).stdout);
     } catch { return { error: 'Gold feed is unavailable or timed out.' }; }
@@ -390,7 +395,7 @@ function registerIpcHandlers() {
     try {
       const input = JSON.stringify(payload);
       if (input.length > 200000) return { error: 'Request too large.' };
-      const command = execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'technical_analysis.py')], { timeout: 130000, maxBuffer: 1000000 });
+      const command = execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'technical_analysis.py')], { timeout: 130000, maxBuffer: 1000000 });
       command.child.stdin.end(input);
       const { stdout } = await command;
       return JSON.parse(stdout);
@@ -404,20 +409,20 @@ function registerIpcHandlers() {
     try {
       const input = payload === undefined ? null : JSON.stringify(payload);
       if (input && input.length > 20000) return { error: 'Workspace request is too large.' };
-      const command = execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'workspace.py'), ...(input ? ['write'] : [])], { timeout: 30000, maxBuffer: 4000000 });
+      const command = execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'workspace.py'), ...(input ? ['write'] : [])], { timeout: 30000, maxBuffer: 4000000 });
       if (input) command.child.stdin.end(input);
       return JSON.parse((await command).stdout);
     } catch { return { error: 'Workspace could not be read or saved.' }; }
   });
   ipcMain.handle('macro:get-analytics', async () => {
     try {
-      const { stdout } = await execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'app_accuracy.py')], { timeout: 30000, maxBuffer: 2000000 });
+      const { stdout } = await execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'app_accuracy.py')], { timeout: 30000, maxBuffer: 2000000 });
       return JSON.parse(stdout);
     } catch { return { error: 'Accuracy dashboard is unavailable.' }; }
   });
   ipcMain.handle('macro:freeze-gold-bias', async (_event, payload) => {
     try {
-      const command = execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'app_accuracy.py'), 'freeze-gold-bias'], { timeout: 15000, maxBuffer: 1000000 });
+      const command = execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'app_accuracy.py'), 'freeze-gold-bias'], { timeout: 15000, maxBuffer: 1000000 });
       command.child.stdin.end(JSON.stringify(payload || {}));
       return JSON.parse((await command).stdout);
     } catch { return { error: 'Gold bias could not be frozen.' }; }
@@ -430,15 +435,15 @@ function registerIpcHandlers() {
   ipcMain.handle('macro:get-calendar', () => calendarCommand('calendar'));
   ipcMain.handle('macro:event-reactions', async () => {
     try {
-      const { stdout } = await execFileAsync('python3', [path.join(__dirname, '..', 'scripts', 'event_reaction.py')], { timeout: 60000, maxBuffer: 2000000 });
+      const { stdout } = await execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'event_reaction.py')], { timeout: 60000, maxBuffer: 2000000 });
       return JSON.parse(stdout);
     } catch { return { error: 'Event reaction data is unavailable or timed out.' }; }
   });
   ipcMain.handle('macro:fx-scorecards', async (_event, refresh) => {
     try {
-      const args = [path.join(__dirname, '..', 'scripts', 'fx_scorecards.py')];
+      const args = [path.join(PROJECT_DIR, 'scripts', 'fx_scorecards.py')];
       if (refresh === true) args.push('--refresh');
-      const { stdout } = await execFileAsync('python3', args, { timeout: 240000, maxBuffer: 4000000 });
+      const { stdout } = await execFileAsync(PYTHON, args, { timeout: 240000, maxBuffer: 4000000 });
       return JSON.parse(stdout);
     } catch { return { error: 'FX scorecard data is unavailable or timed out.' }; }
   });
@@ -451,7 +456,7 @@ function registerIpcHandlers() {
     const ok = list.every(a => (spec.flags || []).includes(a) || (spec.commands || []).includes(a) || (spec.series && /^[A-Z0-9]{2,20}$/.test(a)));
     if (!ok) return { error: 'Argument not allowed for this feed.' };
     try {
-      const command = execFileAsync('python3', [path.join(SCRIPTS_DIR, spec.script), ...list], { cwd: SCRIPTS_DIR, timeout: spec.timeoutMs, maxBuffer: 8000000 });
+      const command = execFileAsync(PYTHON, [path.join(SCRIPTS_DIR, spec.script), ...list], { cwd: SCRIPTS_DIR, timeout: spec.timeoutMs, maxBuffer: 8000000 });
       command.child.stdin.end(input === undefined ? '' : JSON.stringify(input));
       return JSON.parse((await command).stdout);
     } catch (err) {
@@ -489,7 +494,7 @@ function registerIpcHandlers() {
   // Generate forecast using python script with SQLite source
   ipcMain.handle('macro:generate-forecast', async () => {
     try {
-      const { stdout } = await execFileAsync('python3', [path.join(SCRIPTS_DIR, 'forecast_cli.py'), getDataFilePath()], { cwd: SCRIPTS_DIR, timeout: 600000, maxBuffer: 10000000 });
+      const { stdout } = await execFileAsync(PYTHON, [path.join(SCRIPTS_DIR, 'forecast_cli.py'), getDataFilePath()], { cwd: SCRIPTS_DIR, timeout: 600000, maxBuffer: 10000000 });
       const result = parseMarkedJson(stdout);
 
       const saved = await writeJsonFile(getForecastFilePath(), result);
@@ -517,15 +522,26 @@ function registerIpcHandlers() {
   ipcMain.handle('macro:get-all-settings', () => {
     return readSettings();
   });
+
+  ipcMain.handle('macro:backend-status', () => runtime.backendStatus());
+  ipcMain.on('macro:renderer-log', (_event, entry) => {
+    const level = ['debug', 'info', 'warn', 'error'].includes(entry?.level) ? entry.level : 'info';
+    runtime.log(level, `renderer.${String(entry?.scope || 'ui').slice(0, 40)}`, String(entry?.message || '').slice(0, 4000));
+  });
 }
 
 // App lifecycle
 app.whenReady().then(() => {
   app.setName('Kairos Macro Terminal');
-  if (process.platform === 'darwin' && app.dock) app.dock.setIcon(path.join(__dirname, '..', 'assets', 'icon.png'));
+  if (process.platform === 'darwin' && app.dock) app.dock.setIcon(path.join(PROJECT_DIR, 'assets', 'icon.png'));
   ensureDataFile();
   registerIpcHandlers();
   if (process.env.QUANTRA_IPC_SMOKE_TEST !== '1') createWindow();
+  runtime.log('info', 'app', `start v${app.getVersion()} packaged=${app.isPackaged} project=${PROJECT_DIR}`);
+  runtime.onBackendStatus(st => BrowserWindow.getAllWindows().forEach(w => { try { w.webContents.send('backend-status', st); } catch {} }));
+  runtime.startHeartbeat();
+  // Optional local web API (browser mode on 127.0.0.1): supervised and restarted with backoff if it dies.
+  if (process.env.KAIROS_SERVE === '1' || readSettings().serveDashboard === true) runtime.supervise('serve_dashboard', [path.join(SCRIPTS_DIR, 'serve_dashboard.py')]);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -16,6 +16,9 @@ async function invokeCurrentHandler(capability, channel, payload?) {
 
 contextBridge.exposeInMainWorld('electronAPI', {
   isElectron: true,
+  backendStatus: () => ipcRenderer.invoke('macro:backend-status'),
+  onBackendStatus: (fn) => { const h = (_e, st) => fn(st); ipcRenderer.on('backend-status', h); return () => ipcRenderer.removeListener('backend-status', h); },
+  log: (level, scope, message) => ipcRenderer.send('macro:renderer-log', { level, scope, message }),
   platform: process.platform,
 
   // Macro Data

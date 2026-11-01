@@ -554,6 +554,11 @@ html { scroll-padding-top: 44px; } /* keeps scrollIntoView targets clear of the 
 .side-status[data-state="warning"] .status-dot { background: var(--neutral); }
 .side-status b { display: block; color: var(--text-main); font-size: var(--fs-body); font-weight: 500; line-height: var(--lh-snug); }
 .side-status small { display: block; margin-top: 2px; color: var(--text-secondary); font-size: var(--fs-body); line-height: var(--lh-snug); }
+.side-status .backend-line { display: flex; align-items: center; gap: var(--sp-1); }
+.side-status .backend-line::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
+.side-status .backend-line[data-state="ok"]::before { background: var(--bullish); }
+.side-status .backend-line[data-state="degraded"]::before { background: var(--neutral); }
+.side-status .backend-line[data-state="down"]::before { background: var(--bearish); }
 .side-status .update-val { display: block; font: 500 12.5px var(--font-mono); color: var(--text-secondary); }
 
 .topbar {

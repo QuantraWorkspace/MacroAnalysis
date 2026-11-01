@@ -43,3 +43,4 @@ export const RELEASE_REMINDERS = { storageKey: 'quantra_release_reminders', maxI
 export const SCHEDULE = { morningBrief: '07:00', checkEveryMs: 60000, lastRunKey: 'kairos.schedule.brief' };
 // Analytics panels.
 export const ANALYTICS = { fairValueMinR2: 0.1, heatmapImpactLabels: ['', 'Low', 'Medium', 'High'] };
+export const BACKEND = { pollMs: 30000, failuresBeforeDown: 2 };   // browser-mode heartbeat (desktop uses electron/runtime.ts CONFIG)

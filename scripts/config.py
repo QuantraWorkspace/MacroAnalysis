@@ -3,6 +3,7 @@
 Secrets never live here. API keys are read from the environment or the git-ignored
 project .env by forecast.config(); nothing in this module is a credential.
 """
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -262,3 +263,13 @@ GOLD_V2_TTL_H = 24
 GOLD_LIVE_MODEL_FILE = 'gold_bias_live.json'          # in data/: records which model version is live and why
 GOLD_DAILY_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?period1=946684800&period2={now}&interval=1d'   # explicit period: range=max silently downsamples
 GOLD_DAILY_TTL_H = 24
+
+# ---- logging (scripts/log_util.py) ----
+LOG_DIR = LOCAL_DIR / 'logs'
+LOG_FILE = LOG_DIR / 'python.log'
+LOG_MAX_BYTES = 1_000_000
+LOG_BACKUPS = 3
+LOG_LEVEL = os.environ.get('KAIROS_LOG_LEVEL', 'INFO')
+if os.environ.get('KAIROS_NO_FILE_LOG') != '1':
+    import log_util as _log_util
+    _log_util.install()

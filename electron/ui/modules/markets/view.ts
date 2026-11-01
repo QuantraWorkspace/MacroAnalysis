@@ -117,19 +117,13 @@ export function initMarkets() {
   });
 }
 
-// In-app schedule: build the morning brief once per local day at/after SCHEDULE.morningBrief.
-export function dueForBrief(now = new Date(), last = null, at = SCHEDULE.morningBrief) {
-  const [h, m] = at.split(':').map(Number);
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  return { due: last !== today && now.getHours() * 60 + now.getMinutes() >= h * 60 + m, today };
-}
+export { dueForBrief } from '../core/schedule';
+import { briefTick } from '../core/schedule';
 
 export function scheduleMorningBrief() {
   const tick = async () => {
-    const { due, today } = dueForBrief(new Date(), localStorage.getItem(SCHEDULE.lastRunKey));
-    if (!due) return;
-    localStorage.setItem(SCHEDULE.lastRunKey, today);
-    const r = await runFeed('brief', [], briefContext(), { cacheKey: 'brief' });
+    const r = await briefTick({ storage: localStorage, run: () => runFeed('brief', [], briefContext(), { cacheKey: 'brief' }) });
+    if (!r) return;
     set('mk-brief-content', briefHtml(r.data, r.note));
     if (r.data && typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Morning brief ready', { body: (r.data.lines || [])[0] || r.data.date });
   };

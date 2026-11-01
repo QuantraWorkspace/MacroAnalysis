@@ -109,13 +109,17 @@ function showToast(message: string, typeOrIcon: string = 'info', title?: string)
   }, duration);
 }
 
+const logToMain = (level, scope, message) => { try { window.electronAPI?.log?.(level, scope, message); } catch {} };
+
 function initErrorHandlers() {
   window.addEventListener('error', (event) => {
+    logToMain('error', 'window.error', `${event.message || 'error'} at ${event.filename || '?'}:${event.lineno || 0}\n${event.error?.stack || ''}`);
     showToast(event.message || 'An unexpected runtime error occurred', 'error', 'System Runtime Error');
   });
   
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event.reason?.message || (typeof event.reason === 'string' ? event.reason : 'Async operation rejected');
+    logToMain('error', 'unhandledrejection', `${reason}\n${event.reason?.stack || ''}`);
     showToast(reason, 'error', 'Promise Rejection');
   });
 }

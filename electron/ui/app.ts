@@ -22,6 +22,7 @@ import { initFx, renderFx } from './modules/fx/view';
 import { initMarkets, renderMarkets } from './modules/markets/view';
 import { initTrading, renderTrading } from './modules/trading/view';
 import { initPro, renderPro } from './modules/pro/view';
+import { initBackendStatus } from './modules/core/backend';
 import { loadGoldLive, onGoldLive } from './modules/gold/live';
 import { initCommandBar } from './modules/shell/command-bar';
 import { initTableAlign } from './modules/core/table-align';
@@ -46,6 +47,7 @@ registerViews({
 });
 
 initErrorHandlers();
+initBackendStatus();
 initWorldClocks();
 initShortcuts();
 initAnalysisModal();

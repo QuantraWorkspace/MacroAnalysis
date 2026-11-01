@@ -69,6 +69,12 @@ class Handler(BaseHTTPRequestHandler):
                 mime={'.css':'text/css','.js':'text/javascript'}.get(f.suffix,'application/octet-stream')
                 return self.reply(f.read_bytes(),mime=mime)
             return self.reply({'error':'Not found'},404)
+        if path=='/api/heartbeat':
+            import io, contextlib, heartbeat
+            buf=io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                heartbeat.main()
+            return self.reply(json.loads(buf.getvalue().strip().splitlines()[-1]))
         if path=='/api/workspace':
             from workspace import read
             try: return self.reply(read())

@@ -10,7 +10,7 @@
     "build:electron": "tsc -p tsconfig.json",
     "typecheck:renderer": "tsc -p tsconfig.renderer.json",
     "build:renderer": "npm run typecheck:renderer && node --experimental-strip-types scripts/build_renderer.ts",
-    "test:renderer": "npm run build:scripts && npm run build:renderer && node scripts/verify/verify_calendar_ui.js && node scripts/verify/verify_insights.js && node scripts/verify/verify_alerts.js && node scripts/verify/verify_fx.js && node scripts/verify/verify_bias_parity.js && node scripts/verify/verify_trading.js",
+    "test:renderer": "npm run build:scripts && npm run build:renderer && node scripts/verify/verify_calendar_ui.js && node scripts/verify/verify_insights.js && node scripts/verify/verify_alerts.js && node scripts/verify/verify_fx.js && node scripts/verify/verify_bias_parity.js && node scripts/verify/verify_trading.js && npm run build:electron && node scripts/verify/verify_runtime.js && node scripts/verify/verify_schedule.js",
     "prestart": "npm run build",
     "start": "electron .",
     "dev": "npm start",
