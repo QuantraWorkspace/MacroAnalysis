@@ -1,5 +1,4 @@
 """Exercise HTTP routes and session protection without sockets or real saved data."""
-from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace

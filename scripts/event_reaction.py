@@ -12,7 +12,6 @@ from datetime import date, datetime, timedelta, timezone
 import calendar as cal
 import json
 import re
-import sys
 from urllib.request import Request, urlopen
 
 KINDS = [

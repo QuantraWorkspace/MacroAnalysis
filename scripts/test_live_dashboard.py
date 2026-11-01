@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from live_data import parse_fred, transformed, OUT, fingerprint
+from live_data import parse_fred, transformed, fingerprint
 from forecast import context, validate, config, generate
 
 # Frozen snapshot of a real FRED/ISM refresh (refreshedAt 2026-10-30) so these

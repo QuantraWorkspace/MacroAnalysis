@@ -1,7 +1,6 @@
 """Download published observations. Gemini never supplies the observed data."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timezone
-from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 import copy
@@ -97,7 +96,7 @@ def fetch_fred(series_id):
         return dict(rows=rows, url=url, retrievedAt=stamp())
     except HTTPError as e:
         raise ValueError(f'FRED {series_id}: HTTP {e.code}') from None
-    except (URLError, TimeoutError) as e:
+    except (URLError, TimeoutError):
         raise ValueError(f'FRED {series_id}: download unavailable; retry refresh') from None
 
 def transformed(old, source, series_id, transform):
@@ -157,7 +156,7 @@ def transformed(old, source, series_id, transform):
 def refresh():
     archive = build_archive()
     try:
-        from database import get_macro_snapshot, save_macro_snapshot, checkpoint_db
+        from database import get_macro_snapshot, save_macro_snapshot
         save_macro_snapshot('archive', archive)
         prior = get_macro_snapshot('current') or (json.loads((OUT/'current.json').read_text()) if (OUT/'current.json').exists() else archive)
     except Exception:

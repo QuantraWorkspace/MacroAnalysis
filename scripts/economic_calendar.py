@@ -374,7 +374,6 @@ def extract_why_wrong(text, blocks):
 
 def get_authoritative_sources_for_event(event, text=''):
     title = (event.get('title') or '').lower()
-    t_full = (title + ' ' + (text or '')).lower()
     forex_url = event.get('sourceUrl') or 'https://www.forexfactory.com/calendar'
     event_name = event.get('title', 'USD Event')
 
@@ -424,7 +423,7 @@ def get_authoritative_sources_for_event(event, text=''):
             {
                 'id': 1,
                 'agency': 'Bureau of Labor Statistics',
-                'title': f'U.S. Bureau of Labor Statistics (BLS) · Consumer Price Index (CPI) Summary ({event_name})',
+                'title': 'U.S. Bureau of Labor Statistics (BLS) · Consumer Price Index (CPI) Summary ({event_name})',
                 'url': 'https://www.bls.gov/cpi/',
                 'category': 'Primary Agency'
             },
@@ -464,7 +463,7 @@ def get_authoritative_sources_for_event(event, text=''):
             {
                 'id': 1,
                 'agency': 'Federal Reserve Board',
-                'title': f'Federal Reserve Board of Governors · FOMC Policy Statements, Minutes & SEP Projections',
+                'title': 'Federal Reserve Board of Governors · FOMC Policy Statements, Minutes & SEP Projections',
                 'url': 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
                 'category': 'Central Bank Primary'
             },
@@ -504,7 +503,7 @@ def get_authoritative_sources_for_event(event, text=''):
             {
                 'id': 1,
                 'agency': 'Bureau of Economic Analysis',
-                'title': f'U.S. Bureau of Economic Analysis (BEA) · Gross Domestic Product National Income Accounts',
+                'title': 'U.S. Bureau of Economic Analysis (BEA) · Gross Domestic Product National Income Accounts',
                 'url': 'https://www.bea.gov/data/gdp',
                 'category': 'Primary Agency'
             },
@@ -537,7 +536,7 @@ def get_authoritative_sources_for_event(event, text=''):
             {
                 'id': 1,
                 'agency': 'Institute for Supply Management',
-                'title': f'Institute for Supply Management (ISM) · Manufacturing & Services Report On Business',
+                'title': 'Institute for Supply Management (ISM) · Manufacturing & Services Report On Business',
                 'url': 'https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/',
                 'category': 'Primary Industry Survey'
             },
@@ -682,7 +681,7 @@ def get_authoritative_sources_for_event(event, text=''):
         {
             'id': 1,
             'agency': 'Federal Reserve Board',
-            'title': f'Federal Reserve Board of Governors · Economic Research & Statistical Releases',
+            'title': 'Federal Reserve Board of Governors · Economic Research & Statistical Releases',
             'url': 'https://www.federalreserve.gov/newsevents.htm',
             'category': 'Central Bank Primary'
         },

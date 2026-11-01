@@ -147,8 +147,6 @@ def parse_ecb_meetings(page):
 def parse_boe_meetings(page):
     t = _txt(page)
     out = []
-    for block in re.split(r'(\d{4}) confirmed dates', t)[1:]:
-        pass
     parts = re.split(r'(\d{4}) confirmed dates', t)
     for i in range(1, len(parts) - 1, 2):
         year = int(parts[i])

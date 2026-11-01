@@ -5,7 +5,6 @@ from urllib.error import HTTPError, URLError
 import json
 import math
 import os
-import re
 import secrets
 import shlex
 from live_data import ROOT, OUT, shift_month, fingerprint, stamp, atomic_json
