@@ -52,7 +52,7 @@ async function connectService() {
     try {
       const savedForecast = await window.electronAPI.getForecast();
       if (savedForecast) showForecast(savedForecast);
-    } catch (e) {}
+    } catch (e) { console.warn('Saved forecast could not be loaded:', e); }
     return;
   }
 

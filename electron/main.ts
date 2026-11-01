@@ -1,10 +1,58 @@
 const { app, BrowserWindow, ipcMain, net, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { exec, execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { promisify } = require('util');
-const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
+const SCRIPTS_DIR = path.join(__dirname, '..', 'scripts');
+const JSON_MARKER = '__KAIROS_JSON__';
+
+// Pipe a snapshot into database.py over stdin (argv, no shell). Resolves true only on exit code 0.
+function saveSnapshot(data: unknown): Promise<boolean> {
+  return new Promise(resolve => {
+    try {
+      const child = spawn('python3', [path.join(SCRIPTS_DIR, 'database.py'), 'save-macro-snapshot', 'current'], { stdio: ['pipe', 'ignore', 'pipe'] });
+      let stderr = '';
+      child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
+      child.on('error', (err: Error) => { console.warn('[DB] Snapshot save failed to start:', err.message); resolve(false); });
+      child.on('close', (code: number) => {
+        if (code !== 0) console.warn(`[DB] Snapshot save exited ${code}:`, stderr.trim().slice(0, 500));
+        resolve(code === 0);
+      });
+      child.stdin.end(JSON.stringify(data));
+    } catch (err) {
+      console.warn('[DB] Snapshot save error:', err);
+      resolve(false);
+    }
+  });
+}
+
+// Read and parse a JSON file; returns null (and logs) when missing or invalid.
+async function readJsonFile(filePath: string): Promise<any> {
+  try {
+    return JSON.parse(await fs.promises.readFile(filePath, 'utf-8'));
+  } catch (err) {
+    if (err?.code !== 'ENOENT') console.warn(`[IO] Could not read JSON ${filePath}:`, err.message);
+    return null;
+  }
+}
+
+async function writeJsonFile(filePath: string, data: unknown): Promise<boolean> {
+  try {
+    await fs.promises.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8');
+    return true;
+  } catch (err) {
+    console.warn(`[IO] Could not write ${filePath}:`, err.message);
+    return false;
+  }
+}
+
+// Last line of stdout that starts with the marker, parsed as JSON.
+function parseMarkedJson(stdout: string) {
+  const line = stdout.split('\n').reverse().find(l => l.startsWith(JSON_MARKER));
+  if (!line) throw new Error('Script produced no result.');
+  return JSON.parse(line.slice(JSON_MARKER.length));
+}
 
 async function dbCommand(action: string, ...args: string[]) {
   try {
@@ -272,43 +320,28 @@ function registerIpcHandlers() {
     }
 
     ensureDataFile();
-    const filePath = getDataFilePath();
-    try {
-      const raw = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(raw);
-    } catch (err) {
-      console.error('[IPC] Failed to read macro data:', err);
-      const fallback = path.join(__dirname, 'ui', 'current.json');
-      if (fs.existsSync(fallback)) {
-        return JSON.parse(fs.readFileSync(fallback, 'utf-8'));
-      }
-      throw err;
-    }
+    const data = await readJsonFile(getDataFilePath());
+    if (data) return data;
+    const fallback = await readJsonFile(path.join(__dirname, 'ui', 'current.json'));
+    if (fallback) return fallback;
+    throw new Error('Macro data file is missing or invalid.');
   });
 
   // Save macro data to SQLite and local disk
   ipcMain.handle('macro:save-data', async (_event, payload) => {
-    try {
-      const scriptPath = path.join(__dirname, '..', 'scripts', 'database.py');
-      const child = exec(`python3 "${scriptPath}" save-macro-snapshot current`);
-      if (child.stdin) {
-        child.stdin.write(JSON.stringify(payload));
-        child.stdin.end();
-      }
-    } catch (e) {
-      console.warn('[IPC] Note saving macro snapshot to SQLite:', e);
-    }
-    try {
-      const filePath = getDataFilePath();
-      fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
-      return { success: true };
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
+    const savedDb = await saveSnapshot(payload);
+    const savedFile = await writeJsonFile(getDataFilePath(), payload);
+    return savedFile ? { success: true, savedDb } : { success: false, savedDb, error: 'Could not write the local data file.' };
   });
 
   // Refresh live benchmarks directly via FRED
-  ipcMain.handle('macro:refresh-fred', async () => {
+  // Overlap guard: concurrent refresh requests share the one in flight.
+  let fredRefresh: Promise<any> | null = null;
+  ipcMain.handle('macro:refresh-fred', () => {
+    if (!fredRefresh) fredRefresh = refreshFred().finally(() => { fredRefresh = null; });
+    return fredRefresh;
+  });
+  async function refreshFred() {
     try {
       console.log('[FRED] Refreshing benchmark series directly...');
 
@@ -316,44 +349,33 @@ function registerIpcHandlers() {
       let data = await dbCommand('get-macro-snapshot', 'current');
       if (!data || !data.series) {
         ensureDataFile();
-        const filePath = getDataFilePath();
-        const raw = fs.readFileSync(filePath, 'utf-8');
-        data = JSON.parse(raw);
+        data = await readJsonFile(getDataFilePath());
+        if (!data) throw new Error('Macro data file is missing or invalid.');
       }
       const foreign = await refreshForeignBenchmarks(data.foreignBenchmarks || {});
       data.foreignBenchmarks = foreign;
       data.refreshedAt = new Date().toISOString();
 
-      try {
-        const scriptPath = path.join(__dirname, '..', 'scripts', 'database.py');
-        const child = exec(`python3 "${scriptPath}" save-macro-snapshot current`);
-        if (child.stdin) {
-          child.stdin.write(JSON.stringify(data));
-          child.stdin.end();
-        }
-      } catch {}
-
-      try {
-        const filePath = getDataFilePath();
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
-      } catch {}
+      const savedDb = await saveSnapshot(data);
+      const savedFile = await writeJsonFile(getDataFilePath(), data);
+      if (!savedDb && !savedFile) throw new Error('Refreshed data could not be saved to SQLite or the local file.');
 
       // Also trigger python refresh if available and python script exists
       const pyScript = path.join(__dirname, '..', 'scripts', 'live_data.py');
       if (fs.existsSync(pyScript)) {
         try {
-          execAsync(`python3 "${pyScript}"`).catch(e => console.log('Background py refresh note:', e.message));
+          execFileAsync('python3', [pyScript]).catch(e => console.log('Background py refresh note:', e.message));
         } catch (e) {
           // non-blocking
         }
       }
 
-      return { success: true, foreign, refreshedAt: data.refreshedAt };
+      return { success: true, foreign, refreshedAt: data.refreshedAt, savedDb, savedFile };
     } catch (err) {
       console.error('[FRED] Refresh error:', err);
       return { success: false, error: err.message };
     }
-  });
+  }
 
   ipcMain.handle('macro:gold-market-data', async (_event, timeframe) => {
     try {
@@ -443,45 +465,17 @@ function registerIpcHandlers() {
     } catch (e) {
       console.warn('[IPC] SQLite forecast query error:', e);
     }
-    const fPath = getForecastFilePath();
-    if (fs.existsSync(fPath)) {
-      try {
-        const raw = fs.readFileSync(fPath, 'utf-8');
-        return JSON.parse(raw);
-      } catch (e) {
-        return null;
-      }
-    }
-    return null;
+    return readJsonFile(getForecastFilePath());
   });
 
   // Generate forecast using python script with SQLite source
   ipcMain.handle('macro:generate-forecast', async () => {
     try {
-      const { stdout, stderr } = await execAsync(`python3 -c "
-import json, sys, os
-sys.path.append('${path.join(__dirname, '..', 'scripts')}')
-from database import get_macro_snapshot
-from forecast import generate
-data = get_macro_snapshot('current')
-if not data:
-    with open('${getDataFilePath()}') as f:
-        data = json.load(f)
-res = generate(data)
-print(json.dumps(res))
-"`);
+      const { stdout } = await execFileAsync('python3', [path.join(SCRIPTS_DIR, 'forecast_cli.py'), getDataFilePath()], { cwd: SCRIPTS_DIR, timeout: 600000, maxBuffer: 10000000 });
+      const result = parseMarkedJson(stdout);
 
-      if (stderr && !stdout) {
-        throw new Error(stderr);
-      }
-
-      const lines = stdout.trim().split('\n');
-      const result = JSON.parse(lines[lines.length - 1]);
-
-      try {
-        fs.writeFileSync(getForecastFilePath(), JSON.stringify(result, null, 2), 'utf-8');
-      } catch {}
-      return { success: true, forecast: result };
+      const saved = await writeJsonFile(getForecastFilePath(), result);
+      return { success: true, forecast: result, saved };
     } catch (err) {
       console.error('[Forecast] Error generating forecast:', err);
       return { success: false, error: err.message };
