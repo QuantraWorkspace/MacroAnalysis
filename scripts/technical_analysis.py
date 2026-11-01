@@ -1,4 +1,5 @@
 """Gold POI analysis using supplied candles; no invented market prices."""
+from config import GEMINI_GENERATE_URL
 import json
 from hashlib import sha256
 import math
@@ -108,7 +109,7 @@ Do not give position sizing or guarantee outcomes.'''
     body = {'systemInstruction': {'parts': [{'text': prompt}]},
             'contents': [{'role': 'user', 'parts': [{'text': json.dumps(data, allow_nan=False)}]}],
             'generationConfig': {'responseMimeType': 'application/json', 'maxOutputTokens': 5000}}
-    request = Request(f"https://generativelanguage.googleapis.com/v1beta/models/{settings['model']}:generateContent",
+    request = Request(GEMINI_GENERATE_URL.format(model=settings['model']),
                       data=json.dumps(body).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': settings['key']}, method='POST')
     try:
         with urlopen(request, timeout=90) as response:

@@ -6,6 +6,7 @@ const { promisify } = require('util');
 const execFileAsync = promisify(execFile);
 const SCRIPTS_DIR = path.join(__dirname, '..', 'scripts');
 const JSON_MARKER = '__KAIROS_JSON__';
+const FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='; // keep in sync with scripts/config.py
 
 // Pipe a snapshot into database.py over stdin (argv, no shell). Resolves true only on exit code 0.
 function saveSnapshot(data: unknown): Promise<boolean> {
@@ -204,7 +205,7 @@ const DEFAULT_BENCHMARKS = {
 
 // Fetch single FRED series via HTTPS
 async function fetchFredSeries(seriesId) {
-  const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${seriesId}`;
+  const url = FRED_CSV_URL + encodeURIComponent(seriesId);
   const res = await net.fetch(url, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',

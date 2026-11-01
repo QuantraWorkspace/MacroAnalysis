@@ -2,6 +2,7 @@
 
 Descriptive only: these readings are not scored into the USD total or the gold bias.
 """
+from config import FRED_SERIES_URL
 from datetime import date, timedelta
 import math
 
@@ -61,7 +62,7 @@ def build_market_context(downloads, errors, today=None):
     out = []
     for key, (sid, label, unit, freq, meaning) in MARKET_SERIES.items():
         item = dict(id=key, seriesId=sid, name=label, unit=unit, frequency=freq, rising=meaning,
-                    url=f'https://fred.stlouisfed.org/series/{sid}')
+                    url=FRED_SERIES_URL.format(sid))
         if sid in downloads:
             try:
                 item.update(summarize_series(downloads[sid]['rows'], unit, today),

@@ -4,6 +4,7 @@ The weekly JSON export is a schedule and omits actuals. The same site's
 calendar page includes its displayed events in a JSON array inside a script.
 Only that JSON is decoded here; scripts and other page content are never run.
 """
+from config import FF_SOURCE_URL
 from datetime import date, datetime, timedelta, timezone
 import json
 import math
@@ -39,7 +40,7 @@ def source_url(coverage_start):
     """Use a fixed week so a refresh cannot silently fetch another schedule."""
     start = _week_start(coverage_start)
     anchor = f'{_MONTHS[start.month - 1]}{start.day}.{start.year}'
-    return f'https://www.forexfactory.com/calendar?week={anchor}'
+    return f'{FF_SOURCE_URL}?week={anchor}'
 
 
 def _value(value):
