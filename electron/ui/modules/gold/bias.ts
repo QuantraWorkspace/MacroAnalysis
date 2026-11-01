@@ -195,4 +195,4 @@ async function freezeGoldBiasSnapshot(bias) {
   } catch (e) {}
 }
 
-export { scoreGoldDrivers, GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, freezeGoldBiasSnapshot, goldBiasReason, tipsBenchmark, vintageCutoff, shouldFreezeBias };
+export { scoreGoldDrivers, GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, tipsBenchmark, };

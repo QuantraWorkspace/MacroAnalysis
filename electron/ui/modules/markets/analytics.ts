@@ -19,7 +19,7 @@ function spark(values, w = 160, h = 32) {
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
 }
 
-export function driversHtml(d, why, note) {
+function driversHtml(d, why, note) {
   if (!d) return na(note);
   const f = d.fairValue || {}, x = d.decomposition || {};
   const weak = f.available && f.r2 < ANALYTICS.fairValueMinR2;
@@ -44,7 +44,7 @@ export function driversHtml(d, why, note) {
   return `<p class="mc-intro">Descriptive regressions on free FRED and XAUS data. Not a forecast.</p>${fv}${dc}${w}`;
 }
 
-export function cotHtml(d, note) {
+function cotHtml(d, note) {
   if (!d) return na(note);
   return `<p class="mc-intro">Speculator (non-commercial) net futures position as a percentile of the last ${d.lookbackYears} years. Flags at ≥${d.high} (crowded long) and ≤${d.low} (crowded short). Extremes can persist.</p>
     <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Market</th><th>Net position</th><th>% of OI</th><th>1w change</th><th>Percentile</th><th>Flag</th><th>52w</th></tr></thead><tbody>
@@ -54,7 +54,7 @@ export function cotHtml(d, note) {
     <p class="mc-meta">Report as of ${escape(d.asOf || '—')}. ${escape(d.note)} Source: ${link(d.source, 'CFTC Public Reporting')}.</p>`;
 }
 
-export function liquidityHtml(d, note) {
+function liquidityHtml(d, note) {
   if (!d) return na(note);
   if (!d.available) return na(d.reason);
   return `<p class="mc-intro">Fed net liquidity = balance sheet (${link(d.sources.assets, 'WALCL')}) − Treasury General Account (${link(d.sources.tga, 'WTREGEN')}) − reverse repo (${link(d.sources.rrp, 'RRPONTSYD')}).</p>
@@ -66,7 +66,7 @@ export function liquidityHtml(d, note) {
     <p class="mc-meta">${escape(d.note)}</p>`;
 }
 
-export function heatmapHtml(d, note) {
+function heatmapHtml(d, note) {
   if (!d) return na(note);
   const label = s => ANALYTICS.heatmapImpactLabels[s] || '';
   const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -77,7 +77,7 @@ export function heatmapHtml(d, note) {
     </tbody></table></div><p class="mc-meta">Week of ${escape(d.week)} (ForexFactory, archived ${escape(formatTimestamp(d.updatedAt))}). ${escape(d.note)}</p>`;
 }
 
-export function releasesHtml(d, note) {
+function releasesHtml(d, note) {
   if (!d) return na(note);
   if (!d.items?.length) return `<p class="accuracy-note">No ${escape(d.impacts.join('/'))}-impact releases in the last ${Math.round(d.lookbackHours / 24)} days.</p>`;
   return `<p class="mc-intro">Summary right after each ${escape(d.impacts.join('/'))}-impact release: actual vs consensus, surprise z-score, first-hour gold reaction.</p>

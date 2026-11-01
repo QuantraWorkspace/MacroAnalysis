@@ -11,7 +11,7 @@ import { liveGoldBias } from '../gold/live';
 
 const SPARK_POINTS = 24;
 // Key numbers on the overview, by DATA series id (order = grid order).
-export const HERO_KPIS = ['cpi', 'core_cpi', 'jobs', 'fedfunds', 'treasury', 'tips', 'usd', 'ism'];
+const HERO_KPIS = ['cpi', 'core_cpi', 'jobs', 'fedfunds', 'treasury', 'tips', 'usd', 'ism'];
 
 function countdown(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return 'now';
@@ -23,7 +23,7 @@ const values = s => (s?.points || []).map(p => p[1]).filter(Number.isFinite);
 const seriesList = () => (typeof DATA !== 'undefined' && DATA.series) || [];
 
 // Largest latest move, measured in standard deviations of that series' own recent changes.
-export function biggestMover(series) {
+function biggestMover(series) {
   let best = null;
   for (const s of series || []) {
     const vals = values(s);

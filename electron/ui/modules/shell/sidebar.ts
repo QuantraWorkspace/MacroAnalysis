@@ -1,7 +1,7 @@
 // Collapsible icon sidebar. The choice is remembered per machine.
 const KEY = 'kairos.sidebar.collapsed';
 
-export function setSidebarCollapsed(collapsed: boolean): void {
+function setSidebarCollapsed(collapsed: boolean): void {
   document.body?.classList?.toggle('sidebar-collapsed', collapsed);
   const btn = document.getElementById('side-collapse');
   btn?.setAttribute('aria-pressed', String(collapsed));

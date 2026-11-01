@@ -7,7 +7,7 @@ export function every(fn: () => unknown, ms: number) {
   return handle;
 }
 
-export function clearAllTimers() {
+function clearAllTimers() {
   while (handles.length) clearInterval(handles.pop());
 }
 

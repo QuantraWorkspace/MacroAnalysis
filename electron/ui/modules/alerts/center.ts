@@ -91,7 +91,7 @@ function readSettings() {
   save();
 }
 
-export function openAlerts(open = true) {
+function openAlerts(open = true) {
   const panel = $('alerts-panel');
   if (!panel) return;
   panel.hidden = !open;

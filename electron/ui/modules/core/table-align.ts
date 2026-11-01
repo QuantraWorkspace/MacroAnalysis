@@ -7,7 +7,7 @@ function cellText(cell: Element) {
   return (first.textContent || '').trim();
 }
 
-export function alignNumericColumns(root: ParentNode = document) {
+function alignNumericColumns(root: ParentNode = document) {
   root.querySelectorAll('table').forEach(table => {
     const rows = [...table.querySelectorAll('tbody tr')].map(r => [...r.children]);
     if (!rows.length) return;

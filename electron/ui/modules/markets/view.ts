@@ -11,7 +11,7 @@ import { pairScores, rankPairs } from '../fx/pairs';
 import { renderAnalytics } from './analytics';
 import { SCHEDULE } from '../core/config';
 
-export const marketState = { cross: null, surprises: null, news: null, brief: null };
+const marketState = { cross: null, surprises: null, news: null, brief: null };
 const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
 const notice = (note) => note ? `<p class="mc-meta">${escape(note)}</p>` : '';
 const unavailable = (why) => `<span class="fx-chip" data-state="error" title="${escape(why || '')}">unavailable</span>`;
@@ -69,7 +69,7 @@ function briefHtml(d, note) {
     <p class="fx-warn">${escape(d.disclaimer || '')}</p><button type="button" class="btn-secondary" data-brief-refresh>Rebuild today's brief</button>`;
 }
 
-export function briefContext() {
+function briefContext() {
   const ctx = {};
   try { const c = computeMacroCalculations(); if (c.indicators.length) Object.assign(ctx, { usdScore: c.netScore, usdStance: c.stance, regime: c.regimeName }); } catch {}
   try { const g = liveGoldBias(); if (g.bias !== 'unavailable') ctx.goldBias = `${g.label} (v2 ${g.ruleLabel || g.rule}: ${g.reason})`; } catch {}
@@ -121,7 +121,7 @@ export function initMarkets() {
 export { dueForBrief } from '../core/schedule';
 import { briefTick } from '../core/schedule';
 
-export function scheduleMorningBrief() {
+function scheduleMorningBrief() {
   const tick = async () => {
     const r = await briefTick({ storage: localStorage, run: () => runFeed('brief', [], briefContext(), { cacheKey: 'brief' }) });
     if (!r) return;

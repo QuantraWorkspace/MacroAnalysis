@@ -5,7 +5,7 @@ import { runFeed } from '../core/feed';
 import { service } from '../core/state';
 import { computeGoldMonthlyBias } from './bias';
 
-export const V2_RULE_LABEL = {
+const V2_RULE_LABEL = {
   TREND_or_RYUSD_LF: 'Trend or falling real yield & dollar',
   MOM_LF: '12-month momentum',
   V2_COMPOSITE_LS: 'Driver composite'

@@ -11,7 +11,7 @@ import { freezeLiveGoldBias, liveGoldBias, goldLivePayload } from './live';
 
 const V2_LABEL = { MOM_LF: '12-month momentum, long or cash', TREND_or_RYUSD_LF: 'Trend or falling real yield and dollar, long or cash', V2_COMPOSITE_LS: 'Driver composite, long or short' };
 
-export function liveModelHtml(d) {
+function liveModelHtml(d) {
   if (!d?.available) return `<span class="fx-chip" data-state="error">v2 unavailable</span> ${escape(d?.reason || 'Not built yet')}`;
   const k = d.decision.v2Model, m = d.models[k], c = d.current[k] || {};
   const stance = c.pos == null ? (c.net == null ? 'Unavailable' : c.net > 0 ? 'Long' : c.net < 0 ? 'Short' : 'Flat') : c.pos ? 'Long gold' : 'Cash (no long signal)';

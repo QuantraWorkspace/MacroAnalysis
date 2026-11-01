@@ -12,7 +12,7 @@ const money = v => v == null ? '—' : `${v < 0 ? '−' : ''}$${number(Math.abs(
 const pct = v => v == null ? '—' : `${number(v, 1)}%`;
 const sh = v => v == null ? '—' : number(v, 2);
 
-export function healthHtml(d, note) {
+function healthHtml(d, note) {
   if (!d) return na(note);
   const c = d.counts || {};
   const bad = [...d.series, ...d.feeds].filter(r => r.state !== 'fresh' || r.outlier || r.gaps || r.problems?.length);
@@ -35,7 +35,7 @@ export function healthHtml(d, note) {
     <p class="mc-meta">${escape(d.note)} Checked ${escape(formatTimestamp(d.builtAt))}.</p>`;
 }
 
-export function keysHtml(d, note) {
+function keysHtml(d, note) {
   if (!d) return na(note);
   return `<p class="mc-intro">Keys are stored in the macOS keychain (service “${escape(d.service)}”). ${escape(d.note)}</p>
     ${d.keychain ? '' : na('The macOS keychain is not available here; keys can only come from the environment or .env.')}
@@ -75,7 +75,7 @@ function accuracyBlock(card) {
   return na(a.reason);
 }
 
-export function modelsHtml(d, note) {
+function modelsHtml(d, note) {
   if (!d) return na(note);
   const cards = d.cards.map(c => `<article class="model-card"><h4 class="section-subtitle">${escape(c.name)}${c.status ? ` ${chip(c.status === 'live' ? 'fresh' : 'aging', c.status === 'live' ? 'Live' : c.status === 'selectable' ? 'Selectable' : 'Experimental')}` : ''}</h4><p class="mc-meta">Output: ${escape(c.output)} · ${escape(c.source)}</p>
     <div class="model-card-grid"><div><h5>Inputs</h5><ul>${c.inputs.map(i => `<li>${escape(i.name)}${i.weight != null ? ` <small>weight ${number(i.weight, 2)}</small>` : ''}</li>`).join('')}</ul></div>
@@ -124,7 +124,7 @@ export function backtestHtml(d, note, pick) {
     <p class="mc-meta">${escape(d.note)} Built ${escape(formatTimestamp(d.builtAt))}.</p>`;
 }
 
-export function riskHtml(d, note) {
+function riskHtml(d, note) {
   if (!d) return na(note);
   if (!d.available) return `<p class="accuracy-note">${escape(d.reason)}</p>`;
   const max = Math.max(...d.exposures.map(e => Math.abs(e.usd)), 1);
@@ -140,7 +140,7 @@ export function riskHtml(d, note) {
     <p class="mc-meta">${escape(d.note)}</p>`;
 }
 
-export function importHtml(res) {
+function importHtml(res) {
   const form = `<p class="mc-intro">Import closed and open trades from a MetaTrader 4 “Detailed Statement” or MetaTrader 5 “Trade History Report” (HTML) or a CSV with the same columns. Read-only: no broker login, no connection, no trading.</p>
     <div class="panel-actions"><input type="file" id="mt-file" accept=".htm,.html,.csv,text/html,text/csv" aria-label="Statement file"><button type="button" class="btn-secondary" id="mt-preview">Preview</button><button type="button" class="btn-primary" id="mt-import" disabled>Import into journal</button></div>`;
   if (!res) return form;

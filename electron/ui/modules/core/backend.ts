@@ -6,7 +6,7 @@ import { BACKEND } from './config';
 
 const TEXT = { ok: 'Backend OK', degraded: 'Backend degraded', down: 'Backend down', starting: 'Backend starting…' };
 
-export function backendLine(st) {
+function backendLine(st) {
   const state = st?.state || 'starting';
   const restarts = st?.restarts ? ` · ${st.restarts} restart${st.restarts === 1 ? '' : 's'}` : '';
   const title = [st?.lastOkAt ? `Last heartbeat ${formatTimestamp(st.lastOkAt)}` : 'No heartbeat yet', st?.lastError ? `Last error: ${st.lastError}` : '', st?.python ? `Python ${st.python}` : '']
