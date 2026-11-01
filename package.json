@@ -45,6 +45,7 @@
       "electron/main.js",
       "electron/runtime.js",
       "electron/preload.js",
+      "electron/shared/**/*.js",
       "package.json"
     ],
     "extraResources": [

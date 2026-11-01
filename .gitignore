@@ -58,3 +58,4 @@ electron/ui/index.html
 electron/runtime.js
 packaging/generated/
 dist/
+electron/shared/*.js

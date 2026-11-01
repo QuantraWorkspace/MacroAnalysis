@@ -1,5 +1,9 @@
 const { app, BrowserWindow, ipcMain, net, dialog, Notification, crashReporter } = require('electron');
 const runtime = require('./runtime');
+const { IPC_CHANNELS } = require('./shared/ipc-channels') as typeof import('./shared/ipc-channels');
+type IpcChannel = import('./shared/ipc-channels').IpcChannel;
+const handle = (channel: IpcChannel, listener: Parameters<typeof ipcMain.handle>[1]) => ipcMain.handle(channel, listener);
+void IPC_CHANNELS;
 const { PROJECT_DIR, PYTHON } = runtime;
 runtime.captureConsole();
 runtime.installCrashHandling(app, crashReporter);
@@ -315,7 +319,7 @@ function createWindow() {
 // Setup IPC handlers
 function registerIpcHandlers() {
   // Read macro data (prioritizing SQLite quantra.db)
-  ipcMain.handle('macro:get-data', async () => {
+  handle('macro:get-data', async () => {
     try {
       const dbData = await dbCommand('get-macro-snapshot', 'current');
       if (dbData && dbData.series && dbData.series.length > 0) {
@@ -334,7 +338,7 @@ function registerIpcHandlers() {
   });
 
   // Save macro data to SQLite and local disk
-  ipcMain.handle('macro:save-data', async (_event, payload) => {
+  handle('macro:save-data', async (_event, payload) => {
     const savedDb = await saveSnapshot(payload);
     const savedFile = await writeJsonFile(getDataFilePath(), payload);
     return savedFile ? { success: true, savedDb } : { success: false, savedDb, error: 'Could not write the local data file.' };
@@ -343,7 +347,7 @@ function registerIpcHandlers() {
   // Refresh live benchmarks directly via FRED
   // Overlap guard: concurrent refresh requests share the one in flight.
   let fredRefresh: Promise<any> | null = null;
-  ipcMain.handle('macro:refresh-fred', () => {
+  handle('macro:refresh-fred', () => {
     if (!fredRefresh) fredRefresh = refreshFred().finally(() => { fredRefresh = null; });
     return fredRefresh;
   });
@@ -383,7 +387,7 @@ function registerIpcHandlers() {
     }
   }
 
-  ipcMain.handle('macro:gold-market-data', async (_event, timeframe) => {
+  handle('macro:gold-market-data', async (_event, timeframe) => {
     try {
       const command = execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'gold_market_data.py')], { timeout: 30000, maxBuffer: 1000000 });
       command.child.stdin.end(JSON.stringify({ timeframe }));
@@ -391,7 +395,7 @@ function registerIpcHandlers() {
     } catch { return { error: 'Gold feed is unavailable or timed out.' }; }
   });
 
-  ipcMain.handle('macro:technical-analysis', async (_event, payload) => {
+  handle('macro:technical-analysis', async (_event, payload) => {
     try {
       const input = JSON.stringify(payload);
       if (input.length > 200000) return { error: 'Request too large.' };
@@ -405,7 +409,7 @@ function registerIpcHandlers() {
   });
 
   // Shared USD calendar and grounded Intelligent Engine research backend.
-  ipcMain.handle('macro:workspace', async (_event, payload) => {
+  handle('macro:workspace', async (_event, payload) => {
     try {
       const input = payload === undefined ? null : JSON.stringify(payload);
       if (input && input.length > 20000) return { error: 'Workspace request is too large.' };
@@ -414,32 +418,32 @@ function registerIpcHandlers() {
       return JSON.parse((await command).stdout);
     } catch { return { error: 'Workspace could not be read or saved.' }; }
   });
-  ipcMain.handle('macro:get-analytics', async () => {
+  handle('macro:get-analytics', async () => {
     try {
       const { stdout } = await execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'app_accuracy.py')], { timeout: 30000, maxBuffer: 2000000 });
       return JSON.parse(stdout);
     } catch { return { error: 'Accuracy dashboard is unavailable.' }; }
   });
-  ipcMain.handle('macro:freeze-gold-bias', async (_event, payload) => {
+  handle('macro:freeze-gold-bias', async (_event, payload) => {
     try {
       const command = execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'app_accuracy.py'), 'freeze-gold-bias'], { timeout: 15000, maxBuffer: 1000000 });
       command.child.stdin.end(JSON.stringify(payload || {}));
       return JSON.parse((await command).stdout);
     } catch { return { error: 'Gold bias could not be frozen.' }; }
   });
-  ipcMain.handle('macro:get-accuracy', () => calendarCommand('accuracy'));
-  ipcMain.handle('macro:record-actual', (_event, eventId, actual, sourceUrl) => {
+  handle('macro:get-accuracy', () => calendarCommand('accuracy'));
+  handle('macro:record-actual', (_event, eventId, actual, sourceUrl) => {
     if (typeof actual !== 'string' || actual.length > 100 || typeof sourceUrl !== 'string' || sourceUrl.length > 2000) return { error: 'Invalid actual or source URL.' };
     return calendarCommand('record-actual', eventId, { actual, sourceUrl });
   });
-  ipcMain.handle('macro:get-calendar', () => calendarCommand('calendar'));
-  ipcMain.handle('macro:event-reactions', async () => {
+  handle('macro:get-calendar', () => calendarCommand('calendar'));
+  handle('macro:event-reactions', async () => {
     try {
       const { stdout } = await execFileAsync(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'event_reaction.py')], { timeout: 60000, maxBuffer: 2000000 });
       return JSON.parse(stdout);
     } catch { return { error: 'Event reaction data is unavailable or timed out.' }; }
   });
-  ipcMain.handle('macro:fx-scorecards', async (_event, refresh) => {
+  handle('macro:fx-scorecards', async (_event, refresh) => {
     try {
       const args = [path.join(PROJECT_DIR, 'scripts', 'fx_scorecards.py')];
       if (refresh === true) args.push('--refresh');
@@ -449,7 +453,7 @@ function registerIpcHandlers() {
   });
   // Whitelisted data scripts (scripts/feeds.json): argv only, optional JSON on stdin.
   const FEEDS = JSON.parse(fs.readFileSync(path.join(SCRIPTS_DIR, 'feeds.json'), 'utf-8'));
-  ipcMain.handle('macro:feed', async (_event, name, args, input) => {
+  handle('macro:feed', async (_event, name, args, input) => {
     const spec = typeof name === 'string' && !name.startsWith('_') ? FEEDS[name] : null;
     if (!spec) return { error: 'Unknown feed.' };
     const list = Array.isArray(args) ? args.map(String) : [];
@@ -465,21 +469,21 @@ function registerIpcHandlers() {
     }
   });
   // Native desktop notification for an alert raised by the renderer's alert rules.
-  ipcMain.handle('macro:notify', (_event, payload) => {
+  handle('macro:notify', (_event, payload) => {
     const title = String(payload?.title || 'Kairos alert').slice(0, 120);
     const body = String(payload?.body || '').slice(0, 400);
     if (!Notification.isSupported()) return { shown: false };
     const note = new Notification({ title, body, silent: Boolean(payload?.silent) });
-    note.on('click', () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); mainWindow.webContents.send('macro:alert-clicked', payload?.id || null); } });
+    note.on('click', () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); mainWindow.webContents.send(('macro:alert-clicked' satisfies IpcChannel), payload?.id || null); } });
     note.show();
     return { shown: true };
   });
-  ipcMain.handle('macro:get-event-research', (_event, eventId) => calendarCommand('saved', eventId));
-  ipcMain.handle('macro:research-event', (_event, eventId) => calendarCommand('research', eventId));
-  ipcMain.handle('macro:export-event-analysis', (_event, payload) => exportEventAnalysis(payload));
+  handle('macro:get-event-research', (_event, eventId) => calendarCommand('saved', eventId));
+  handle('macro:research-event', (_event, eventId) => calendarCommand('research', eventId));
+  handle('macro:export-event-analysis', (_event, payload) => exportEventAnalysis(payload));
 
   // Get forecast from SQLite quantra.db
-  ipcMain.handle('macro:get-forecast', async () => {
+  handle('macro:get-forecast', async () => {
     try {
       const dbForecast = await dbCommand('get-forecast');
       if (dbForecast && dbForecast.predictions) {
@@ -492,7 +496,7 @@ function registerIpcHandlers() {
   });
 
   // Generate forecast using python script with SQLite source
-  ipcMain.handle('macro:generate-forecast', async () => {
+  handle('macro:generate-forecast', async () => {
     try {
       const { stdout } = await execFileAsync(PYTHON, [path.join(SCRIPTS_DIR, 'forecast_cli.py'), getDataFilePath()], { cwd: SCRIPTS_DIR, timeout: 600000, maxBuffer: 10000000 });
       const result = parseMarkedJson(stdout);
@@ -506,25 +510,25 @@ function registerIpcHandlers() {
   });
 
   // Local settings key-value store
-  ipcMain.handle('macro:get-setting', (_event, key) => {
+  handle('macro:get-setting', (_event, key) => {
     if (key === '__quantra_runtime_capabilities__') return { workspace: true, analytics: true, calendarExport: true };
     const settings = readSettings();
     return settings[key];
   });
 
-  ipcMain.handle('macro:save-setting', (_event, key, val) => {
+  handle('macro:save-setting', (_event, key, val) => {
     const settings = readSettings();
     settings[key] = val;
     writeSettings(settings);
     return true;
   });
 
-  ipcMain.handle('macro:get-all-settings', () => {
+  handle('macro:get-all-settings', () => {
     return readSettings();
   });
 
-  ipcMain.handle('macro:backend-status', () => runtime.backendStatus());
-  ipcMain.on('macro:renderer-log', (_event, entry) => {
+  handle('macro:backend-status', () => runtime.backendStatus());
+  ipcMain.on(('macro:renderer-log' satisfies IpcChannel), (_event, entry) => {
     const level = ['debug', 'info', 'warn', 'error'].includes(entry?.level) ? entry.level : 'info';
     runtime.log(level, `renderer.${String(entry?.scope || 'ui').slice(0, 40)}`, String(entry?.message || '').slice(0, 4000));
   });
@@ -538,7 +542,7 @@ app.whenReady().then(() => {
   registerIpcHandlers();
   if (process.env.QUANTRA_IPC_SMOKE_TEST !== '1') createWindow();
   runtime.log('info', 'app', `start v${app.getVersion()} packaged=${app.isPackaged} project=${PROJECT_DIR}`);
-  runtime.onBackendStatus(st => BrowserWindow.getAllWindows().forEach(w => { try { w.webContents.send('backend-status', st); } catch {} }));
+  runtime.onBackendStatus(st => BrowserWindow.getAllWindows().forEach(w => { try { w.webContents.send(('backend-status' satisfies IpcChannel), st); } catch {} }));
   runtime.startHeartbeat();
   // Optional local web API (browser mode on 127.0.0.1): supervised and restarted with backoff if it dies.
   if (process.env.KAIROS_SERVE === '1' || readSettings().serveDashboard === true) runtime.supervise('serve_dashboard', [path.join(SCRIPTS_DIR, 'serve_dashboard.py')]);
