@@ -39,7 +39,7 @@ def rule_brief(facts):
     if c.get('usdScore') is not None:
         lines.append(f"USD macro score {c['usdScore']:+.1f}/100 ({c.get('usdStance', 'n/a')}); regime {c.get('regime', 'n/a')}.")
     if c.get('goldBias'):
-        lines.append(f"Gold monthly bias: {c['goldBias']}.")
+        lines.append(f"Gold bias (v2, live): {c['goldBias']}.")
     if c.get('pairs'):
         lines.append('Widest FX macro gaps: ' + ', '.join(f"{p['pair']} {p['score']:+.1f}" for p in c['pairs'][:3]) + '.')
     for ccy, s in facts['surprises'].items():

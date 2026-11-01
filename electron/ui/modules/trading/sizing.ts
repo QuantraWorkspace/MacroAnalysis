@@ -33,9 +33,9 @@ export function levels(direction: 'long' | 'short', entry: number, meanMove: num
 // Ideas: gold from the monthly bias, FX pairs from |pair score| >= minPairScore.
 export function tradeIdeas(gold, pairs, cross) {
   const ideas = [];
-  if (gold && ['bullish', 'bearish'].includes(gold.bias)) {
-    const dir = gold.bias === 'bullish' ? 'long' : 'short';
-    ideas.push({ symbol: 'XAUUSD', direction: dir, basis: `Gold monthly bias ${gold.label}`, conviction: gold.strength || 'weak',
+  if (gold && (gold.bias === 'long' || ['bullish', 'bearish'].includes(gold.bias))) {
+    const dir = gold.bias === 'bearish' ? 'short' : 'long';
+    ideas.push({ symbol: 'XAUUSD', direction: dir, basis: gold.model === 'v2' ? `Gold bias v2 LONG · ${gold.reason || gold.ruleLabel || ''}` : `Gold monthly bias ${gold.label}`, conviction: gold.strength || (gold.model === 'v2' ? 'rule' : 'weak'),
       levels: levels(dir, cross?.gold?.value, cross?.gold?.meanMove), asOf: cross?.gold?.date || null });
   }
   for (const p of pairs || []) {

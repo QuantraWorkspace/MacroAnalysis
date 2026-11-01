@@ -69,7 +69,7 @@ function simulate(seriesId, direction) {
     const gold = computeGoldMonthlyBias();
     return { shock: direction * sd, unit: s.unit, name: s.name,
       usdDelta: usd.netScore - base.usd.netScore, usdStance: usd.stance, baseStance: base.usd.stance,
-      goldDelta: (gold.net ?? 0) - (base.gold.net ?? 0), goldBias: gold.label, baseGold: base.gold.label };
+      goldDelta: (gold.net ?? 0) - (base.gold.net ?? 0), goldBias: `v1 driver score ${gold.label}`, baseGold: base.gold.label };
   } finally { last[1] = original; }
 }
 
@@ -85,7 +85,7 @@ function impactNote(kind, title) {
     return `<tr><th scope="row">${label} (${r.shock > 0 ? '+' : ''}${number(r.shock, 2)} ${escape(r.unit || '')})</th><td>${usd}</td><td>${gold}</td></tr>`;
   }).join('');
   return `<p>Re-runs the app's own scoring with the latest ${escape(DATA.series.find(x => x.id === id)?.name || id)} reading moved by one standard deviation of its recent monthly changes. The new print updates the next data point; this approximates its effect.</p>
-    <table class="ed-table"><thead><tr><th>Print</th><th>USD score</th><th>Gold bias</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <table class="ed-table"><thead><tr><th>Print</th><th>USD score</th><th>Gold v1 driver score</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function pct(v, d = 2) { return v == null ? '—' : `${number(v, d)}%`; }

@@ -22,6 +22,7 @@ import { initFx, renderFx } from './modules/fx/view';
 import { initMarkets, renderMarkets } from './modules/markets/view';
 import { initTrading, renderTrading } from './modules/trading/view';
 import { initPro, renderPro } from './modules/pro/view';
+import { loadGoldLive, onGoldLive } from './modules/gold/live';
 import { initCommandBar } from './modules/shell/command-bar';
 import { initTableAlign } from './modules/core/table-align';
 import { initEventDay, openEventDay, renderNextEventCard } from './modules/calendar/event-day';
@@ -82,6 +83,9 @@ initTableAlign();
 initAlerts();
 initEventDay();
 renderNextEventCard();
+// The live gold bias (v2) comes from a feed: re-render its consumers once it lands.
+onGoldLive(() => { renderCockpit(); if (state.view === 'exogenous') renderExogenous(); runAlertCheck(); });
+void loadGoldLive();
 
 // Deep links: #<view> or #<view>/<tab>, e.g. #cockpit/scorecard.
 const link = deepLink();

@@ -107,8 +107,52 @@ def observe_market(market):
                 row['lastEvaluatedAt']=c['time']
 
 
+def live_model():
+    """'v1' or 'v2' from data/gold_bias_live.json (written by gold_bias_v2.py's ship rule)."""
+    from config import GOLD_LIVE_MODEL_FILE, ROOT
+    try:
+        return json.loads((ROOT / 'data' / GOLD_LIVE_MODEL_FILE).read_text()).get('live', 'v1')
+    except (OSError, ValueError):
+        return 'v1'
+
+
+def freeze_live_v2():
+    """Freeze this month's v2 call (long or cash) from the server's own v2 payload; the renderer cannot supply the value.
+    Stored under 'v2:YYYY-MM' so v1 history keeps its own rows. First freeze for a month wins."""
+    import feed_cache
+    d = feed_cache.load('gold-bias-v2')
+    d = d.get('payload', d) if isinstance(d, dict) else None
+    if not isinstance(d, dict) or not d.get('available'):
+        return None
+    k = d['decision']['v2Model']
+    cur = (d.get('current') or {}).get(k) or {}
+    month = d.get('month')
+    if cur.get('pos') not in (0, 1) or month != calendar_month():
+        return None
+    key = f'v2:{month}'
+    with ledger() as store:
+        if key in store['goldBias']:
+            return store['goldBias'][key]
+        row = dict(month=month, model='v2', rule=k, bias='long' if cur['pos'] else 'cash', label='LONG' if cur['pos'] else 'CASH',
+                   net=None, strength=None, vintage=cur.get('asOf'), reason=cur.get('reason'), source='gold_bias_v2',
+                   frozenAt=datetime.now(timezone.utc).isoformat(), items=[],
+                   actualBias=None, actualReturn=None, hit=None, scoredAt=None)
+        store['goldBias'][key] = row
+        return row
+
+
+def v2_outcome(bias, ret):
+    """Long is right when gold rose over the month; cash is right when it did not."""
+    actual = 'up' if ret > 0 else 'down'
+    return actual, (bias == 'long') == (actual == 'up')
+
+
 def freeze_gold_bias(payload=None, data=None):
-    """Freeze one monthly gold bias. First freeze for a month wins."""
+    """Freeze one monthly gold bias. First freeze for a month wins. While v2 is live only v2 is frozen (v1 rows stay as history)."""
+    if isinstance(payload, dict) and payload.get('model') == 'v2' or (payload is None and live_model() == 'v2'):
+        return freeze_live_v2()
+    if live_model() == 'v2':
+        return None
     result = payload
     if result is None and data and data.get('mode') == 'current':
         result = compute_from_series(data.get('series') or [])
@@ -155,10 +199,17 @@ def observe_gold_bias(market):
         return
     current = calendar_month()
     with ledger() as store:
-        for month, row in store['goldBias'].items():
+        for key, row in store['goldBias'].items():
+            month = row.get('month') or key
             if row.get('actualBias') is not None or month >= current:
                 continue
             ret = returns.get(month)
+            if row.get('model') == 'v2':
+                if ret is None:
+                    continue
+                actual, hit = v2_outcome(row['bias'], ret)
+                row.update(actualBias=actual, actualReturn=ret, hit=hit, scoredAt=datetime.now(timezone.utc).isoformat())
+                continue
             actual = classify_return(ret)
             if actual is None:
                 continue
@@ -172,6 +223,20 @@ def _rate_stats(hits, n):
 
 
 def gold_bias_report(rows, historical=None):
+    for r in rows:
+        r.setdefault('model', 'v1')
+    v1 = [r for r in rows if r['model'] == 'v1']
+    v2 = [r for r in rows if r['model'] == 'v2']
+    v1s = [r for r in v1 if r.get('actualBias') is not None]
+    v2s = [r for r in v2 if r.get('actualBias') is not None]
+    out = _gold_bias_report(v2 if live_model() == 'v2' else v1, historical)
+    out.update(liveModel=live_model(), events=sorted(rows, key=lambda r: (r['month'], r['model']), reverse=True)[:36],
+               v1=dict(scored=len(v1s), hits=sum(1 for r in v1s if r.get('hit')), label='v1 history (in-sample-tuned, no longer frozen)'),
+               v2=dict(scored=len(v2s), hits=sum(1 for r in v2s if r.get('hit')), pending=len(v2) - len(v2s)))
+    return out
+
+
+def _gold_bias_report(rows, historical=None):
     scored = [r for r in rows if r.get('actualBias') is not None]
     pending = [r for r in rows if r.get('actualBias') is None]
     hits = sum(1 for r in scored if r.get('hit'))
@@ -277,7 +342,7 @@ def historical_gold_backtest(series_list):
 def report(data=None):
     if data and data.get('mode') == 'current':
         try:
-            freeze_gold_bias(data=data)
+            freeze_live_v2() if live_model() == 'v2' else freeze_gold_bias(data=data)
         except ValueError:
             pass
     # Score completed months when daily gold history is available.

@@ -81,9 +81,12 @@ export function evaluateAlerts(input: AlertInput, memory: AlertMemory, settings:
     next.usdSign = s;
   }
   if (input.gold && input.gold.bias && input.gold.bias !== 'unavailable') {
-    if (on.goldBias && memory.goldBias && memory.goldBias !== input.gold.bias) {
+    // Flips are only compared within one model: the v1 -> v2 switch itself is not a market signal.
+    const model = b => (String(b).startsWith('v2:') ? 'v2' : 'v1');
+    if (on.goldBias && memory.goldBias && memory.goldBias !== input.gold.bias && model(memory.goldBias) === model(input.gold.bias)) {
+      const plain = b => (model(b) === 'v2' ? String(b).slice(3).toUpperCase() : String(b));
       alerts.push({ id: `gold:${memory.goldBias}->${input.gold.bias}:${at.slice(0, 10)}`, type: 'goldBias', severity: 'warning', at,
-        title: 'Gold bias changed', body: `${memory.goldBias} → ${input.gold.label || input.gold.bias}` });
+        title: model(input.gold.bias) === 'v2' ? 'Gold bias v2 changed' : 'Gold bias changed', body: `${plain(memory.goldBias)} → ${input.gold.label || plain(input.gold.bias)}` });
     }
     next.goldBias = input.gold.bias;
   }

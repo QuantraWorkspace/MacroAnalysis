@@ -12,6 +12,9 @@ class GoldBiasTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.patcher = patch.object(aa, 'LEDGER', Path(self.temp.name) / 'outcomes.json')
         self.patcher.start()
+        live = patch.object(aa, 'live_model', return_value='v1')   # legacy v1 ledger behaviour
+        live.start()
+        self.addCleanup(live.stop)
         self.addCleanup(self.patcher.stop)
         self.cache = patch.object(aa, 'BACKTEST_CACHE', Path(self.temp.name) / 'backtest.json')
         self.cache.start()

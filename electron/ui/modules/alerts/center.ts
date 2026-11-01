@@ -6,7 +6,7 @@ import { $ } from '../core/dom';
 import { escape } from '../core/format';
 import { calendarState } from '../calendar/state';
 import { computeMacroCalculations } from '../macro/calculations';
-import { computeGoldMonthlyBias } from '../gold/bias';
+import { liveGoldBias } from '../gold/live';
 import { fxAlertInput } from '../fx/view';
 import { DEFAULT_SETTINGS, dedupe, evaluateAlerts, inQuietHours } from './rules';
 import { INTERVALS_MS } from '../core/config';
@@ -41,7 +41,7 @@ function notifyNative(alert) {
 function gatherInput() {
   let usd = null, gold = null;
   try { const c = computeMacroCalculations(); usd = { score: c.indicators.length ? c.netScore : null, stance: c.stance }; } catch {}
-  try { const g = computeGoldMonthlyBias(); gold = { bias: g.bias, label: g.label }; } catch {}
+  try { const g = liveGoldBias(); gold = { bias: g.bias === 'unavailable' ? 'unavailable' : `v2:${g.bias}`, label: `${g.label} (gold bias v2)` }; } catch {}
   return { now: new Date(), events: calendarState.data?.events || [], usd, gold,
     market: DATA.marketContext || [], series: DATA.series || [], ...fxAlertInput() };
 }

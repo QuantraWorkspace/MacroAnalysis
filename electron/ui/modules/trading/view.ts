@@ -3,7 +3,7 @@
 import { $ } from '../core/dom';
 import { runFeed } from '../core/feed';
 import { escape, formatTimestamp, number, signed } from '../core/format';
-import { computeGoldMonthlyBias } from '../gold/bias';
+import { liveGoldBias, loadGoldLive } from '../gold/live';
 import { allScores, loadFx } from '../fx/view';
 import { pairScores } from '../fx/pairs';
 import { loadCross } from '../markets/view';
@@ -14,11 +14,17 @@ const dp = sym => sym === 'XAUUSD' ? 2 : sym.endsWith('JPY') ? 3 : 5;
 let journal = null;
 let lastIdeas = [];
 
-function goldBias() { try { return computeGoldMonthlyBias(); } catch { return null; } }
+function goldBias() { try { return liveGoldBias(); } catch { return null; } }
+
+function goldLine() {
+  const g = goldBias();
+  if (!g) return '';
+  return `<p class="mc-meta"><span class="kpi-pill ${g.pill}">${escape(g.label)}</span> Gold bias v2${g.ruleLabel ? ` · ${escape(g.ruleLabel)}` : ''}: ${g.bias === 'long' ? 'XAUUSD long idea below.' : g.bias === 'cash' ? 'no XAUUSD idea this month (v2 never shorts).' : escape(g.desc)} <small>${escape(g.reason || '')}</small></p>`;
+}
 
 function ideasHtml(ideas) {
-  if (!ideas.length) return '<p class="accuracy-note">No idea passes the rules right now (gold bias is not directional and no pair gap is large enough).</p>';
-  return `<p class="fx-warn"><strong>Model output, not advice.</strong> Ideas come from the macro gold bias and FX pair score gaps; levels use the mean daily move. Check live prices and your own analysis.</p>
+  if (!ideas.length) return `${goldLine()}<p class="accuracy-note">No idea passes the rules right now (gold bias v2 is in cash and no pair gap is large enough).</p>`;
+  return `<p class="fx-warn"><strong>Model output, not advice.</strong> Ideas come from gold bias v2 and FX pair score gaps; levels use the mean daily move. Check live prices and your own analysis.</p>${goldLine()}
   <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Market</th><th>Direction</th><th>Basis</th><th>Entry / stop / target</th><th></th></tr></thead><tbody>
   ${ideas.map((i, n) => `<tr><td><strong>${escape(i.symbol)}</strong><small>${escape(i.conviction)} conviction</small></td>
     <td data-dir="${i.direction === 'long' ? 1 : -1}">${i.direction.toUpperCase()}</td><td>${escape(i.basis)}</td>
@@ -82,7 +88,7 @@ async function backtestHtml() {
 }
 
 export async function renderTrading() {
-  await Promise.all([loadFx(), loadCross()]);
+  await Promise.all([loadFx(), loadCross(), loadGoldLive()]);
   const scores = allScores();
   const cross = await loadCross();
   lastIdeas = tradeIdeas(goldBias(), scores ? pairScores(scores) : [], cross);

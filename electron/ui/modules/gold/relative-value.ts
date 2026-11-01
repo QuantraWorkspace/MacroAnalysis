@@ -4,10 +4,10 @@ import { dateLabel, escape, fmt, monthName, number } from '../core/format';
 import { showToast } from '../core/notifications';
 import { renderSourceStatus } from '../core/sources';
 import { state, terminalInsights } from '../core/state';
-import { GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, freezeGoldBiasSnapshot, goldBiasReason, tipsBenchmark } from './bias';
+import { GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, tipsBenchmark } from './bias';
 import { deltaLabel, getLatestIndicatorPair } from '../macro/calculations';
 import { switchView } from '../shell/navigation';
-import { runFeed } from '../core/feed';
+import { freezeLiveGoldBias, liveGoldBias, goldLivePayload } from './live';
 
 const V2_LABEL = { MOM_LF: '12-month momentum, long or cash', TREND_or_RYUSD_LF: 'Trend or falling real yield and dollar, long or cash', V2_COMPOSITE_LS: 'Driver composite, long or short' };
 
@@ -16,23 +16,22 @@ export function liveModelHtml(d) {
   const k = d.decision.v2Model, m = d.models[k], c = d.current[k] || {};
   const stance = c.pos == null ? (c.net == null ? 'Unavailable' : c.net > 0 ? 'Long' : c.net < 0 ? 'Short' : 'Flat') : c.pos ? 'Long gold' : 'Cash (no long signal)';
   const live = d.decision.live === 'v2';
-  return `<span class="fx-chip" data-state="${live ? 'ok' : 'warning'}">${live ? 'Live model: v2' : 'v2 experimental'}</span> <strong>${escape(stance)}</strong> for ${escape(monthName(d.month))} · ${escape(V2_LABEL[k] || k)}
-    <small>Out of sample ${escape(m.fromMonth)}–${escape(m.toMonth)}: Sharpe ${number(m.strategy.sharpeAnn, 2)} vs ${number(m.buyHold.sharpeAnn, 2)} buy-and-hold, max drawdown ${number(m.strategy.maxDrawdownPct, 1)}% vs ${number(m.buyHold.maxDrawdownPct, 1)}%, deflated Sharpe ${number(m.deflated.probability, 2)}. ${escape(d.decision.framing || '')} ${live ? 'The v1 score below is kept for reference and is what the Accuracy ledger tracks.' : ''}</small>`;
+  return `<span class="fx-chip" data-state="${live ? 'ok' : 'warning'}">${live ? 'Live model: v2' : 'v2 experimental'}</span>
+    <small>Out of sample ${escape(m.fromMonth)}–${escape(m.toMonth)}: Sharpe ${number(m.strategy.sharpeAnn, 2)} vs ${number(m.buyHold.sharpeAnn, 2)} buy-and-hold, max drawdown ${number(m.strategy.maxDrawdownPct, 1)}% vs ${number(m.buyHold.maxDrawdownPct, 1)}%, deflated Sharpe ${number(m.deflated.probability, 2)}. ${escape(d.decision.framing || '')}</small>`;
 }
 
-async function renderLiveModel() {
+function renderLiveModel() {
   const el = $('gold-live-model');
-  if (!el) return;
-  try { const r = await runFeed('gold-bias-v2', [], undefined, { cacheKey: 'gold-bias-v2' }); el.innerHTML = liveModelHtml(r.data || { reason: r.note }); }
-  catch (e) { el.innerHTML = liveModelHtml({ reason: String(e?.message || e) }); }
+  if (el) el.innerHTML = liveModelHtml(goldLivePayload() || { reason: 'Loading gold bias v2…' });
 }
 
 function renderExogenous() {
   const market = terminalInsights.gold;
   const last = market?.candles?.at(-1);
-  const bias = computeGoldMonthlyBias();
-  freezeGoldBiasSnapshot(bias);
-  const month = monthName(bias.month);
+  const bias = computeGoldMonthlyBias();            // v1 driver readings, shown for reference only
+  const live = liveGoldBias();
+  void freezeLiveGoldBias();
+  const month = monthName(live.month || bias.month);
   const scoreText = bias.net === null ? '—' : `${bias.net >= 0 ? '+' : ''}${number(bias.net, 1)}`;
   const priceLine = last
     ? `${number(last.close)} <span class="gold-price-unit">USD / oz</span>`
@@ -87,14 +86,15 @@ function renderExogenous() {
         </div>
         <div class="gold-hero-bias">
           <div class="gold-hero-month">${escape(month)}</div>
-          <div class="gold-hero-stance ${bias.pill}">${escape(bias.label)}</div>
-          <div class="gold-hero-score">Score ${scoreText}${bias.strength ? ` · ${escape(bias.strength)}` : ''}</div>
-          <div class="gold-hero-feed">${bias.freezeEligible ? 'Tracked in Accuracy' : 'Display only · needs medium+'}</div>
+          <div class="gold-hero-stance ${live.pill}">${escape(live.label)}</div>
+          <div class="gold-hero-score">Gold bias v2${live.ruleLabel ? ` · ${escape(live.ruleLabel)}` : ''}</div>
+          <div class="gold-hero-feed">${live.pos == null ? 'Not tracked' : 'Tracked in Accuracy'}</div>
         </div>
       </header>
-      <p class="gold-live-model mc-meta" id="gold-live-model">Loading live model…</p>
-      <p class="gold-hero-desc"><strong>v1 (in-sample-tuned):</strong> ${escape(bias.desc)}</p>
-      <p class="gold-hero-why">${escape(goldBiasReason(bias.items))}</p>
+      <p class="gold-hero-desc">${escape(live.desc)}</p>
+      <p class="gold-hero-why">${escape(live.reason || '')}</p>
+      <p class="gold-live-model mc-meta" id="gold-live-model"></p>
+      <p class="mc-meta">Reference only: the v1 driver score (in-sample-tuned) reads ${escape(bias.label)} ${scoreText}. Compare models in Risk &amp; models.</p>
       <div class="gold-drivers">
         <div class="gold-drivers-label">US drivers · as of ${escape(monthName(bias.vintage || bias.month))}</div>
         ${driverRows || '<div class="gold-driver-empty">No driver readings at this cutoff.</div>'}

@@ -162,6 +162,28 @@ def rule_positions(months, ends, data):
     return {'MOM_LF': mom, 'TREND_or_RYUSD_LF': trend}
 
 
+def trend_detail(m, ends, data):
+    """Why TREND_or_RYUSD_LF says long or cash for month m (inputs as of the prior month-end)."""
+    import gold_series as g
+    p = g.prev_month(m)
+    c = ends.get(p, (None, None))[1]
+    win = [ends.get(months_back(p, i), (None, None))[1] for i in range(GOLD_TREND_MONTHS)]
+    sma = None if None in win else fmean(win)
+    ry = {f['id']: f for f in GOLD_V2_FEATURES}
+    r = feature_value(ry['real_chg'], data.get('DFII10'), m) if data.get('DFII10') else None
+    u = feature_value(ry['usd_chg'], data.get('DTWEXBGS'), m) if data.get('DTWEXBGS') else None
+    up = None if c is None or sma is None else c > sma
+    both = None if r is None or u is None else (r < 0 and u < 0)
+    pos = None if up is None else int(bool(up or both))
+    parts = []
+    if up is not None:
+        parts.append(f"Gold {'above' if up else 'below'} its {GOLD_TREND_MONTHS}-month average ({c:,.0f} vs {sma:,.0f} at {p} close)")
+    if both is not None:
+        parts.append(f"10y real yield {r:+.2f} pp and broad dollar {u:+.2f}% over the month: {'both fell' if both else 'not both falling'}")
+    return dict(pos=pos, month=m, asOf=p, close=c, sma=round(sma, 2) if sma else None, realChg=r, usdChg=u, trendUp=up, realAndDollarFell=both,
+                reason='; '.join(parts) + ('.' if parts else ''))
+
+
 # ---- evaluation ------------------------------------------------------------------
 def summarise(oos, folds=None):
     import backtest_wf as b
@@ -246,7 +268,7 @@ def build():
     latest_sig = signals(sorted(rets) + [now], data)[-1]
     cur_rules = rule_positions([now], ends, data)
     current = {'V2_COMPOSITE_LS': dict(net=latest_sig['net'], z={k: round(v, 2) for k, v in latest_sig['z'].items()}),
-               'MOM_LF': dict(pos=cur_rules['MOM_LF'].get(now)), 'TREND_or_RYUSD_LF': dict(pos=cur_rules['TREND_or_RYUSD_LF'].get(now))}
+               'MOM_LF': dict(pos=cur_rules['MOM_LF'].get(now)), 'TREND_or_RYUSD_LF': trend_detail(now, ends, data)}
     feats = [dict(id=f['id'], name=f['name'], series=f['series'], sign=f['sign'], lagDays=f['lagDays'],
                   available=f['series'] in data, note=notes.get(f['series'])) for f in GOLD_V2_FEATURES]
     built = datetime.now(timezone.utc).isoformat(timespec='seconds')

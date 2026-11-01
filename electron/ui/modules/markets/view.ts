@@ -3,7 +3,7 @@
 import { $ } from '../core/dom';
 import { runFeed } from '../core/feed';
 import { escape, formatTimestamp, number, signed } from '../core/format';
-import { computeGoldMonthlyBias } from '../gold/bias';
+import { liveGoldBias } from '../gold/live';
 import { computeMacroCalculations } from '../macro/calculations';
 import { allScores, loadFx } from '../fx/view';
 import { pairScores, rankPairs } from '../fx/pairs';
@@ -71,7 +71,7 @@ function briefHtml(d, note) {
 export function briefContext() {
   const ctx = {};
   try { const c = computeMacroCalculations(); if (c.indicators.length) Object.assign(ctx, { usdScore: c.netScore, usdStance: c.stance, regime: c.regimeName }); } catch {}
-  try { const g = computeGoldMonthlyBias(); ctx.goldBias = g.label; } catch {}
+  try { const g = liveGoldBias(); if (g.bias !== 'unavailable') ctx.goldBias = `${g.label} (v2 ${g.ruleLabel || g.rule}: ${g.reason})`; } catch {}
   try { const s = allScores(); if (s) ctx.pairs = rankPairs(pairScores(s)).filter(p => p.score != null).slice(0, 5).map(p => ({ pair: p.pair, score: p.score })); } catch {}
   return ctx;
 }

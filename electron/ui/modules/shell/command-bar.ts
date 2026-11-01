@@ -3,6 +3,7 @@
 import { $ } from '../core/dom';
 import { COMMAND_BAR_MAX_RESULTS } from '../core/config';
 import { escape } from '../core/format';
+import { liveGoldBias } from '../gold/live';
 
 let commands = [];
 let active = 0;
@@ -31,6 +32,9 @@ function buildCommands(switchView, selectTab) {
     });
   });
   const click = id => () => $(id)?.click();
+  const g = liveGoldBias();
+  list.push({ group: 'Gold', label: `Gold bias v2: ${g.label}${g.ruleLabel ? ` · ${g.ruleLabel}` : ''}`, keywords: 'gold bias live v2 xau long cash', run: () => switchView('exogenous') },
+    { group: 'Gold', label: 'Compare gold bias v1 and v2 (Risk & models)', keywords: 'gold bias v1 backtest compare', run: () => { switchView('pro'); selectTab('pro', 'backtest'); } });
   list.push({ group: 'Action', label: 'Refresh macro data', run: click('refresh') },
     { group: 'Action', label: 'Refresh FX data', run: () => { switchView('fx'); click('fx-refresh')(); } },
     { group: 'Action', label: 'Refresh markets & news', run: () => { switchView('markets'); click('mk-refresh')(); } },

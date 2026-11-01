@@ -163,3 +163,46 @@ def test_feeds_register_v2():
     from config import ROOT
     feeds = json.loads((ROOT / 'scripts' / 'feeds.json').read_text())
     assert feeds['gold-bias-v2']['script'] == 'gold_bias_v2.py'
+
+
+# ---- v15: v2 is the single live gold bias -------------------------------------------
+def _v2_cache(tmp_path, monkeypatch, pos=1, month='2026-11'):
+    import feed_cache
+    import app_accuracy as a
+    monkeypatch.setattr(a, 'LEDGER', tmp_path / 'outcomes.json')
+    monkeypatch.setattr(a, 'live_model', lambda: 'v2')
+    monkeypatch.setattr(a, 'calendar_month', lambda: month)
+    payload = dict(available=True, month=month, decision=dict(live='v2', v2Model='TREND_or_RYUSD_LF'),
+                   current={'TREND_or_RYUSD_LF': dict(pos=pos, asOf='2026-10', reason='Gold above its 10-month average.')})
+    monkeypatch.setattr(feed_cache, 'load', lambda key, cache_dir=None: dict(payload=payload) if key == 'gold-bias-v2' else None)
+    return a
+
+
+def test_v2_freeze_uses_server_payload_and_first_wins(tmp_path, monkeypatch):
+    a = _v2_cache(tmp_path, monkeypatch, pos=1)
+    row = a.freeze_gold_bias(payload=dict(model='v2', month='2026-11', bias='cash'))     # renderer value is ignored
+    assert row['model'] == 'v2' and row['bias'] == 'long' and row['reason'].startswith('Gold above')
+    _v2_cache(tmp_path, monkeypatch, pos=0)
+    assert a.freeze_gold_bias(payload=dict(model='v2'))['bias'] == 'long'                # first freeze wins
+
+
+def test_v1_payloads_not_frozen_while_v2_live(tmp_path, monkeypatch):
+    a = _v2_cache(tmp_path, monkeypatch)
+    primary = [dict(id='tips', name='10Y TIPS', value=0.5, change=-0.3, score=3.2)]
+    assert a.freeze_gold_bias(payload=dict(month='2026-11', bias='bullish', label='BULLISH', net=3.2, strength='medium', items=primary)) is None
+    assert not a.LEDGER.exists()
+
+
+def test_v2_outcomes_and_report_keep_v1_history(tmp_path, monkeypatch):
+    import json as _j
+    a = _v2_cache(tmp_path, monkeypatch, pos=0, month='2026-11')
+    assert a.v2_outcome('long', 1.2) == ('up', True) and a.v2_outcome('cash', -0.5) == ('down', True) and a.v2_outcome('cash', 0.4) == ('up', False)
+    a.LEDGER.write_text(_j.dumps(dict(indicators={}, technical={}, goldBias={
+        '2026-09': dict(month='2026-09', bias='bullish', label='BULLISH', net=3.0, actualBias='bullish', hit=True),
+        'v2:2026-10': dict(month='2026-10', model='v2', bias='cash', label='CASH', net=None, actualBias=None, hit=None)})))
+    monkeypatch.setattr(a, 'calendar_month', lambda: '2026-11')
+    market = dict(timeframe='1d', stale=False, closedCandles=[dict(time='2026-09-30T00:00:00+00:00', close=2000), dict(time='2026-10-01T00:00:00+00:00', close=2000), dict(time='2026-10-30T00:00:00+00:00', close=1900)])
+    a.observe_gold_bias(market)
+    rep = a.gold_bias_report(list(_j.loads(a.LEDGER.read_text())['goldBias'].values()))
+    assert rep['liveModel'] == 'v2' and rep['scored'] == 1 and rep['hitRate'] == 1.0
+    assert rep['v1']['scored'] == 1 and {e['model'] for e in rep['events']} == {'v1', 'v2'}
