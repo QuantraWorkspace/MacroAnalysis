@@ -23,6 +23,7 @@ import sys
 from config import (BACKTEST_COST_BPS_PER_SIDE, BACKTEST_START_MONTH, BACKTEST_TEST_MONTHS, BACKTEST_TRAIN_MONTHS, COT_MARKETS, COT_URL,
                     GOLD_LIVE_MODEL_FILE, GOLD_MOM_MONTHS, GOLD_TREND_MONTHS, GOLD_V2_CANDIDATES, GOLD_V2_COT_HISTORY_START, GOLD_V2_FEATURES, GOLD_V2_THRESHOLD_GRID, GOLD_V2_TTL_H,
                     GOLD_V2_UNAVAILABLE, GOLD_V2_Z_CLIP, GOLD_V2_Z_MIN_MONTHS, ROOT)
+from series_registry import BROAD_USD, FED_ASSETS, GOLD_V2_INPUTS, NET_LIQUIDITY_INPUTS, REAL_YIELD_10Y, REVERSE_REPO, TGA
 
 
 def month_start(m):
@@ -114,13 +115,13 @@ def load_data():
     from series_util import fred_rows
     import gold_series
     data, notes = {}, {}
-    for sid in ('DFII10', 'DTWEXBGS', 'T10YIE', 'VIXCLS', 'WALCL', 'WTREGEN', 'RRPONTSYD'):
+    for sid in GOLD_V2_INPUTS:
         try:
             data[sid] = [tuple(r) for r in fred_rows(sid)[0]]
         except Exception as e:  # noqa: BLE001
             notes[sid] = f'unavailable ({type(e).__name__})'
-    if all(k in data for k in ('WALCL', 'WTREGEN', 'RRPONTSYD')):
-        data['netliq'] = net_liquidity(data['WALCL'], data['WTREGEN'], data['RRPONTSYD'])
+    if all(k in data for k in NET_LIQUIDITY_INPUTS):
+        data['netliq'] = net_liquidity(data[FED_ASSETS], data[TGA], data[REVERSE_REPO])
     cot = cached_or_fetch('cot-xau-history', cot_gold_history, GOLD_V2_TTL_H * 7)
     if isinstance(cot, list):
         data['cot'] = [tuple(r) for r in cot]
@@ -155,8 +156,8 @@ def rule_positions(months, ends, data):
             mom[m] = 1 if c / c12 > 1 else 0
         win = [ends.get(months_back(p, i), (None, None))[1] for i in range(GOLD_TREND_MONTHS)]
         up = None if not c or None in win else c > fmean(win)
-        r = feature_value(ry['real_chg'], data.get('DFII10'), m) if data.get('DFII10') else None
-        u = feature_value(ry['usd_chg'], data.get('DTWEXBGS'), m) if data.get('DTWEXBGS') else None
+        r = feature_value(ry['real_chg'], data.get(REAL_YIELD_10Y), m) if data.get(REAL_YIELD_10Y) else None
+        u = feature_value(ry['usd_chg'], data.get(BROAD_USD), m) if data.get(BROAD_USD) else None
         if up is not None:
             trend[m] = 1 if up or (r is not None and u is not None and r < 0 and u < 0) else 0
     return {'MOM_LF': mom, 'TREND_or_RYUSD_LF': trend}
@@ -170,8 +171,8 @@ def trend_detail(m, ends, data):
     win = [ends.get(months_back(p, i), (None, None))[1] for i in range(GOLD_TREND_MONTHS)]
     sma = None if None in win else fmean(win)
     ry = {f['id']: f for f in GOLD_V2_FEATURES}
-    r = feature_value(ry['real_chg'], data.get('DFII10'), m) if data.get('DFII10') else None
-    u = feature_value(ry['usd_chg'], data.get('DTWEXBGS'), m) if data.get('DTWEXBGS') else None
+    r = feature_value(ry['real_chg'], data.get(REAL_YIELD_10Y), m) if data.get(REAL_YIELD_10Y) else None
+    u = feature_value(ry['usd_chg'], data.get(BROAD_USD), m) if data.get(BROAD_USD) else None
     up = None if c is None or sma is None else c > sma
     both = None if r is None or u is None else (r < 0 and u < 0)
     pos = None if up is None else int(bool(up or both))

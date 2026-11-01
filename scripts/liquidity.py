@@ -12,6 +12,7 @@ import sys
 
 from config import FRED_SERIES_URL, LIQUIDITY_SERIES, LIQUIDITY_TTL_H, REGIME_VIX_RISK_OFF
 from series_util import asof, fred_rows, gold_daily
+from series_registry import BROAD_USD, REAL_YIELD_10Y, SP500, VIX
 
 
 def net_liquidity(assets, tga, rrp):
@@ -79,7 +80,7 @@ def fetch():
     s = {k: fred_rows(v, 1200)[0] for k, v in LIQUIDITY_SERIES.items()}
     net = net_liquidity(s['assets'], s['tga'], s['rrp'])
     gold = gold_daily()[0]
-    other = {k: fred_rows(v, 800)[0] for k, v in dict(spx='SP500', real='DFII10', usd='DTWEXBGS', vix='VIXCLS').items()}
+    other = {k: fred_rows(v, 800)[0] for k, v in dict(spx=SP500, real=REAL_YIELD_10Y, usd=BROAD_USD, vix=VIX).items()}
     return build(net, gold, **other)
 
 

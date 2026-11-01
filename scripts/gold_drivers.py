@@ -14,6 +14,7 @@ import numpy as np
 from config import (FRED_SERIES_URL, GOLD_DECOMP_WINDOW_DAYS, GOLD_DRIVERS, GOLD_DRIVERS_TTL_H, GOLD_FLOWS_UNAVAILABLE,
                     GOLD_FV_WINDOW_DAYS)
 from series_util import fred_rows, gold_daily
+from series_registry import REAL_YIELD_10Y
 
 
 def ols(X, y):
@@ -73,7 +74,7 @@ def decomposition(gold, drivers, window=GOLD_DECOMP_WINDOW_DAYS):
 
 def fetch():
     gold = gold_daily()[0]
-    real = fred_rows('DFII10', 1200)[0]
+    real = fred_rows(REAL_YIELD_10Y, 1200)[0]
     drivers = {s['id']: fred_rows(s['series'], 800)[0] for s in GOLD_DRIVERS}
     return dict(fairValue=fair_value(gold, real), decomposition=decomposition(gold, drivers))
 

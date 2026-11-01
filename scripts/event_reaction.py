@@ -32,6 +32,7 @@ RULES = {
 }
 from config import EVENT_REACTIONS_TTL_H, FOMC_URL, FRED_CSV_URL, XAUS_CHART_URL
 from http_util import http_get
+from series_registry import BROAD_USD
 MONTHS = {m: i for i, m in enumerate(cal.month_name) if m}
 
 
@@ -184,7 +185,7 @@ def fetch_all():
     if len(gold) < 200:
         raise ValueError('Gold daily history unavailable.')
     from live_data import parse_fred
-    usd = parse_fred(_get(FRED_CSV_URL.format('DTWEXBGS')), 'DTWEXBGS')
+    usd = parse_fred(_get(FRED_CSV_URL.format(BROAD_USD)), BROAD_USD)
     usd = [r for r in usd if r[0] >= gold[0][0]]
     fomc = parse_fomc(_get(FOMC_URL))
     if not fomc:
