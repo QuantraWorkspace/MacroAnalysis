@@ -2,6 +2,7 @@
 // FX strength scorecards and central bank tracker (scripts/fx_scorecards.py). Free sources only;
 // unavailable inputs are shown with their reason, never estimated.
 import { $ } from '../core/dom';
+import { errorState } from '../core/states';
 import { escape, formatTimestamp, number, signed } from '../core/format';
 import { loadLastGood, offlineText, saveLastGood, withTimeout } from '../core/offline';
 import { computeMacroCalculations } from '../macro/calculations';
@@ -147,7 +148,7 @@ export async function renderFx(force = false) {
   if (status) status.innerHTML = fx ? `Built ${escape(formatTimestamp(fx.builtAt))}${note ? ` · ${escape(note)}` : ''}` : escape(note);
   const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
   if (!fx || !scores) {
-    ['fx-strength-content', 'fx-pairs-content', 'fx-cb-content'].forEach(id => set(id, `<p class="accuracy-note">${escape(note || 'FX data unavailable.')}</p>`));
+    ['fx-strength-content', 'fx-pairs-content', 'fx-cb-content'].forEach(id => set(id, errorState(note || 'FX data unavailable.', '#fx-refresh')));
     return;
   }
   set('fx-strength-content', strengthHtml(scores));

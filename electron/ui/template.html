@@ -92,6 +92,9 @@
 
   <div class="app-main">
     <header class="topbar">
+      <button id="side-collapse" class="btn-icon" type="button" aria-label="Collapse sidebar" aria-pressed="false" title="Collapse / expand sidebar ([)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
+      </button>
       <nav class="breadcrumb" aria-label="Current page">
         <span id="crumb-group">Macro</span>
         <span class="crumb-sep" aria-hidden="true">›</span>
@@ -367,6 +370,7 @@
       <div class="section-top-bar">
         <div class="page-intro"><h2 class="page-title">Trading desk</h2>
           <p class="page-subtitle">Model ideas from gold bias v2 and FX macro gaps, position sizing and your local trade journal. Nothing here is investment advice.</p></div>
+        <div class="panel-actions"><button type="button" class="btn-secondary" id="tr-refresh">Refresh</button></div>
       </div>
       <div data-tablist></div>
       <section data-tab="ideas" class="panel" aria-label="Trade ideas"><div class="ta-panel-heading"><h3>Trade ideas</h3><span>Model output · not advice</span></div><div id="tr-ideas-content"></div></section>

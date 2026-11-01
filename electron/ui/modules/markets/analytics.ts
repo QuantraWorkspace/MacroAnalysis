@@ -4,10 +4,11 @@
 import { $ } from '../core/dom';
 import { runFeed } from '../core/feed';
 import { ANALYTICS } from '../core/config';
+import { errorState } from '../core/states';
 import { escape, formatTimestamp, number, signed } from '../core/format';
 
 const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
-const na = (why) => `<p class="accuracy-note"><span class="fx-chip" data-state="error">Unavailable</span> ${escape(why || '')}</p>`;
+const na = (why) => errorState(`Unavailable${why ? ` · ${why}` : ''}`, '#mk-refresh');
 const link = (url, label) => url ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)}</a>` : escape(label);
 
 function spark(values, w = 160, h = 32) {

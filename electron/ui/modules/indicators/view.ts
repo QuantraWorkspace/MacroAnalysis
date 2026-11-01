@@ -6,6 +6,7 @@ import { sourceBadge } from '../core/sources';
 import { groups, state } from '../core/state';
 import { deltaLabel, summary } from '../macro/calculations';
 import { CHART_COLORS } from '../core/config';
+import { changeArrow } from '../core/sparkline';
 
 function spark(s, points) {
   const p = points.slice(-24);
@@ -58,7 +59,7 @@ function renderRows() {
           </td>
           <td>
             <span class="value-main">${r.last ? fmt(s, r.last[1]) : '—'}</span>
-            <span class="value-sub">${r.last ? deltaLabel(s, r.delta) : ''}</span>
+            <span class="value-sub">${r.last ? changeArrow(r.delta, deltaLabel(s, r.delta)) : ''}</span>
           </td>
           <td>${spark(s, r.points)}</td>
           <td>
@@ -116,22 +117,25 @@ function renderChart(s, r) {
   let grid = '';
   for (let i = 0; i < 4; i++) {
     const v = low + (high - low) * i / 3;
-    grid += `<line x1="${L}" x2="${width - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--chart-grid)"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" fill="var(--text-muted)" font-size="12" font-family="var(--font-mono)">${number(v, Math.abs(high - low) < 2 ? 2 : Math.abs(high - low) > 100 ? 0 : 1)}</text>`;
+    grid += `<line x1="${L}" x2="${width - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--chart-grid)" stroke-dasharray="2 4"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" fill="var(--text-muted)" font-size="12" font-family="var(--font-mono)">${number(v, Math.abs(high - low) < 2 ? 2 : Math.abs(high - low) > 100 ? 0 : 1)}</text>`;
   }
 
   const dates = [points[0][0], points[Math.floor((points.length - 1) / 2)][0], points.at(-1)[0]];
   const ticks = [...new Set(dates)].map((d, i, arr) => `<text x="${x(d)}" y="${height - 6}" text-anchor="${i === 0 ? 'start' : i === arr.length - 1 ? 'end' : 'middle'}" fill="var(--text-muted)" font-size="12" font-family="var(--font-mono)">${dateLabel(d)}</text>`).join('');
 
   root.innerHTML = `
-    <svg viewBox="0 0 ${width} ${height}" role="img">
+    <svg viewBox="0 0 ${width} ${height}" role="img" class="kchart">
+      <defs><linearGradient id="ind-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${CHART_COLORS.accent}" stop-opacity="0.32"/><stop offset="100%" stop-color="${CHART_COLORS.accent}" stop-opacity="0"/></linearGradient></defs>
       ${grid}
+      <path d="M${x(points[0][0]).toFixed(2)},${(height - B).toFixed(2)} ${points.map(p => `L${x(p[0]).toFixed(2)},${y(p[1]).toFixed(2)}`).join(' ')} L${x(points.at(-1)[0]).toFixed(2)},${(height - B).toFixed(2)} Z" fill="url(#ind-area)" stroke="none"/>
       ${reference === null ? '' : `<line x1="${L}" x2="${width - R}" y1="${y(reference)}" y2="${y(reference)}" stroke="var(--bearish)" stroke-dasharray="3 4"/><text x="${L + 5}" y="${y(reference) - 4}" fill="var(--bearish)" font-size="12" font-family="var(--font-mono)">Ref: ${reference}</text>`}
-      <path d="${path}" stroke="var(--accent-cyan)" stroke-width="2.2" fill="none"/>
+      <path d="${path}" stroke="${CHART_COLORS.accent}" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="${x(points.at(-1)[0])}" cy="${y(points.at(-1)[1])}" r="4" fill="var(--accent-cyan)"/>
       ${ticks}
       <g id="hover" visibility="hidden">
         <line id="hover-line" y1="${T}" y2="${height - B}" stroke="var(--text-secondary)" stroke-dasharray="3 3"/>
-        <circle id="hover-dot" r="4.5" fill="var(--accent-cyan)" stroke="${CHART_COLORS.outline}" stroke-width="2"/>
+        <circle id="hover-dot" r="4.5" fill="${CHART_COLORS.accent}" stroke="${CHART_COLORS.outline}" stroke-width="2"/>
+        <g id="hover-tip"><rect id="hover-tip-bg" rx="6" height="24" class="kchart-tip"/><text id="hover-tip-text" class="kchart-tip-text" y="0"></text></g>
       </g>
       <rect x="${L}" y="${T}" width="${plotW}" height="${plotH}" fill="transparent" id="chart-hit" style="cursor: crosshair;"/>
     </svg>
@@ -147,6 +151,10 @@ function renderChart(s, r) {
     $('hover-dot').setAttribute('cx', x(p[0]));
     $('hover-dot').setAttribute('cy', y(p[1]));
     $('chart-readout').textContent = `${dateLabel(p[0])} · ${fmt(s, p[1])} ${unitLabel(s)}`;
+    const tip = `${dateLabel(p[0])} · ${fmt(s, p[1])}`, tw = tip.length * 7 + 16;
+    const tx = Math.min(Math.max(x(p[0]) - tw / 2, L), width - R - tw), ty = Math.max(y(p[1]) - 36, T);
+    $('hover-tip-bg').setAttribute('x', tx); $('hover-tip-bg').setAttribute('y', ty); $('hover-tip-bg').setAttribute('width', tw);
+    $('hover-tip-text').setAttribute('x', tx + 8); $('hover-tip-text').setAttribute('y', ty + 16); $('hover-tip-text').textContent = tip;
   };
 
   const inspectPoint = e => {

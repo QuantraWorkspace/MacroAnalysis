@@ -2,6 +2,7 @@
 // Trading view: model trade ideas, position sizer, SQLite trade journal and the honest-backtest status.
 import { $ } from '../core/dom';
 import { runFeed } from '../core/feed';
+import { errorState } from '../core/states';
 import { escape, formatTimestamp, number, signed } from '../core/format';
 import { liveGoldBias, loadGoldLive } from '../gold/live';
 import { allScores, loadFx } from '../fx/view';
@@ -34,7 +35,7 @@ function ideasHtml(ideas) {
 }
 
 function journalHtml(j, note) {
-  if (!j) return `<p class="accuracy-note">${escape(note || 'Journal unavailable.')}</p>`;
+  if (!j) return errorState(note || 'Journal unavailable.', '#tr-refresh');
   const s = j.stats;
   return `${note ? `<p class="mc-meta">${escape(note)}</p>` : ''}
   <div class="fx-hero"><span>Journal</span><strong>${s.closed} closed · ${s.open} open</strong><small>Win rate ${s.winRate == null ? '—' : `${s.winRate}%`} · net P&amp;L ${signed(s.netPnl, 2)} · avg ${s.avgPnl == null ? '—' : signed(s.avgPnl, 2)} · ${escape(j.pnlNote)}</small></div>
@@ -77,14 +78,14 @@ function sizerResult() {
 async function backtestHtml() {
   const r = await runFeed('alfred');
   const d = r.data;
-  if (!d) return `<p class="accuracy-note">${escape(r.note)}</p>`;
+  if (!d) return errorState(r.note || 'Backtest unavailable.', '#tr-refresh');
   if (!d.available) return `<div class="fx-hero"><span>Honest backtest</span><strong>Needs free FRED key</strong><small>${escape(d.notice)} <a href="${escape(d.keyUrl)}" target="_blank" rel="noopener noreferrer">Get a key</a></small></div>
     <p class="mc-meta">With the key, ALFRED vintages show what each release looked like when first published, so the backtest avoids look-ahead from later revisions. Current accuracy stats use revised data.</p>`;
   const v = await runFeed('alfred', ['PAYEMS']);
   const x = v.data;
   return x?.rows ? `<p class="mc-intro">ALFRED first-release vs revised values (payrolls). Mean absolute revision: ${number(x.meanAbsRevision, 1)}.</p>
     <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Month</th><th>First release</th><th>Published</th><th>Latest</th></tr></thead><tbody>${x.rows.slice(-12).reverse().map(r => `<tr><td>${escape(r.date)}</td><td>${number(r.value, 0)}</td><td>${escape(r.realtime_start)}</td><td>${r.latest == null ? '—' : number(r.latest, 0)}</td></tr>`).join('')}</tbody></table></div>`
-    : `<p class="accuracy-note">${escape(x?.error || v.note)}</p>`;
+    : errorState(x?.error || v.note || 'ALFRED vintages unavailable.', '#tr-refresh');
 }
 
 export async function renderTrading() {
@@ -105,6 +106,7 @@ function sizerDefaults() {
 }
 
 export function initTrading() {
+  $('tr-refresh')?.addEventListener('click', () => { void renderTrading(); });
   $('sz-form')?.addEventListener('input', sizerResult);
   document.addEventListener('click', async e => {
     const t = e.target.closest?.('[data-idea-size],[data-close],[data-delete],[data-edit-notes]');
