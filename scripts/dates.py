@@ -1,8 +1,12 @@
-"""Shared month arithmetic."""
+"""Compatibility shim: the module now lives in py/kairos/core/dates.py.
+`import dates` returns that same module object, so attribute patches in tests and callers still apply."""
+import sys
+from pathlib import Path
 
+_PY = str(Path(__file__).resolve().parents[1] / 'py')
+if _PY not in sys.path:
+    sys.path.insert(0, _PY)
 
-def shift_ym(month, delta):
-    """Shift 'YYYY-MM' (or a longer ISO date; only the first 7 chars are used) by delta months -> 'YYYY-MM'."""
-    year, mon = int(month[:4]), int(month[5:7])
-    index = year * 12 + mon - 1 + delta
-    return f'{index // 12:04d}-{index % 12 + 1:02d}'
+import kairos.core.dates as _module  # noqa: E402
+
+sys.modules[__name__] = _module

@@ -1,11 +1,12 @@
-"""Shared plain-text HTTP GET for the keyless feed scripts."""
-from urllib.request import Request, urlopen
+"""Compatibility shim: the module now lives in py/kairos/core/http_util.py.
+`import http_util` returns that same module object, so attribute patches in tests and callers still apply."""
+import sys
+from pathlib import Path
 
-from config import MAX_RESPONSE_BYTES, TIMEOUT_DEFAULT, UA_BROWSER, UA_KAIROS
+_PY = str(Path(__file__).resolve().parents[1] / 'py')
+if _PY not in sys.path:
+    sys.path.insert(0, _PY)
 
+import kairos.core.http_util as _module  # noqa: E402
 
-def http_get(url, timeout=TIMEOUT_DEFAULT, browser=False, limit=MAX_RESPONSE_BYTES, headers=None):
-    """GET url and decode it as UTF-8 (BOM stripped). browser=True sends a browser user agent; headers override."""
-    headers = {'User-Agent': UA_BROWSER if browser else UA_KAIROS, **(headers or {})}
-    with urlopen(Request(url, headers=headers), timeout=timeout) as r:
-        return r.read(limit).decode('utf-8-sig', 'ignore')
+sys.modules[__name__] = _module

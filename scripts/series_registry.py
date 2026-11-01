@@ -1,17 +1,12 @@
-"""Single source of truth for FRED series IDs used in model and analytics code.
+"""Compatibility shim: the module now lives in py/kairos/core/series_registry.py.
+`import series_registry` returns that same module object, so attribute patches in tests and callers still apply."""
+import sys
+from pathlib import Path
 
-Descriptive tables (config.MARKET_*/GOLD_DRIVERS, live_data.FRED_SERIES, indicators.SERIES, market_context.SERIES)
-still carry their own rows; code that fetches or indexes a series by ID must use these names.
-"""
+_PY = str(Path(__file__).resolve().parents[1] / 'py')
+if _PY not in sys.path:
+    sys.path.insert(0, _PY)
 
-REAL_YIELD_10Y = 'DFII10'      # 10y TIPS real yield, daily
-BROAD_USD = 'DTWEXBGS'         # broad trade-weighted dollar, daily
-BREAKEVEN_10Y = 'T10YIE'       # 10y breakeven inflation, daily
-VIX = 'VIXCLS'                 # CBOE VIX close, daily
-FED_ASSETS = 'WALCL'           # Fed total assets, $m, weekly (Wednesday)
-TGA = 'WTREGEN'                # Treasury General Account, $m, weekly
-REVERSE_REPO = 'RRPONTSYD'     # ON reverse repo, $bn, daily
-SP500 = 'SP500'
+import kairos.core.series_registry as _module  # noqa: E402
 
-GOLD_V2_INPUTS = (REAL_YIELD_10Y, BROAD_USD, BREAKEVEN_10Y, VIX, FED_ASSETS, TGA, REVERSE_REPO)
-NET_LIQUIDITY_INPUTS = (FED_ASSETS, TGA, REVERSE_REPO)
+sys.modules[__name__] = _module
