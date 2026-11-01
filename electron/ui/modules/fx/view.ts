@@ -2,10 +2,11 @@
 // FX strength scorecards and central bank tracker (scripts/fx_scorecards.py). Free sources only;
 // unavailable inputs are shown with their reason, never estimated.
 import { $ } from '../core/dom';
-import { escape, formatTimestamp, number } from '../core/format';
+import { escape, formatTimestamp, number, signed } from '../core/format';
 import { loadLastGood, offlineText, saveLastGood, withTimeout } from '../core/offline';
 import { computeMacroCalculations } from '../macro/calculations';
 import { daysUntil, pairScores, rankCurrencies, rankPairs } from './pairs';
+import { TIMEOUTS_MS } from '../core/config';
 
 let fx = null;
 let note = '';
@@ -15,7 +16,6 @@ const FIELD = { gdp: 'Real GDP y/y', cpi: 'CPI y/y', unemployment: 'Unemployment
 const PILLAR = { growth: 'Growth', inflation: 'Inflation', employment: 'Employment', monetary: 'Monetary' };
 const STALE_DAYS = { gdp: 270 };
 
-function signed(v, d = 1) { return v == null || !Number.isFinite(v) ? '—' : `${v > 0 ? '+' : ''}${number(v, d)}`; }
 
 function freshness(field, iso) {
   const age = daysUntil(iso, new Date()) * -1;
@@ -31,8 +31,8 @@ export async function loadFx(force = false) {
   request = (async () => {
     try {
       const result = window.electronAPI?.getFxScorecards
-        ? await withTimeout(window.electronAPI.getFxScorecards(force), 240000, 'FX data timed out.')
-        : await withTimeout(fetch(`/api/fx-scorecards${force ? '?refresh=1' : ''}`).then(r => r.json()), 240000, 'FX data timed out.');
+        ? await withTimeout(window.electronAPI.getFxScorecards(force), TIMEOUTS_MS.fxScorecards, 'FX data timed out.')
+        : await withTimeout(fetch(`/api/fx-scorecards${force ? '?refresh=1' : ''}`).then(r => r.json()), TIMEOUTS_MS.fxScorecards, 'FX data timed out.');
       if (result?.error || !result?.currencies) throw new Error(result?.error || 'FX data unavailable.');
       fx = result; note = '';
       saveLastGood('fx-scorecards', result);

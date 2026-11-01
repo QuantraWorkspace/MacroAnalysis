@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { $ } from '../core/dom';
+import { INTERVALS_MS } from '../core/config';
 
 const nyClockFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York',
@@ -35,7 +36,7 @@ function updateWorldClocks() {
 
 function initWorldClocks() {
   updateWorldClocks();
-  setInterval(updateWorldClocks, 1000);
+  setInterval(updateWorldClocks, INTERVALS_MS.clock);
 }
 
 export { initWorldClocks };

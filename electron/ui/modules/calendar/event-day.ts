@@ -8,6 +8,7 @@ import { loadLastGood, offlineText, saveLastGood, withTimeout } from '../core/of
 import { calendarState } from './state';
 import { computeMacroCalculations } from '../macro/calculations';
 import { computeGoldMonthlyBias } from '../gold/bias';
+import { TIMEOUTS_MS } from '../core/config';
 
 const KINDS = [
   ['nfp', /non-?farm (employment change|payrolls)/i], ['core_pce', /core pce/i], ['cpi', /\bcpi\b/i],
@@ -36,8 +37,8 @@ async function loadReactions() {
   reactionsRequest = (async () => {
     try {
       const result = window.electronAPI?.getEventReactions
-        ? await withTimeout(window.electronAPI.getEventReactions(), 70000, 'Event history timed out.')
-        : await withTimeout(fetch('/api/event-reactions').then(r => r.json()), 70000, 'Event history timed out.');
+        ? await withTimeout(window.electronAPI.getEventReactions(), TIMEOUTS_MS.eventReactions, 'Event history timed out.')
+        : await withTimeout(fetch('/api/event-reactions').then(r => r.json()), TIMEOUTS_MS.eventReactions, 'Event history timed out.');
       if (result?.error || !result?.kinds) throw new Error(result?.error || 'Event history unavailable.');
       reactions = result;
       reactionsNote = result.offline ? offlineText(result.cachedAt, result.offlineReason) : '';

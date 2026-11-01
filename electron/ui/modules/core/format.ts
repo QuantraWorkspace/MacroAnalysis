@@ -36,6 +36,9 @@ const changeUnit = s => s.unit.startsWith('%') ? 'pp' : s.unit === 'index' ? 'pt
 
 const escape = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Signed number with a leading + for positives; em dash for missing values.
+const signed = (v, decimals = 1) => (v == null || !Number.isFinite(v) ? '—' : `${v > 0 ? '+' : ''}${number(v, decimals)}`);
+
 const clamp = (v, min = -10, max = 10) => Math.max(min, Math.min(max, v));
 
 const formatTimestamp = (isoOrDate: any): string => {
@@ -65,4 +68,4 @@ function monthName(ym) {
   }
 }
 
-export { changeUnit, clamp, dateLabel, escape, fmt, formatTimestamp, monthName, monthShift, number, sanitizeEngineText, unitLabel };
+export { changeUnit, clamp, dateLabel, escape, fmt, formatTimestamp, monthName, monthShift, number, sanitizeEngineText, signed, unitLabel };

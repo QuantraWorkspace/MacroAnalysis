@@ -5,6 +5,7 @@ import { showToast } from '../core/notifications';
 import { sourceBadge } from '../core/sources';
 import { groups, state } from '../core/state';
 import { deltaLabel, summary } from '../macro/calculations';
+import { CHART_COLORS } from '../core/config';
 
 function spark(s, points) {
   const p = points.slice(-24);
@@ -130,7 +131,7 @@ function renderChart(s, r) {
       ${ticks}
       <g id="hover" visibility="hidden">
         <line id="hover-line" y1="${T}" y2="${height - B}" stroke="var(--text-secondary)" stroke-dasharray="3 3"/>
-        <circle id="hover-dot" r="4.5" fill="var(--accent-cyan)" stroke="#ffffff" stroke-width="2"/>
+        <circle id="hover-dot" r="4.5" fill="var(--accent-cyan)" stroke="${CHART_COLORS.outline}" stroke-width="2"/>
       </g>
       <rect x="${L}" y="${T}" width="${plotW}" height="${plotH}" fill="transparent" id="chart-hit" style="cursor: crosshair;"/>
     </svg>

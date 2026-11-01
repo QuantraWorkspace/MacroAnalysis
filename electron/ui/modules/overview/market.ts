@@ -1,18 +1,13 @@
 // @ts-nocheck
 // Market-implied context from free FRED series (scripts/market_context.py). Descriptive only.
 import { $ } from '../core/dom';
-import { escape, formatTimestamp, number } from '../core/format';
+import { escape, formatTimestamp, number, signed } from '../core/format';
 
 const GOLD_LINK = {
   real_yield_10y: 'Gold driver: higher real yields raise the cost of holding gold.',
   usd_daily: 'Gold driver: a firmer dollar usually weighs on XAU/USD.',
   breakeven_10y: 'Inflation expectations; feeds into real yields.',
 };
-
-function signed(value, decimals) {
-  if (value == null || !Number.isFinite(value)) return '—';
-  return `${value > 0 ? '+' : ''}${number(value, decimals)}`;
-}
 
 function tone(z) {
   if (z == null) return '';

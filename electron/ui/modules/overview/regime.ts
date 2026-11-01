@@ -3,6 +3,7 @@ import { $ } from '../core/dom';
 import { clamp } from '../core/format';
 import { state } from '../core/state';
 import { computeMacroCalculations } from '../macro/calculations';
+import { CHART_COLORS } from '../core/config';
 
 function renderQuadrantChart(gx, iy) {
   const root = $('quadrant-chart');
@@ -36,11 +37,11 @@ function renderQuadrantChart(gx, iy) {
     <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" style="display:block;">
       <defs>
         <radialGradient id="ptGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#00d2ff" stop-opacity="0.9"/>
-          <stop offset="100%" stop-color="#00d2ff" stop-opacity="0"/>
+          <stop offset="0%" stop-color="${CHART_COLORS.accent}" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="${CHART_COLORS.accent}" stop-opacity="0"/>
         </radialGradient>
         <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#00d2ff" />
+          <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="${CHART_COLORS.accent}" />
         </marker>
       </defs>
 
@@ -76,13 +77,13 @@ function renderQuadrantChart(gx, iy) {
       <text x="${midX}" y="${h - pad + 18}" text-anchor="middle" fill="var(--text-secondary)" font-size="13" font-weight="700">Inflation (-)</text>
 
       <!-- Trailing Vector (3M ago -> Now) -->
-      <line x1="${prevX}" y1="${prevY}" x2="${ptX}" y2="${ptY}" stroke="#00d2ff" stroke-width="2.5" stroke-dasharray="4 3" marker-end="url(#arrow)" opacity="0.8"/>
-      <circle cx="${prevX}" cy="${prevY}" r="4" fill="#64748b"/>
-      <text x="${prevX}" y="${prevY - 8}" text-anchor="middle" fill="#94a3b8" font-size="12" font-family="var(--font-mono)">3M Ago</text>
+      <line x1="${prevX}" y1="${prevY}" x2="${ptX}" y2="${ptY}" stroke="${CHART_COLORS.accent}" stroke-width="2.5" stroke-dasharray="4 3" marker-end="url(#arrow)" opacity="0.8"/>
+      <circle cx="${prevX}" cy="${prevY}" r="4" fill="${CHART_COLORS.pastPoint}"/>
+      <text x="${prevX}" y="${prevY - 8}" text-anchor="middle" fill="${CHART_COLORS.label}" font-size="12" font-family="var(--font-mono)">3M Ago</text>
 
       <!-- Current Coordinate Point with Pulse Glow -->
       <circle cx="${ptX}" cy="${ptY}" r="18" fill="url(#ptGlow)"/>
-      <circle cx="${ptX}" cy="${ptY}" r="6.5" fill="#00d2ff" stroke="#ffffff" stroke-width="2"/>
+      <circle cx="${ptX}" cy="${ptY}" r="6.5" fill="${CHART_COLORS.accent}" stroke="${CHART_COLORS.outline}" stroke-width="2"/>
       <text x="${ptX}" y="${ptY - 12}" text-anchor="middle" fill="var(--text-highlight)" font-size="13" font-weight="800" font-family="var(--font-mono)">${state.simActive ? 'SIM' : 'NOW'}</text>
     </svg>
   `;

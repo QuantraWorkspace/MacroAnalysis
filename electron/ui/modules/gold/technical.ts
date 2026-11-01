@@ -5,6 +5,7 @@ import { loadLastGood, offlineText, saveLastGood, withTimeout } from '../core/of
 import { state, terminalInsights } from '../core/state';
 import { renderExogenous } from './relative-value';
 import { renderDailyBriefing } from '../overview/briefing';
+import { TIMEOUTS_MS } from '../core/config';
 
 function initTechnicalAnalysis() {
   let candles = [];
@@ -77,7 +78,7 @@ function initTechnicalAnalysis() {
   });
   async function requestTechnical(path, payload, desktopMethod) {
     if (window.electronAPI?.[desktopMethod]) return withTimeout(window.electronAPI[desktopMethod](path === '/api/gold-market-data' ? payload.timeframe : payload), path === '/api/gold-market-data' ? 35000 : 140000, 'Gold feed timed out.');
-    const status = await withTimeout(fetch('/api/status').then(r => r.json()), 10000, 'Local server not responding.');
+    const status = await withTimeout(fetch('/api/status').then(r => r.json()), TIMEOUTS_MS.localServer, 'Local server not responding.');
     if (path === '/api/gold-market-data') return withTimeout(fetch(path, {method:'POST', headers:{'Content-Type':'application/json', 'X-Macro-Token':status.csrf}, body:JSON.stringify(payload)}).then(r => r.json()), 35000, 'Gold feed timed out.');
     return (await fetch(path, {method:'POST', headers:{'Content-Type':'application/json', 'X-Macro-Token':status.csrf}, body:JSON.stringify(payload)})).json();
   }

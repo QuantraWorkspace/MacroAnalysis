@@ -7,6 +7,7 @@ import { sourceBadge } from '../core/sources';
 import { state, terminalInsights } from '../core/state';
 import { deltaLabel, summary } from '../macro/calculations';
 import { switchView } from '../shell/navigation';
+import { INTERVALS_MS } from '../core/config';
 
 let workspaceData = null;
 
@@ -115,7 +116,7 @@ function initWorkspace() {
   try { JSON.parse(localStorage.getItem('quantra_release_reminders') || '[]').forEach(id => remindedReleases.add(id)); } catch {}
     $('refresh-workspace').addEventListener('click', renderWorkspace);
     $('ta-journal').addEventListener('click', () => { pendingJournalSnapshot=terminalInsights.technical?.snapshotId || ''; switchView('workspace'); });
-  setInterval(checkReleaseReminders, 30000);
+  setInterval(checkReleaseReminders, INTERVALS_MS.releaseReminders);
 }
 
 export { checkReleaseReminders, initWorkspace, loadWorkspace, renderWatchlist, renderWorkspace };

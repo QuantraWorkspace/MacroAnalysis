@@ -7,6 +7,7 @@ import { renderSourceStatus } from '../core/sources';
 import { state } from '../core/state';
 import { renderDailyBriefing } from '../overview/briefing';
 import { updateAllTimestamps } from '../shell/timestamps';
+import { INTERVALS_MS, TIMEOUTS_MS } from '../core/config';
 
 let calendarRequest = null;
 let refreshCalendar: () => void;
@@ -16,9 +17,9 @@ async function fetchCalendar() {
   calendarRequest = (async () => {
     try {
       let result;
-      if (window.electronAPI) result = await withTimeout(window.electronAPI.getCalendar(), 40000, 'Calendar request timed out.');
+      if (window.electronAPI) result = await withTimeout(window.electronAPI.getCalendar(), TIMEOUTS_MS.calendar, 'Calendar request timed out.');
       else {
-        const response = await withTimeout(fetch('/api/calendar'), 40000, 'Calendar request timed out.');
+        const response = await withTimeout(fetch('/api/calendar'), TIMEOUTS_MS.calendar, 'Calendar request timed out.');
         result = await response.json();
         if (!response.ok) throw new Error(result?.error || 'Calendar refresh failed.');
       }
@@ -60,7 +61,7 @@ function refreshVisibleCalendar() {
 function initCalendarPolling(onRefresh: () => void) {
   refreshCalendar = onRefresh;
   document.getElementById('calendar-retry')?.addEventListener('click', () => onRefresh());
-  setInterval(refreshVisibleCalendar, 60000);
+  setInterval(refreshVisibleCalendar, INTERVALS_MS.calendarPoll);
   window.addEventListener('focus', refreshVisibleCalendar);
   document.addEventListener('visibilitychange', refreshVisibleCalendar);
 }
