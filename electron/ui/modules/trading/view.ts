@@ -23,7 +23,7 @@ function ideasHtml(ideas) {
   ${ideas.map((i, n) => `<tr><td><strong>${escape(i.symbol)}</strong><small>${escape(i.conviction)} conviction</small></td>
     <td data-dir="${i.direction === 'long' ? 1 : -1}">${i.direction.toUpperCase()}</td><td>${escape(i.basis)}</td>
     <td>${i.levels ? `${number(i.levels.entry, dp(i.symbol))} / ${number(i.levels.stop, dp(i.symbol))} / ${number(i.levels.target, dp(i.symbol))}<small>ref ${escape(i.asOf || '')}${i.levelNote ? ` · ${escape(i.levelNote)}` : ''}</small>` : `<small>${escape(i.levelNote || 'Levels unavailable.')}</small>`}</td>
-    <td>${i.levels ? `<button type="button" class="btn" data-idea-size="${n}">Size it</button>` : ''}</td></tr>`).join('')}
+    <td>${i.levels ? `<button type="button" class="btn-secondary" data-idea-size="${n}">Size it</button>` : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 
@@ -36,11 +36,11 @@ function journalHtml(j, note) {
     <input name="symbol" placeholder="XAUUSD" required maxlength="10"><select name="direction"><option value="long">Long</option><option value="short">Short</option></select>
     <input name="lots" type="number" step="0.01" min="0.01" placeholder="Lots" required><input name="entry" type="number" step="any" placeholder="Entry" required>
     <input name="stop" type="number" step="any" placeholder="Stop"><input name="target" type="number" step="any" placeholder="Target">
-    <input name="notes" placeholder="Notes" maxlength="300"><button class="btn" type="submit">Add trade</button></form>
+    <input name="notes" placeholder="Notes" maxlength="300"><button class="btn-secondary" type="submit">Add trade</button></form>
   <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Opened</th><th>Market</th><th>Side</th><th>Lots</th><th>Entry</th><th>Stop / target</th><th>Exit</th><th>P&amp;L</th><th>Bias at entry</th><th></th></tr></thead><tbody>
   ${j.trades.map(t => `<tr><td><small>${escape(formatTimestamp(t.openedAt))}</small></td><td><strong>${escape(t.symbol)}</strong></td><td>${escape(t.direction)}</td><td>${number(t.lots, 2)}</td>
     <td>${number(t.entry, dp(t.symbol))}</td><td><small>${t.stop == null ? '—' : number(t.stop, dp(t.symbol))} / ${t.target == null ? '—' : number(t.target, dp(t.symbol))}</small></td>
-    <td>${t.exit == null ? `<input type="number" step="any" placeholder="Exit" data-close-input="${escape(t.id)}" class="jr-exit"><button class="btn" type="button" data-close="${escape(t.id)}">Close</button>` : number(t.exit, dp(t.symbol))}</td>
+    <td>${t.exit == null ? `<input type="number" step="any" placeholder="Exit" data-close-input="${escape(t.id)}" class="jr-exit"><button class="btn-secondary" type="button" data-close="${escape(t.id)}">Close</button>` : number(t.exit, dp(t.symbol))}</td>
     <td class="fx-num" data-dir="${Math.sign(t.pnl || 0)}">${t.pnl == null ? '—' : signed(t.pnl, 2)}</td>
     <td><small>${escape(t.biasAtEntry?.gold || '—')}${t.biasAtEntry?.pair ? ` · ${escape(t.biasAtEntry.pair)}` : ''}</small></td>
     <td><button class="btn-link" type="button" data-edit-notes="${escape(t.id)}" title="${escape(t.notes || '')}">Notes</button> <button class="btn-link" type="button" data-delete="${escape(t.id)}">Delete</button></td></tr>`).join('') || '<tr><td colspan="10"><small>No trades yet.</small></td></tr>'}

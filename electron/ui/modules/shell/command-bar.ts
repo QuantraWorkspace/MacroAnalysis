@@ -17,12 +17,12 @@ export function score(query, label) {
 }
 
 export function matches(query, list, max = COMMAND_BAR_MAX_RESULTS) {
-  return list.map(c => ({ c, s: score(query, `${c.group} ${c.label}`) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, max).map(x => x.c);
+  return list.map(c => ({ c, s: Math.max(score(query, c.label), score(query, c.keywords || '') - 1) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, max).map(x => x.c);
 }
 
 function buildCommands(switchView, selectTab) {
   const list = [];
-  document.querySelectorAll('.nav-item[data-view]').forEach(b => list.push({ group: 'Go to', label: b.querySelector('.nav-label')?.textContent.trim() || b.dataset.view, run: () => switchView(b.dataset.view) }));
+  document.querySelectorAll('.nav-item[data-view]').forEach(b => list.push({ group: 'Go to', label: b.querySelector('.nav-label')?.textContent.trim() || b.dataset.view, keywords: `${b.closest('.nav-group')?.querySelector('.nav-group-label')?.textContent || ''} ${b.dataset.view}`, run: () => switchView(b.dataset.view) }));
   document.querySelectorAll('section.view-section[data-tabs]').forEach(sec => {
     const view = sec.id.replace('view-', '');
     sec.dataset.tabs.split(',').forEach(pair => {

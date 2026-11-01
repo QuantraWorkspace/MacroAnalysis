@@ -47,7 +47,7 @@ function surprisesHtml(d, note) {
 function newsHtml(d, note) {
   if (!d) return `<p class="accuracy-note">${escape(note || 'Headlines unavailable.')}</p>`;
   const feeds = (d.feeds || []).map(f => `<span class="fx-chip" data-state="${f.ok ? 'ok' : 'error'}" title="${escape(f.error || f.url)}">${escape(f.name)}${f.ok ? '' : ' · unavailable'}</span>`).join(' ');
-  return `${notice(note)}<div class="exo-fx-strength">${feeds}<button type="button" class="btn" data-news-ai>Add AI impact notes</button></div>
+  return `${notice(note)}<div class="exo-fx-strength">${feeds}<button type="button" class="btn-secondary" data-news-ai>Add AI impact notes</button></div>
     ${d.aiNote ? `<p class="mc-meta">${escape(d.aiNote)}</p>` : ''}
     <ul class="news-list">${(d.items || []).map(i => `<li data-impact="${escape(i.impact)}"><span class="news-impact">${escape(i.impact)}</span>
       <a href="${escape(i.link)}" target="_blank" rel="noopener noreferrer">${escape(i.title)}</a>
@@ -62,7 +62,7 @@ function briefHtml(d, note) {
     ? `<div class="brief-text">${escape(d.text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/^\s*[*-]\s+/gm, '• ').replace(/\n/g, '<br>')}</div>`
     : `<ul>${(d.lines || []).map(l => `<li>${escape(l)}</li>`).join('')}</ul>`;
   return `${notice(note)}<p class="mc-meta">${escape(d.date)} · ${d.mode === 'ai' ? 'Gemini summary of the facts below' : 'Rule-based brief'}${d.note ? ` · ${escape(d.note)}` : ''} · cached for the day</p>${body}
-    <p class="fx-warn">${escape(d.disclaimer || '')}</p><button type="button" class="btn" data-brief-refresh>Rebuild today's brief</button>`;
+    <p class="fx-warn">${escape(d.disclaimer || '')}</p><button type="button" class="btn-secondary" data-brief-refresh>Rebuild today's brief</button>`;
 }
 
 export function briefContext() {
