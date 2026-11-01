@@ -22,6 +22,8 @@ assert.equal(r.lots, 0.2);
 r = positionSize({ symbol: 'USDJPY', account: 10000, riskPct: 1, entry: 150, stop: 149.5 });
 assert.equal(r.lots, 0.3);
 // Crosses need the quote-per-USD rate.
+r = positionSize({ symbol: 'XAUUSD', account: 10000, riskPct: 1, entry: 3900, stop: 3860 });
+assert.equal(r.lots, 0.02); assert.equal(r.units, 2); // units follow the rounded lots, not the raw 2.5 oz
 assert.match(positionSize({ symbol: 'EURJPY', account: 10000, riskPct: 1, entry: 160, stop: 159 }).error, /JPY per USD/);
 assert.equal(positionSize({ symbol: 'EURJPY', account: 10000, riskPct: 1, entry: 160, stop: 159, quotePerUsd: 150 }).lots, 0.15);
 assert.match(positionSize({ symbol: 'XAUUSD', account: 0, riskPct: 1, entry: 1, stop: 1 }).error, /Enter account/);

@@ -20,7 +20,8 @@ export function positionSize(i: SizeInput) {
   const riskQuote = riskUsd * quotePerUsd;
   const units = riskQuote / dist;
   const lots = units / contract;
-  return { lots: Math.floor(lots * 100 + 1e-9) / 100 /* round down to 0.01 lot; epsilon absorbs float error */, units: Math.round(units), riskUsd: Math.round(riskUsd * 100) / 100, contract, perLotAtStopUsd: Math.round(dist * contract / quotePerUsd * 100) / 100 };
+  const roundedLots = Math.floor(lots * 100 + 1e-9) / 100; /* round down to 0.01 lot; epsilon absorbs float error */
+  return { lots: roundedLots, units: Math.round(roundedLots * contract * 1e6) / 1e6 /* units actually traded at the rounded size */, riskUsd: Math.round(riskUsd * 100) / 100, contract, perLotAtStopUsd: Math.round(dist * contract / quotePerUsd * 100) / 100 };
 }
 
 export function levels(direction: 'long' | 'short', entry: number, meanMove: number | null) {
