@@ -15,14 +15,16 @@ Adaptations (documented in ADAPTATIONS and shown in the UI):
   * if a whole pillar is unavailable, the remaining weights are rescaled and the
     currency is marked partial.
 """
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import csv
 import io
 import json
 import re
 import html as htmllib
 
-from config import ABS_CPI_URL, FRED_CSV_URL, FRED_SERIES_URL, FX_SCORECARDS_TTL_H
+from config import (ABS_CPI_URL, BOE_IADB_CSV, ESTAT_API, ESTAT_CPI_PARAMS, ESTAT_CPI_STATS_ID, EUR_HICP_CHECK_FETCH, EUR_HICP_CORE_FETCH,
+                    EUR_HICP_FETCH, FRED_CSV_URL, FRED_SERIES_URL, FX_SCORECARDS_TTL_H, HICP_CHECK_TOLERANCE, JP_CPI_FF_TITLE,
+                    SONIA_DAYCOUNT, SONIA_INDEX_CODE, SONIA_TERM_DAYS)
 from http_util import http_get
 WEIGHTS = {'growth': 0.25, 'inflation': 0.35, 'employment': 0.20, 'monetary': 0.20}
 ADAPTATIONS = [
@@ -279,7 +281,9 @@ CURRENCIES = {
         gdp=dict(kind='eurostat', id='namq_10_gdp EA20 CLV_PCH_SM', provider='Eurostat', transform='level',
                  url='https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table',
                  fetch='https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/namq_10_gdp?geo=EA20&unit=CLV_PCH_SM&s_adj=SCA&na_item=B1GQ&sinceTimePeriod=2023-Q1'),
-        cpi={**ecb('ICP/M.U2.N.000000.4.ANR', 'HICP y/y'), 'transform': 'level'},
+        cpi=dict(kind='eurostat_hicp', id='prc_hicp_minr EA TOTAL RCH_A', provider='Eurostat', label='HICP y/y (ECOICOP ver.2)', transform='level',
+                 url='https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table', fetch=EUR_HICP_FETCH,
+                 core=EUR_HICP_CORE_FETCH, check=EUR_HICP_CHECK_FETCH),
         unemployment={**ecb('LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T', 'Unemployment rate'), 'transform': 'level'},
         policy={**ecb('FM/D.U2.EUR.4F.KR.DFR.LEV', 'Deposit facility rate'), 'transform': 'level'},
         y10={**ecb('YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y', '10y AAA govt yield'), 'transform': 'level'},
@@ -294,10 +298,15 @@ CURRENCIES = {
         policy=dict(kind='boe', id='IUDBEDR', provider='Bank of England', label='Bank Rate', url='https://www.bankofengland.co.uk/boeapps/database/fromshowcolumns.asp?SeriesCodes=IUDBEDR',
                     fetch='https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/2023&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y'),
         y10=fred('IRLTLT01GBM156N'),
-        proxy={**fred('IR3TIB01GBM156N'), 'label': '3m interbank rate (OECD)'})),
+        proxy=dict(kind='sonia3m', id=f'{SONIA_INDEX_CODE} 3m compounded', provider='Bank of England', label='3m compounded SONIA',
+                   url=f'https://www.bankofengland.co.uk/boeapps/database/fromshowcolumns.asp?SeriesCodes={SONIA_INDEX_CODE}',
+                   fetch=BOE_IADB_CSV.format(start='01/Jan/2025', code=SONIA_INDEX_CODE),
+                   note=f'(index_t / index_t-{SONIA_TERM_DAYS}d - 1) x {SONIA_DAYCOUNT}/{SONIA_TERM_DAYS}; backward-looking, replaces the OECD 3m series that stopped updating.'))),
     'JPY': dict(name='Japan', bank='BoJ', inputs=dict(
         gdp={**fred('NAEXKP01JPQ657S'), 'transform': 'qoq_to_yoy'},
-        cpi=unavailable('Japan CPI on FRED/OECD stopped in 2021; the official e-Stat API needs a registered key.'),
+        cpi=dict(kind='jp_cpi', id='Japan core CPI y/y', provider='ForexFactory (interim)', label='Core CPI y/y (ex fresh food)', transform='level',
+                 url='https://www.forexfactory.com/calendar',
+                 note='Interim: ForexFactory actual for the national release, dated to its reference month. Set ESTAT_APP_ID for the official e-Stat series.'),
         unemployment=fred('LRHUTTTTJPM156S'),
         policy={**fred('IRSTCI01JPM156N'), 'label': 'Overnight call rate (OECD monthly)', 'note': 'Proxy for the BoJ target: the BoJ does not publish its policy rate as a free machine-readable series.'},
         y10=fred('IRLTLT01JPM156N'),
@@ -356,6 +365,14 @@ def fetch_rows(spec, get=_get):
         return parse_ecb_csv(get(spec['fetch']))
     if kind == 'eurostat':
         return parse_eurostat(get(spec['fetch']))
+    if kind == 'eurostat_hicp':
+        rows = parse_eurostat(get(spec['fetch']))
+        CHECKS[spec['id']] = hicp_check(rows, _try_rows(lambda: parse_eurostat(get(spec['core']))), _try_rows(lambda: parse_eurostat(get(spec['check']))))
+        return rows
+    if kind == 'sonia3m':
+        return sonia_3m(parse_boe(get(spec['fetch'])))
+    if kind == 'jp_cpi':
+        return jp_cpi_rows(get)
     if kind == 'ons':
         return parse_ons(get(spec['fetch']), spec['freq'])
     if kind == 'boe':
@@ -369,6 +386,82 @@ def fetch_rows(spec, get=_get):
     raise ValueError('unknown source')
 
 
+CHECKS = {}          # per-run extras attached to an input (cross-checks, core series, actual source)
+
+
+def _try_rows(fn):
+    try:
+        return fn()
+    except Exception:  # noqa: BLE001 - optional companion series
+        return None
+
+
+def hicp_check(headline, core, check):
+    """Core HICP and a teicp000 cross-check for the latest headline month."""
+    out = {}
+    if not headline:
+        return out
+    month, val = headline[-1]
+    if core:
+        out['core'] = dict(date=core[-1][0], value=core[-1][1])
+    if check:
+        same = [v for d, v in check if d == month]
+        out['crossCheck'] = dict(dataset='teicp000', value=same[0] if same else None, date=check[-1][0],
+                                 agrees=bool(same) and abs(same[0] - val) <= HICP_CHECK_TOLERANCE)
+    return out
+
+
+def sonia_3m(index_rows, days=SONIA_TERM_DAYS, basis=SONIA_DAYCOUNT):
+    """Backward-looking 3m compounded SONIA (% a.y.) from the BoE compounded index, one value per index date."""
+    from bisect import bisect_right
+    dates = [date.fromisoformat(d) for d, _ in index_rows]
+    out = []
+    for i, (d, v) in enumerate(index_rows):
+        target = dates[i] - timedelta(days=days)
+        j = bisect_right(dates, target) - 1
+        if j < 0 or (target - dates[j]).days > 5:          # need an index print within 5 days of t-91d
+            continue
+        span = (dates[i] - dates[j]).days
+        out.append((d, round((v / index_rows[j][1] - 1) * basis / span * 100, 4)))
+    return out
+
+
+def ff_reference_month(release_iso):
+    """Japan's national CPI is published in the month after the one it measures."""
+    d = date.fromisoformat(release_iso[:10])
+    first = d.replace(day=1) - timedelta(days=1)
+    return first.replace(day=1).isoformat()
+
+
+def jp_cpi_from_ff(events, title=JP_CPI_FF_TITLE):
+    from event_reaction import parse_number
+    rows = {}
+    for e in events:
+        if e.get('currency') == 'JPY' and e.get('title') == title and parse_number(e.get('actual')) is not None:
+            rows[ff_reference_month(e['date'])] = parse_number(e['actual'])
+    return sorted(rows.items())
+
+
+def jp_cpi_rows(get=_get):
+    """Official e-Stat series when ESTAT_APP_ID is set (never logged), else ForexFactory actuals."""
+    from env_util import env_value
+    app_id = env_value('ESTAT_APP_ID')
+    if app_id:
+        try:
+            from urllib.parse import urlencode
+            q = dict(appId=app_id, statsDataId=ESTAT_CPI_STATS_ID, **ESTAT_CPI_PARAMS)
+            vals = json.loads(get(ESTAT_API + '?' + urlencode(q)))['GET_STATS_DATA']['STATISTICAL_DATA']['DATA_INF']['VALUE']
+            rows = sorted((f"{v['@time'][:4]}-{v['@time'][6:8]}-01", float(v['$'])) for v in vals if v.get('$') not in (None, '-', ''))
+            if rows:
+                CHECKS['Japan core CPI y/y'] = dict(source='e-Stat (official)')
+                return rows
+        except Exception as e:  # noqa: BLE001 - key is in the URL: report the type only
+            CHECKS['Japan core CPI y/y'] = dict(estatError=f'e-Stat failed ({type(e).__name__}); using ForexFactory')
+    from ff_archive import all_events
+    CHECKS.setdefault('Japan core CPI y/y', {}).update(source='ForexFactory archive (interim)')
+    return jp_cpi_from_ff(all_events())
+
+
 def build_input(spec, rows, offline=None):
     if spec['kind'] == 'none':
         return dict(available=False, reason=spec['reason'])
@@ -380,6 +473,10 @@ def build_input(spec, rows, offline=None):
         return dict(available=False, reason='Not enough quarters to compute y/y.', url=spec['url'])
     out = dict(available=True, date=latest[0], value=round(latest[1], 4), provider=spec['provider'], series=spec['id'],
                url=spec['url'], label=spec.get('label'), note=spec.get('note'))
+    if CHECKS.get(spec['id']):
+        out.update(CHECKS[spec['id']])
+        if out.get('source') == 'e-Stat (official)':
+            out['provider'] = 'e-Stat (Statistics Bureau of Japan)'
     if offline:
         out.update(offline)
     return out

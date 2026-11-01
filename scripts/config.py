@@ -192,7 +192,24 @@ MANAGED_KEYS = {
     'FRED_API_KEY': 'ALFRED vintages for the honest backtest (free key at fredaccount.stlouisfed.org)',
     'TELEGRAM_BOT_TOKEN': 'Optional Telegram alerts (from @BotFather)',
     'TELEGRAM_CHAT_ID': 'Optional Telegram alerts: your chat id',
+    'ESTAT_APP_ID': 'Optional e-Stat appId for official Japan CPI (free at e-stat.go.jp); otherwise ForexFactory actuals are used',
 }
+# ---- FX scorecard sources (scripts/fx_scorecards.py) ----
+EUROSTAT_API = 'https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/'
+# HICP moved to ECOICOP ver.2 in 2026: prc_hicp_manr and ECB ICP froze at 2025-12; prc_hicp_minr is the live dataset.
+EUR_HICP_FETCH = EUROSTAT_API + 'prc_hicp_minr?geo=EA&unit=RCH_A&coicop18=TOTAL&sinceTimePeriod=2024-01'
+EUR_HICP_CORE_FETCH = EUROSTAT_API + 'prc_hicp_minr?geo=EA&unit=RCH_A&coicop18=TOT_X_NRG_FOOD&sinceTimePeriod=2024-01'
+EUR_HICP_CHECK_FETCH = EUROSTAT_API + 'teicp000?geo=EA&unit=PCH_M12'
+HICP_CHECK_TOLERANCE = 0.05        # pp; headline from prc_hicp_minr vs teicp000 for the same month
+BOE_IADB_CSV = ('https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom={start}'
+                '&Dateto=now&SeriesCodes={code}&CSVF=TN&UsingCodes=Y')
+SONIA_INDEX_CODE = 'IUDZOS2'       # SONIA compounded index
+SONIA_TERM_DAYS = 91               # 3m compounded SONIA = (idx_t / idx_{t-91d} - 1) * 365/91
+SONIA_DAYCOUNT = 365
+JP_CPI_FF_TITLE = 'National Core CPI y/y'     # ForexFactory actual (ex fresh food), interim source
+ESTAT_API = 'https://api.e-stat.go.jp/rest/3.0/app/json/getStatsData'
+ESTAT_CPI_STATS_ID = '0003427113'  # CPI 2020-base monthly (unverified without an appId: any failure falls back to ForexFactory)
+ESTAT_CPI_PARAMS = {'cdCat01': '0161', 'cdArea': '00000', 'cdTab': '3'}   # all items less fresh food, Japan, y/y %
 FEED_MAX_INPUT_BYTES = 2_000_000          # POST /api/feed body cap (broker statements can be large)
 
 # Data health: a series is "aging" past cadence*AGING + grace and "stale" past cadence*STALE + grace.

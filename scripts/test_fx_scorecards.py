@@ -61,7 +61,6 @@ def test_build_marks_unavailable_and_meetings():
     meetings = dict(ECB=dict(available=True, dates=['2026-10-01', '2026-12-17']))
     out = fx.build(fetched, meetings, today=date(2026, 10, 31))
     assert out['currencies']['JPY']['inputs']['cpi']['available'] is False
-    assert 'e-Stat' in out['currencies']['JPY']['inputs']['cpi']['reason']
     assert out['currencies']['JPY']['score'] is None
     ecb = next(b for b in out['banks'] if b['bank'] == 'ECB')
     assert ecb['nextMeeting'] == '2026-12-17' and ecb['lastChange']['change'] == 0.25
