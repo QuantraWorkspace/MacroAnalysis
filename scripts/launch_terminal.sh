@@ -21,12 +21,20 @@ if [[ -n "$RUNNING_PID" ]]; then
   exit 0
 fi
 
+# Prefer the newest nvm/Herd Node (renderer build needs Node >= 22.6 for --experimental-strip-types)
+for NVM_DIR_CANDIDATE in "$HOME/Library/Application Support/Herd/config/nvm" "$HOME/.nvm"; do
+  if [[ -d "$NVM_DIR_CANDIDATE/versions/node" ]]; then
+    NODE_BIN=$(ls -d "$NVM_DIR_CANDIDATE"/versions/node/*/bin 2>/dev/null | sort -V | tail -n 1)
+    [[ -n "$NODE_BIN" ]] && break
+  fi
+done
+
 # Load user environment
 [[ -f "$HOME/.zprofile" ]] && source "$HOME/.zprofile" >/dev/null 2>&1
 [[ -f "$HOME/.zshrc" ]] && source "$HOME/.zshrc" >/dev/null 2>&1
 
 # Prioritize Python 3.12 (with openpyxl), Homebrew, and Node on PATH
-export PATH="/Library/Frameworks/Python.framework/Versions/3.12/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+export PATH="${NODE_BIN:+$NODE_BIN:}/Library/Frameworks/Python.framework/Versions/3.12/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 
 mkdir -p "$PROJECT_DIR/.local/logs"
 LOG_FILE="$PROJECT_DIR/.local/logs/app.log"
