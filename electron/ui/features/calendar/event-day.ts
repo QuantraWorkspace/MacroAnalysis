@@ -15,7 +15,7 @@ const KINDS = [
   ['fomc', /fomc statement|federal funds rate/i], ['gdp', /\bgdp\b/i], ['ism_services', /ism services/i],
   ['ism', /ism manufacturing/i], ['retail', /retail sales/i], ['claims', /unemployment claims|jobless claims/i],
 ];
-// Which scored series a print feeds into (see modules/macro/calculations.ts and gold/bias.ts).
+// Which scored series a print feeds into (see features/macro/calculations.ts and features/gold/bias.ts).
 const SCORED = { nfp: 'jobs', cpi: 'cpi', core_cpi: 'core_cpi', gdp: 'gdp', ism: 'ism', ism_services: 'services', fomc: 'fedfunds' };
 const NOT_SCORED = {
   core_pce: 'Core PCE is not an input to the USD score or the gold bias in this app.',

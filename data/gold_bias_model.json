@@ -1,5 +1,5 @@
 {
-  "_comment": "Gold monthly bias model shared by scripts/gold_bias.py and electron/ui/modules/gold/bias.ts. level = clamp(levelDir * (value - anchor) * levelScale); change = clamp(changeDir * delta * changeScale). Positive = bullish gold.",
+  "_comment": "Gold monthly bias model shared by scripts/gold_bias.py and electron/ui/features/gold/bias.ts. level = clamp(levelDir * (value - anchor) * levelScale); change = clamp(changeDir * delta * changeScale). Positive = bullish gold.",
   "drivers": [
     {"id": "tips", "name": "10Y TIPS real yield", "weight": 0.40, "anchor": 0.5, "levelDir": -1, "levelScale": 1.2, "changeDir": -1, "changeScale": 10.0},
     {"id": "fedfunds", "name": "Fed Funds", "weight": 0.25, "anchor": 2.25, "levelDir": -1, "levelScale": 0.8, "changeDir": -1, "changeScale": 8.0},

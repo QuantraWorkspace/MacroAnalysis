@@ -47,7 +47,7 @@ p, li, dd, td, .panel-body { line-height: var(--lh-body); }
 .panel + .panel, .cockpit-grid + .panel, .panel + .cockpit-grid { margin-top: var(--sp-5); }
 .panel .panel { box-shadow: none; }
 
-/* Collapsible explanations (modules/shell/details.ts) */
+/* Collapsible explanations (shell/details.ts) */
 .is-collapsible:not(.is-open) {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
@@ -121,7 +121,7 @@ svg text { font-family: var(--font-sans); }
 .briefing-alert { padding: var(--sp-4) var(--sp-5); font-size: var(--fs-value); }
 @media (max-width: 1600px) { .cockpit-grid { grid-template-columns: 1fr; } }
 
-/* Page tabs (modules/shell/tabs.ts) */
+/* Page tabs (shell/tabs.ts) */
 .view-tabs {
   position: sticky; top: 44px; z-index: 20;
   display: flex; gap: var(--sp-1); flex-wrap: wrap; margin: 0 0 var(--sp-5);
@@ -140,7 +140,7 @@ svg text { font-family: var(--font-sans); }
 .view-section[data-tabs] [data-tab] + [data-tab] { margin-top: 0; }
 .view-section[data-tabs] .kpi-grid { margin-bottom: var(--sp-5); }
 
-/* Market context (modules/overview/market.ts) */
+/* Market context (features/overview/market.ts) */
 .market-context-panel #market-context-content { padding: var(--sp-4) var(--sp-5) var(--sp-5); }
 .mc-intro { color: var(--text-secondary); font-size: var(--fs-value); margin: 0 0 var(--sp-4); }
 .mc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); }
@@ -167,7 +167,7 @@ svg text { font-family: var(--font-sans); }
 .feed-retry[hidden] { display: none; }
 .ta-feed-badge[data-state="offline"] { color: var(--neutral); border-color: var(--neutral-border); background: var(--neutral-bg); }
 
-/* Alert center (modules/alerts) */
+/* Alert center (features/alerts) */
 .alerts-btn { position: relative; }
 .alerts-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 var(--sp-1); border-radius: var(--radius-full); background: var(--bearish); color: var(--on-accent); font: 700 var(--fs-label)/18px var(--font-sans); text-align: center; }
 .alerts-badge[hidden] { display: none; }
