@@ -148,3 +148,27 @@ def test_why_gold_no_double_negative():
     decomp = dict(available=True, date='2026-10-23', goldMove=-1.293, unexplained=-1.2, r2=0.3,
                   drivers=[dict(name='VIX', change=0.4, unit='pt', contribution=-0.04, beta=-0.1, url=None)])
     assert 'fell 1.29%' in why_gold.rule_text(decomp, []) and '-1.29' not in why_gold.rule_text(decomp, [])
+
+
+# ---- v13 point-in-time ALFRED ---------------------------------------------------
+def test_monthly_dates_values_by_publication_month():
+    import signal_history as s
+    rows = [dict(date='2025-09-01', value=100.0, released='2025-10-15'), dict(date='2026-09-01', value=103.0, released='2026-10-15')]
+    assert s._monthly(rows, 'yoy') == [['2026-10-01', 3.0]]
+    assert s._monthly([dict(date='2026-10-30', value=2.6, released='2026-10-31')], 'level') == [['2026-10-01', 2.6]]
+
+
+def test_first_release_chunks_when_too_many_vintages(monkeypatch):
+    import signal_history as s
+    from datetime import date
+    calls = []
+
+    def fake(params, get):
+        calls.append(params)
+        if 'observation_end' not in params:
+            raise ValueError('too many vintage dates')
+        return [dict(date=params['observation_start'], value=1.0, released=params['observation_start'])]
+    monkeypatch.setattr(s, '_alfred_obs', fake)
+    out = s.fetch_first_release('X', start='2018-01-01', today=date(2026, 11, 1))
+    assert [c['observation_start'] for c in calls[1:]] == ['2018-01-01', '2022-01-01', '2026-01-01'] and len(out) == 3
+    assert calls[-1]['realtime_end'] == '2026-11-01'

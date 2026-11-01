@@ -107,7 +107,7 @@ def cards():
                        'change (and a light level anchor), weighted and clamped to ±10. |net| ≥ '
                        f"{model['thresholds']['direction']} gives a direction; strength from |net|.",
                 limits=['Weights were tuned on 2006–2026 data: in-sample, so the backtest flatters it.',
-                        'Uses revised data unless ALFRED vintages are available (FRED_API_KEY).',
+                        'Point-in-time only with FRED_API_KEY (ALFRED first releases dated by publication month); otherwise revised data with look-ahead.',
                         'US-only drivers; ignores central-bank buying, ETF flows, positioning and geopolitics, which dominated 2022–2026.',
                         'Monthly horizon only; says nothing about intramonth path or entries.'],
                 source='data/gold_bias_model.json · scripts/gold_bias.py')

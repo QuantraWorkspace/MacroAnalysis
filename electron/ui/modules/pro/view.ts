@@ -53,7 +53,7 @@ function accuracyBlock(card) {
       <tr><td><strong>Gold bias model</strong></td><td>${pct(a.hitRate)}</td></tr><tr><td>Persistence (last month's class)</td><td>${pct(a.persistence)}</td></tr>
       <tr><td>Climatology (most common class so far)</td><td>${pct(a.climatology)}</td></tr>
       <tr><td>Model, directional calls only</td><td>${pct(a.directionalHitRate)} <small>${a.directionalN} calls</small></td></tr></tbody></table></div>
-      <p class="mc-meta">${a.n} months, ${escape(a.fromMonth)} to ${escape(a.toMonth)}. Brier: ${escape(a.brierNote)}</p>${a.pointInTime ? '' : `<p class="fx-warn">${escape(a.dataNote)}</p>`}`;
+      <p class="mc-meta">${a.n} months, ${escape(a.fromMonth)} to ${escape(a.toMonth)}. Brier: ${escape(a.brierNote)}</p>${a.pointInTime ? `<p class="mc-meta">${chip('fresh', 'Point-in-time')} ${escape(a.dataNote)}</p>` : `<p class="fx-warn">${escape(a.dataNote)}</p>`}`;
   }
   if (card.id === 'forecasts') {
     if (!a.available) return na(a.reason);
@@ -84,7 +84,7 @@ export function backtestHtml(d, note) {
   const curve = (() => { const v = d.curve; const lo = Math.min(0, ...v), hi = Math.max(...v), r = hi - lo || 1, w = 600, h = 80;
     return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" width="100%" height="${h}" aria-label="Cumulative out-of-sample return"><polyline fill="none" stroke="currentColor" stroke-width="1.5" points="${v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - (x - lo) / r * h).toFixed(1)}`).join(' ')}"/></svg>`; })();
   const row = (label, x) => `<tr><td><strong>${label}</strong></td><td>${x.months}</td><td>${signed(x.meanPct, 2)}%</td><td>${number(x.volPct, 1)}%</td><td>${x.sharpeAnn ?? '—'}</td><td>${signed(x.totalPct, 1)}%</td><td>${number(x.maxDrawdownPct, 1)}%</td><td>${pct(x.hitRate)}</td></tr>`;
-  return `${d.pointInTime ? '' : `<p class="fx-warn">${escape(d.dataNote)} Add FRED_API_KEY in API keys for a point-in-time run.</p>`}
+  return `${d.pointInTime ? `<p class="mc-meta">${chip('fresh', 'Point-in-time')} ${escape(d.dataNote)}</p>` : `<p class="fx-warn">${escape(d.dataNote)} Add FRED_API_KEY in API keys for a point-in-time run.</p>`}
     <p class="mc-intro">Walk-forward: threshold chosen on the previous ${d.config.trainMonths} months, traded for the next ${d.config.testMonths} (${d.foldCount} folds). Cost ${d.config.costBps} bp per position change.</p>
     <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Out of sample</th><th>Months</th><th>Mean / month</th><th>Vol (ann.)</th><th>Sharpe (ann.)</th><th>Total</th><th>Max drawdown</th><th>Hit rate</th></tr></thead><tbody>${row('Gold bias, net of costs', s)}${row('Buy and hold gold', b)}</tbody></table></div>
     <div class="stat-grid"><div class="fx-hero"><span>Deflated Sharpe</span><strong>${f.probability == null ? '—' : number(f.probability, 2)}</strong><small>${f.probability >= 0.95 ? 'passes' : 'below'} the 0.95 bar · ${f.trials} thresholds tried</small></div>
