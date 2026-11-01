@@ -15,17 +15,51 @@
     "start": "electron .",
     "dev": "npm start",
     "electron": "electron .",
-    "preelectron": "npm run build"
+    "preelectron": "npm run build",
+    "package": "bash scripts/package_app.sh"
   },
   "devDependencies": {
     "@types/node": "^26.6.3",
-    "dotenv": "^18.0.4",
+    "dotenv": "^18.0.9",
     "electron": "^44.4.5",
+    "electron-builder": "^26.18.0",
     "esbuild": "0.28.2",
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "@types/toastify-js": "^1.12.4",
     "toastify-js": "^1.12.0"
+  },
+  "build": {
+    "appId": "com.kairos.macroterminal",
+    "productName": "Kairos Macro Terminal",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/main.js",
+      "electron/runtime.js",
+      "electron/preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "packaging/generated/kairos-project.json",
+        "to": "kairos-project.json"
+      }
+    ],
+    "mac": {
+      "icon": "assets/AppIcon.icns",
+      "category": "public.app-category.finance",
+      "target": [
+        "dir",
+        "dmg"
+      ],
+      "identity": null,
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "title": "Kairos Macro Terminal"
+    }
   }
 }
