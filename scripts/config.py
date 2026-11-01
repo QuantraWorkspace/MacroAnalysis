@@ -25,6 +25,11 @@ FF_SOURCE_URL = 'https://www.forexfactory.com/calendar'
 
 # User agents. FRED stalls on browser-like agents; some central bank pages require one.
 UA_KAIROS = 'Mozilla/5.0 (Kairos Macro Terminal)'
+# Per-feed user agents, kept byte-identical to what each feed has always sent (some providers rate-limit by UA).
+UA_FF_FEED = 'MacroAnalysis/1.0'        # ForexFactory calendar JSON and actuals pages
+UA_FRED_CSV = 'MacroObservatory/1.0'    # FRED graph CSV downloads
+UA_XAUS = 'Kairos/1.0'                  # XAUS gold chart API
+UA_ACCURACY = 'Quantra/1.0'             # accuracy price history fetch
 UA_BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
 
 # Network timeouts (seconds) and response size cap.

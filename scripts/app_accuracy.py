@@ -11,7 +11,7 @@ from gold_bias import (
     calendar_month, backtest, vintage_cutoff, should_freeze,
 )
 
-from config import ANALYTICS_DIR
+from config import ANALYTICS_DIR, UA_ACCURACY
 LEDGER = ANALYTICS_DIR / 'outcomes.json'
 BACKTEST_CACHE = ANALYTICS_DIR / 'gold_bias_backtest_pit.json'   # v14: point-in-time (old look-ahead cache ignored)
 
@@ -273,7 +273,7 @@ def fetch_gold_monthly_points():
     from urllib.request import Request, urlopen
     params = urlencode(dict(interval='1mo', range='max'))
     url = 'https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?' + params
-    request = Request(url, headers={'User-Agent': 'Quantra/1.0', 'Accept': 'application/json'})
+    request = Request(url, headers={'User-Agent': UA_ACCURACY, 'Accept': 'application/json'})
     with urlopen(request, timeout=30) as response:
         raw = json.loads(response.read(2_000_000).decode('utf-8'))
     result = raw['chart']['result'][0]

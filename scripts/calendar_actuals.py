@@ -4,7 +4,7 @@ The weekly JSON export is a schedule and omits actuals. The same site's
 calendar page includes its displayed events in a JSON array inside a script.
 Only that JSON is decoded here; scripts and other page content are never run.
 """
-from config import FF_SOURCE_URL
+from config import FF_SOURCE_URL, UA_FF_FEED
 from datetime import date, datetime, timedelta, timezone
 import json
 import math
@@ -147,7 +147,7 @@ def parse_actuals(html, coverage_start, now=None, currencies=('USD',)):
 def released_actuals(coverage_start, now=None, currencies=('USD',)):
     """Fetch once, without credentials or retries; raise ValueError on failure."""
     url = source_url(coverage_start)
-    request = Request(url, headers={'User-Agent': 'MacroAnalysis/1.0', 'Accept': 'text/html'})
+    request = Request(url, headers={'User-Agent': UA_FF_FEED, 'Accept': 'text/html'})
     try:
         with urlopen(request, timeout=FETCH_TIMEOUT) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)

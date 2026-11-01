@@ -16,7 +16,7 @@ import sys
 from forecast import config
 from live_data import ROOT, atomic_json, stamp
 
-from config import CALENDAR_DIR as CACHE, FF_FEED_URL as FEED_URL, FF_SOURCE_URL as SOURCE_URL
+from config import CALENDAR_DIR as CACHE, FF_FEED_URL as FEED_URL, FF_SOURCE_URL as SOURCE_URL, UA_FF_FEED
 ET = ZoneInfo('America/New_York')
 TTL = 900
 ACTUALS_TTL = 120
@@ -195,7 +195,7 @@ def calendar():
             result = with_actuals({**cached, 'stale': False}, now)
             return save_calendar(result) if result != cached else result
         try:
-            req = Request(FEED_URL, headers={'User-Agent': 'MacroAnalysis/1.0', 'Accept': 'application/json'})
+            req = Request(FEED_URL, headers={'User-Agent': UA_FF_FEED, 'Accept': 'application/json'})
             with urlopen(req, timeout=15) as response:
                 raw = response.read(2_000_001)
             if len(raw) > 2_000_000:

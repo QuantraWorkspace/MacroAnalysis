@@ -9,7 +9,7 @@ from technical_analysis import validate_input
 INTERVALS = {'5m': ('5m', 300, '5d'), '15m': ('15m', 900, '1mo'), '1h': ('1h', 3600, '1mo'), '4h': ('1h', 14400, '3mo'), '1d': ('1d', 86400, '2y')}
 
 
-from config import TIMEOUT_GOLD, XAUS_CHART_URL
+from config import TIMEOUT_GOLD, XAUS_CHART_URL, UA_XAUS
 
 def fetch_gold(timeframe):
     if timeframe not in INTERVALS:
@@ -17,7 +17,7 @@ def fetch_gold(timeframe):
     interval, seconds, span = INTERVALS[timeframe]
     params = urlencode(dict(symbol='xau', interval=interval, range=span))
     try:
-        with urlopen(Request(XAUS_CHART_URL + params, headers={'Accept': 'application/json', 'User-Agent': 'Kairos/1.0'}), timeout=TIMEOUT_GOLD) as response:
+        with urlopen(Request(XAUS_CHART_URL + params, headers={'Accept': 'application/json', 'User-Agent': UA_XAUS}), timeout=TIMEOUT_GOLD) as response:
             raw = json.load(response)
     except Exception:
         raise ValueError('Free gold feed unavailable or timed out. Reconnect to retry.') from None
