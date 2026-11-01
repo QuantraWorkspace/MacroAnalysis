@@ -1,0 +1,12 @@
+# Python tooling only (the app is not a pip package yet).
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+extend-exclude = ["node_modules", "dist", ".local"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "preserve"

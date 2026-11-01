@@ -16,9 +16,13 @@
     "dev": "npm start",
     "electron": "electron .",
     "preelectron": "npm run build",
-    "package": "bash scripts/package_app.sh"
+    "package": "bash scripts/package_app.sh",
+    "lint": "biome lint .",
+    "lint:py": "python3 -m ruff check scripts",
+    "format:check": "biome format ."
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.4",
     "@types/node": "^26.6.3",
     "dotenv": "^18.0.9",
     "electron": "^44.4.5",
