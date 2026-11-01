@@ -2798,3 +2798,25 @@ svg text { font-family: var(--font-sans); }
 .fx-bar i[data-dir="-1"] { right: 50%; background: var(--kairos-negative); }
 .exo-fx-strength { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: var(--space-2) 0; font-size: 13px; }
 .exo-fx-strength:empty { display: none; }
+
+/* ---- Markets, trading desk, command bar ---- */
+.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.news-list li { display: grid; grid-template-columns: 70px 1fr; gap: 2px var(--space-2); padding: 8px var(--space-2); border-radius: 8px; background: rgba(255,255,255,.03); }
+.news-list li small { grid-column: 2; color: var(--text-muted); }
+.news-list a { color: var(--text-primary, inherit); text-decoration: none; font-weight: 600; }
+.news-impact { grid-row: span 3; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+.news-list li[data-impact="high"] .news-impact { color: var(--kairos-negative-soft); }
+.news-list li[data-impact="medium"] .news-impact { color: var(--kairos-warning); }
+.brief-text { line-height: 1.6; font-size: 15px; }
+.jr-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: var(--space-2) 0; }
+.jr-form input, .jr-form select { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border-color, rgba(255,255,255,.15)); background: transparent; color: inherit; min-width: 90px; }
+.jr-form label { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.jr-exit { width: 90px; }
+.cmdk { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; z-index: 1000; }
+.cmdk[hidden] { display: none; }
+.cmdk-box { width: min(560px, 92vw); background: var(--kairos-navy); border: 1px solid var(--kairos-blue); border-radius: 12px; padding: var(--space-2); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.cmdk-box input { width: 100%; padding: 10px 12px; font-size: 16px; border-radius: 8px; border: 1px solid var(--border-color, rgba(255,255,255,.15)); background: transparent; color: inherit; }
+.cmdk-box ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 50vh; overflow: auto; }
+.cmdk-box li { padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.cmdk-box li small { color: var(--text-muted); margin-right: 6px; }
+.cmdk-box li[aria-selected="true"] { background: rgba(0, 89, 253, .25); }

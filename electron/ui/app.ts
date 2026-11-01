@@ -19,6 +19,9 @@ import { initNavigation, initShortcuts, registerViews, switchView } from './modu
 import { initDetails } from './modules/shell/details';
 import { initAlerts, runAlertCheck } from './modules/alerts/center';
 import { initFx, renderFx } from './modules/fx/view';
+import { initMarkets, renderMarkets } from './modules/markets/view';
+import { initTrading, renderTrading } from './modules/trading/view';
+import { initCommandBar } from './modules/shell/command-bar';
 import { initEventDay, openEventDay, renderNextEventCard } from './modules/calendar/event-day';
 import { deepLink, initTabs, onTabChange, selectTab } from './modules/shell/tabs';
 import { initTheme, setTheme } from './modules/shell/theme';
@@ -32,6 +35,8 @@ registerViews({
   calendar: () => { void renderCalendar(true); },
   exogenous: renderExogenous,
   fx: () => { void renderFx(); },
+  markets: () => { void renderMarkets(); },
+  trading: () => { void renderTrading(); },
   accuracy: () => { void renderAnalytics(); },
   workspace: () => { void renderWorkspace(); }
 });
@@ -66,6 +71,9 @@ void connectService();
 void loadWorkspace();
 updateAllTimestamps();
 initFx(() => switchView('fx'));
+initMarkets();
+initTrading();
+initCommandBar(switchView, selectTab);
 initAlerts();
 initEventDay();
 renderNextEventCard();

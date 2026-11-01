@@ -43,6 +43,14 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>
             <span class="nav-label">FX &amp; central banks</span><kbd>8</kbd>
           </button>
+          <button class="nav-item" data-view="markets" id="tab-markets" title="Markets &amp; news (9)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M4 15l4-4 4 3 6-7"/></svg>
+            <span class="nav-label">Markets &amp; news</span><kbd>9</kbd>
+          </button>
+          <button class="nav-item" data-view="trading" id="tab-trading" title="Trading desk (0)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span class="nav-label">Trading desk</span><kbd>0</kbd>
+          </button>
         </div>
         <div class="nav-group" role="group" aria-labelledby="nav-group-gold">
           <div class="nav-group-label" id="nav-group-gold">Gold</div>
@@ -90,6 +98,7 @@
         <div class="clock-item"><strong>New York</strong><span class="time-val" id="clock-ny">--:--</span></div>
         <div class="clock-item"><strong>London</strong><span class="time-val" id="clock-lon">--:--</span></div>
       </div>
+      <button id="cmdk-open" class="btn-secondary" title="Command bar (⌘K / Ctrl+K)">⌘K</button>
       <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
         <svg id="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg>
         <span>Refresh</span>
@@ -330,6 +339,40 @@
     <!-- ====================================================================
          VIEW 2: EXOGENOUS FX MATRIX
          ==================================================================== -->
+    <section id="view-markets" class="view-section" aria-label="Markets and news" data-tabs="brief:Morning brief,cross:Cross-asset,surprise:Surprise index,news:Headlines">
+      <div class="section-top-bar">
+        <div class="page-intro"><h2 class="page-title">Markets &amp; news</h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Cross-asset context, economic surprises, central bank and market headlines, and a daily brief. Free sources; gaps shown as unavailable.</p></div>
+        <div class="panel-actions"><span id="mk-status" class="mc-meta"></span><button type="button" class="btn" id="mk-refresh">Refresh</button></div>
+      </div>
+      <div data-tablist></div>
+      <section data-tab="brief" class="panel" aria-label="Morning brief"><div class="ta-panel-heading"><h3>Morning brief</h3><span>Once per day</span></div><div id="mk-brief-content"></div></section>
+      <section data-tab="cross" class="panel" aria-label="Cross-asset"><div class="ta-panel-heading"><h3>Cross-asset context</h3><span>FRED · XAUS</span></div><div id="mk-cross-content"></div></section>
+      <section data-tab="surprise" class="panel" aria-label="Surprise index"><div class="ta-panel-heading"><h3>Economic surprise index</h3><span>Actual vs forecast</span></div><div id="mk-surprise-content"></div></section>
+      <section data-tab="news" class="panel" aria-label="Headlines"><div class="ta-panel-heading"><h3>Headlines</h3><span>Free RSS</span></div><div id="mk-news-content"></div></section>
+    </section>
+
+    <section id="view-trading" class="view-section" aria-label="Trading desk" data-tabs="ideas:Trade ideas,sizer:Position size,journal:Journal,backtest:Honest backtest">
+      <div class="section-top-bar">
+        <div class="page-intro"><h2 class="page-title">Trading desk</h2>
+          <p style="color: var(--text-muted); margin: 0; font-size: 14px;">Model ideas from the macro bias, position sizing and your local trade journal. Nothing here is investment advice.</p></div>
+      </div>
+      <div data-tablist></div>
+      <section data-tab="ideas" class="panel" aria-label="Trade ideas"><div class="ta-panel-heading"><h3>Trade ideas</h3><span>Model output · not advice</span></div><div id="tr-ideas-content"></div></section>
+      <section data-tab="sizer" class="panel" aria-label="Position size"><div class="ta-panel-heading"><h3>Position size calculator</h3><span>XAUUSD and FX</span></div>
+        <form id="sz-form" class="jr-form" onsubmit="return false">
+          <label>Market <input id="sz-symbol" value="XAUUSD" maxlength="6"></label>
+          <label>Account (USD) <input id="sz-account" type="number" step="any" min="0"></label>
+          <label>Risk % <input id="sz-risk" type="number" step="0.05" min="0"></label>
+          <label>Entry <input id="sz-entry" type="number" step="any"></label>
+          <label>Stop <input id="sz-stop" type="number" step="any"></label>
+          <label>Quote per USD <input id="sz-quote" type="number" step="any" placeholder="crosses only"></label>
+        </form><div id="sz-result"></div>
+        <p class="mc-meta">XAUUSD lot = 100 oz; FX lot = 100,000 base units. USD-quoted pairs and USDxxx pairs convert automatically; crosses need the quote currency per USD.</p></section>
+      <section data-tab="journal" class="panel" aria-label="Trade journal"><div class="ta-panel-heading"><h3>Trade journal</h3><span>Local SQLite</span></div><div id="tr-journal-content"></div></section>
+      <section data-tab="backtest" class="panel" aria-label="Honest backtest"><div class="ta-panel-heading"><h3>Honest backtest</h3><span>ALFRED vintages</span></div><div id="tr-backtest-content"></div></section>
+    </section>
+
     <section id="view-fx" class="view-section" aria-label="FX strength and central banks" data-tabs="strength:Currency strength,pairs:Pair scores,cb:Central banks">
       <div class="section-top-bar">
         <div class="page-intro">
@@ -753,5 +796,9 @@
       }
     });
   </script>
+  <div id="cmdk" class="cmdk" hidden role="dialog" aria-modal="true" aria-label="Command bar">
+    <div class="cmdk-box"><input id="cmdk-input" type="text" placeholder="Jump to a view, tab or action…" autocomplete="off" aria-label="Command"><ul id="cmdk-list" role="listbox"></ul>
+      <p class="mc-meta">↑↓ to move · Enter to run · Esc to close</p></div>
+  </div>
 </body>
 </html>
