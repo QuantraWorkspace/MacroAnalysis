@@ -159,3 +159,12 @@ class FeedRunner(unittest.TestCase):
         for name, args in (('nope', []), ('news', ['--rm']), ('journal', ['; rm']), ('_comment', [])):
             with self.assertRaises(ValueError):
                 feed_runner.argv_for(name, args)
+
+
+class Levels(unittest.TestCase):
+    def test_mean_abs_move_and_fx(self):
+        r = rows('2026-01-01', [1.0, 1.1, 1.0, 1.1, 1.0, 1.1, 1.0, 1.1, 1.0, 1.1, 1.0, 1.1, 1.0, 1.1, 1.0])
+        self.assertAlmostEqual(cross_asset.mean_abs_move(r), 0.1, places=6)
+        out = cross_asset.build({}, [], {'USDJPY': 'down'}, fx={'EURUSD': r})
+        self.assertTrue(out['fx']['EURUSD']['available'])
+        self.assertEqual(out['fx']['USDJPY']['reason'], 'down')

@@ -108,3 +108,11 @@ NEWS_ASSET_RULES = {
 }
 NEWS_HIGH_IMPACT = r'rate decision|raises|cuts? (interest )?rates?|hike|monetary policy (statement|decision)|inflation|payrolls|emergency|intervention|recession|tariff'
 NEWS_MEDIUM_IMPACT = r'speech|testimony|minutes|remarks|gdp|pmi|retail sales|outlook|forecast'
+
+# Daily FX reference rates (Fed H.10 noon buying rates via FRED, published with a lag) for idea levels.
+# invert=True means FRED quotes USD per foreign unit inverse to the pair convention.
+FX_LEVEL_SERIES = {
+    'EURUSD': dict(series='DEXUSEU'), 'GBPUSD': dict(series='DEXUSUK'), 'AUDUSD': dict(series='DEXUSAL'),
+    'USDJPY': dict(series='DEXJPUS'), 'USDCAD': dict(series='DEXCAUS'), 'USDCHF': dict(series='DEXSZUS'),
+}
+RANGE_DAYS = 14               # mean absolute close-to-close move used as a volatility unit

@@ -4,7 +4,7 @@ import json
 import math
 import sys
 
-from config import CROSS_ASSETS, CROSS_ASSET_TTL_H, CROSS_CORR_DAYS, CROSS_LOOKBACK_DAYS, FRED_CSV_URL, FRED_SERIES_URL, XAUS_CHART_URL
+from config import FX_LEVEL_SERIES, RANGE_DAYS, CROSS_ASSETS, CROSS_ASSET_TTL_H, CROSS_CORR_DAYS, CROSS_LOOKBACK_DAYS, FRED_CSV_URL, FRED_SERIES_URL, XAUS_CHART_URL
 
 
 def value_on_or_before(rows, day):
@@ -44,7 +44,13 @@ def correlation(a, b, window=CROSS_CORR_DAYS):
     return round(sum((i - mx) * (j - my) for i, j in zip(x, y)) / (sx * sy), 3), len(days)
 
 
-def build(series, gold_rows, errors=None, today=None):
+def mean_abs_move(rows, days=RANGE_DAYS):
+    tail = rows[-(days + 1):]
+    moves = [abs(b[1] - a[1]) for a, b in zip(tail, tail[1:])]
+    return round(sum(moves) / len(moves), 6) if len(moves) >= days // 2 else None
+
+
+def build(series, gold_rows, errors=None, today=None, fx=None):
     """series: {asset id: rows}; pure."""
     errors = errors or {}
     gold_ret = returns(gold_rows) if gold_rows else {}
@@ -67,9 +73,16 @@ def build(series, gold_rows, errors=None, today=None):
                     'corrNote': 'monthly series; daily correlation not computed' if monthly else None})
     gold = dict(available=bool(gold_rows), date=gold_rows[-1][0] if gold_rows else None,
                 value=gold_rows[-1][1] if gold_rows else None, changes=changes(gold_rows) if gold_rows else {},
+                meanMove=mean_abs_move(gold_rows) if gold_rows else None,
                 reason=errors.get('gold'))
-    return dict(builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), corrDays=CROSS_CORR_DAYS,
-                gold=gold, assets=out)
+    fx_out = {}
+    for pair, spec in FX_LEVEL_SERIES.items():
+        r = (fx or {}).get(pair)
+        fx_out[pair] = dict(available=True, date=r[-1][0], value=r[-1][1], meanMove=mean_abs_move(r), series=spec['series'],
+                            url=FRED_SERIES_URL.format(spec['series'])) if r else dict(available=False, reason=errors.get(pair, 'No observations returned.'), series=spec['series'])
+    return dict(builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), corrDays=CROSS_CORR_DAYS, rangeDays=RANGE_DAYS,
+                gold=gold, assets=out, fx=fx_out,
+                fxNote='FX levels are Fed H.10 noon rates via FRED (published with about a week of lag); crosses are not covered.')
 
 
 def fetch_all():
@@ -82,13 +95,20 @@ def fetch_all():
             series[spec['id']] = [r for r in rows if r[0] >= (date.today() - timedelta(days=800)).isoformat()]
         except Exception as e:
             errors[spec['id']] = f'FRED {spec["series"]}: {e if isinstance(e, ValueError) else "download failed"}'
+    fx = {}
+    for pair, spec in FX_LEVEL_SERIES.items():
+        try:
+            rows, _ = with_cache(f'cross-{spec["series"]}', lambda s=spec: parse_fred_csv(_get(FRED_CSV_URL.format(s['series']))) or (_ for _ in ()).throw(ValueError('empty')))
+            fx[pair] = rows[-60:]
+        except Exception as e:
+            errors[pair] = f'FRED {spec["series"]}: {e if isinstance(e, ValueError) else "download failed"}'
     gold = []
     try:
         raw, _ = with_cache('cross-gold', lambda: json.loads(_get(XAUS_CHART_URL + 'symbol=xau&interval=1d&range=2y')))
         gold = [(datetime.fromtimestamp(p['t'], timezone.utc).date().isoformat(), float(p['c'])) for p in raw.get('points', []) if p.get('c') is not None]
     except Exception as e:
         errors['gold'] = f'XAUS gold daily: {e if isinstance(e, ValueError) else "download failed"}'
-    return build(series, gold, errors)
+    return build(series, gold, errors, fx=fx)
 
 
 if __name__ == '__main__':
