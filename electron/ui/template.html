@@ -339,16 +339,21 @@
     <!-- ====================================================================
          VIEW 2: EXOGENOUS FX MATRIX
          ==================================================================== -->
-    <section id="view-markets" class="view-section" aria-label="Markets and news" data-tabs="brief:Morning brief,cross:Cross-asset,surprise:Surprise index,news:Headlines">
+    <section id="view-markets" class="view-section" aria-label="Markets and news" data-tabs="brief:Morning brief,cross:Cross-asset,drivers:Gold drivers,cot:Positioning,liquidity:Liquidity & regime,heatmap:Risk calendar,surprise:Surprise index,releases:Release summaries,news:Headlines">
       <div class="section-top-bar">
         <div class="page-intro"><h2 class="page-title">Markets &amp; news</h2>
           <p class="page-subtitle">Cross-asset context, economic surprises, central bank and market headlines, and a daily brief. Free sources; gaps shown as unavailable.</p></div>
         <div class="panel-actions"><span id="mk-status" class="mc-meta"></span><button type="button" class="btn-secondary" id="mk-refresh">Refresh</button></div>
       </div>
       <div data-tablist></div>
-      <section data-tab="brief" class="panel" aria-label="Morning brief"><div class="ta-panel-heading"><h3>Morning brief</h3><span>Once per day</span></div><div id="mk-brief-content"></div></section>
+      <section data-tab="brief" class="panel" aria-label="Morning brief"><div class="ta-panel-heading"><h3>Morning brief</h3><span>Auto-built daily at 07:00 local</span></div><div id="mk-brief-content"></div></section>
       <section data-tab="cross" class="panel" aria-label="Cross-asset"><div class="ta-panel-heading"><h3>Cross-asset context</h3><span>FRED · XAUS</span></div><div id="mk-cross-content"></div></section>
       <section data-tab="surprise" class="panel" aria-label="Surprise index"><div class="ta-panel-heading"><h3>Economic surprise index</h3><span>Actual vs forecast</span></div><div id="mk-surprise-content"></div></section>
+      <section data-tab="drivers" class="panel" aria-label="Gold drivers"><div class="ta-panel-heading"><h3>Gold drivers and fair value</h3><span>FRED · XAUS</span></div><div id="mk-drivers-content"></div></section>
+      <section data-tab="cot" class="panel" aria-label="Positioning"><div class="ta-panel-heading"><h3>Speculator positioning</h3><span>CFTC COT · weekly</span></div><div id="mk-cot-content"></div></section>
+      <section data-tab="liquidity" class="panel" aria-label="Liquidity and regime"><div class="ta-panel-heading"><h3>Net liquidity and regime</h3><span>FRED H.4.1</span></div><div id="mk-liquidity-content"></div></section>
+      <section data-tab="heatmap" class="panel" aria-label="Risk calendar"><div class="ta-panel-heading"><h3>Risk calendar heatmap</h3><span>ForexFactory archive</span></div><div id="mk-heatmap-content"></div></section>
+      <section data-tab="releases" class="panel" aria-label="Release summaries"><div class="ta-panel-heading"><h3>Release summaries</h3><span>After each release</span></div><div id="mk-releases-content"></div></section>
       <section data-tab="news" class="panel" aria-label="Headlines"><div class="ta-panel-heading"><h3>Headlines</h3><span>Free RSS</span></div><div id="mk-news-content"></div></section>
     </section>
 

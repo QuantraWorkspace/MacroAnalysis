@@ -5,5 +5,11 @@
   "news":        {"script": "news.py", "flags": ["--refresh", "--ai"], "timeoutMs": 120000},
   "brief":       {"script": "morning_brief.py", "flags": ["--refresh"], "timeoutMs": 120000},
   "journal":     {"script": "journal.py", "commands": ["list", "add", "update", "close", "delete"], "timeoutMs": 20000},
-  "alfred":      {"script": "alfred.py", "series": true, "timeoutMs": 60000}
+  "alfred":      {"script": "alfred.py", "series": true, "timeoutMs": 60000},
+  "cot":          {"script": "cot.py", "flags": ["--refresh"], "timeoutMs": 60000},
+  "liquidity":    {"script": "liquidity.py", "flags": ["--refresh"], "timeoutMs": 180000},
+  "gold-drivers": {"script": "gold_drivers.py", "flags": ["--refresh"], "timeoutMs": 180000},
+  "why-gold":     {"script": "why_gold.py", "flags": [], "timeoutMs": 120000},
+  "heatmap":      {"script": "risk_heatmap.py", "flags": ["--refresh"], "timeoutMs": 60000},
+  "releases":     {"script": "event_summary.py", "flags": [], "timeoutMs": 180000}
 }

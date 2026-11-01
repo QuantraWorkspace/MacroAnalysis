@@ -2914,3 +2914,17 @@ body .view-section table td.fx-inputs > * { margin: 0 var(--sp-1) var(--sp-1) 0;
 .news-impact { text-transform: capitalize; font-size: var(--fs-label); font-weight: var(--fw-label); }
 #sz-form label { display: flex; flex-direction: column; }
 .panel > [id$="-content"] > button, .panel > [id$="-content"] > .btn-secondary { align-self: flex-start; }
+
+/* v11 analytics */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--card-gap); margin-bottom: var(--sp-4); }
+.stat-grid .fx-hero { margin-bottom: 0; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
+.stat-grid .fx-hero small { color: var(--text-muted); font-size: var(--fs-meta); }
+.spark { color: var(--kairos-sky); display: block; margin-top: var(--sp-2); }
+.section-subtitle { font-size: var(--fs-value); font-weight: 600; margin: var(--sp-5) 0 var(--sp-3); }
+.cite-list { margin: var(--sp-3) 0; padding-left: var(--sp-5); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.cite-list small { color: var(--text-muted); margin-left: var(--sp-1); }
+.heatmap td.heat-cell { text-align: center; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.heat-cell[data-heat="1"] { background: rgba(55, 170, 253, 0.08); }
+.heat-cell[data-heat="2"] { background: rgba(55, 170, 253, 0.2); }
+.heat-cell[data-heat="3"] { background: rgba(0, 89, 253, 0.45); color: var(--kairos-ice); }
+.heat-cb { color: var(--kairos-ice); font-weight: 700; }

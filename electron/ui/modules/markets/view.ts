@@ -7,6 +7,8 @@ import { computeGoldMonthlyBias } from '../gold/bias';
 import { computeMacroCalculations } from '../macro/calculations';
 import { allScores, loadFx } from '../fx/view';
 import { pairScores, rankPairs } from '../fx/pairs';
+import { renderAnalytics } from './analytics';
+import { SCHEDULE } from '../core/config';
 
 export const marketState = { cross: null, surprises: null, news: null, brief: null };
 const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
@@ -94,10 +96,12 @@ export async function renderMarkets(force = false) {
   await loadFx();
   const brief = await runFeed('brief', force ? ['--refresh'] : [], briefContext(), { cacheKey: 'brief' });
   set('mk-brief-content', briefHtml(brief.data, brief.note));
+  await renderAnalytics(force);
   set('mk-status', '');
 }
 
 export function initMarkets() {
+  scheduleMorningBrief();
   $('mk-refresh')?.addEventListener('click', () => void renderMarkets(true));
   document.addEventListener('click', async e => {
     if (e.target.closest?.('[data-news-ai]')) {
@@ -111,4 +115,24 @@ export function initMarkets() {
       set('mk-brief-content', briefHtml(r.data, r.note));
     }
   });
+}
+
+// In-app schedule: build the morning brief once per local day at/after SCHEDULE.morningBrief.
+export function dueForBrief(now = new Date(), last = null, at = SCHEDULE.morningBrief) {
+  const [h, m] = at.split(':').map(Number);
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return { due: last !== today && now.getHours() * 60 + now.getMinutes() >= h * 60 + m, today };
+}
+
+export function scheduleMorningBrief() {
+  const tick = async () => {
+    const { due, today } = dueForBrief(new Date(), localStorage.getItem(SCHEDULE.lastRunKey));
+    if (!due) return;
+    localStorage.setItem(SCHEDULE.lastRunKey, today);
+    const r = await runFeed('brief', [], briefContext(), { cacheKey: 'brief' });
+    set('mk-brief-content', briefHtml(r.data, r.note));
+    if (r.data && typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Morning brief ready', { body: (r.data.lines || [])[0] || r.data.date });
+  };
+  void tick();
+  return setInterval(tick, SCHEDULE.checkEveryMs);
 }

@@ -96,3 +96,71 @@ def test_news_error_reasons_are_specific():
     from urllib.error import HTTPError, URLError
     assert '429' in news.feed_error(HTTPError('u', 429, 'x', {}, None))
     assert 'blocked' in news.feed_error(URLError('refused'))
+
+
+# ---- S items -------------------------------------------------------------
+from datetime import datetime, timezone, timedelta, date
+
+
+def test_cot_build_percentile_and_flags():
+    import cot
+    from config import COT_MARKETS
+    code = COT_MARKETS['EUR']
+    rows = [{'cftc_contract_market_code': code, 'report_date_as_yyyy_mm_dd': (date(2025, 1, 7) + timedelta(weeks=i)).isoformat() + 'T00:00:00.000',
+             'noncomm_positions_long_all': str(1000 - i * 10), 'noncomm_positions_short_all': '500', 'open_interest_all': '10000',
+             'market_and_exchange_names': 'EURO FX - CME'} for i in range(40)]
+    out = cot.build(rows)
+    eur = next(m for m in out['markets'] if m['asset'] == 'EUR')
+    assert eur['available'] and eur['flag'] == 'crowded short' and eur['percentile'] <= 10 and eur['change1w'] == -10
+    other = next(m for m in out['markets'] if m['asset'] != 'EUR')
+    assert other['available'] is False and 'Fewer' in other['reason']
+
+
+def test_net_liquidity_units_and_change():
+    import liquidity
+    net = liquidity.net_liquidity([('2026-01-07', 7_000_000), ('2026-01-14', 7_100_000)], [('2026-01-06', 800_000)], [('2026-01-07', 100.0)])
+    assert net == [('2026-01-07', 6100.0), ('2026-01-14', 6200.0)]
+    assert liquidity.change(net, 7) == 100.0
+
+
+def test_gold_fair_value_fit():
+    import gold_drivers
+    days = [(date(2025, 1, 1) + timedelta(days=i)).isoformat() for i in range(120)]
+    real = [(d, 2.0 + i * 0.01) for i, d in enumerate(days)]
+    gold = [(d, 3000 - 100 * r) for d, r in real]
+    gold[-1] = (gold[-1][0], gold[-1][1] + 50)
+    fv = gold_drivers.fair_value(gold, real)
+    assert fv['available'] and fv['slope'] < 0 and fv['gap'] > 0 and fv['r2'] > 0.9
+    assert gold_drivers.fair_value(gold[:10], real)['available'] is False
+
+
+def test_heatmap_grid_and_cb_detection():
+    import risk_heatmap
+    wk = {'week': '2026-11-01', 'updatedAt': 'x', 'events': {
+        'a': {'currency': 'GBP', 'date': '2026-11-05T12:00:00+00:00', 'impact': 'High', 'title': 'Official Bank Rate'},
+        'b': {'currency': 'USD', 'date': '2026-11-03T15:00:00+00:00', 'impact': 'Medium', 'title': 'JOLTS'},
+        'c': {'currency': 'USD', 'date': '2026-11-03T16:00:00+00:00', 'impact': 'Holiday', 'title': 'Bank holiday'}}}
+    out = risk_heatmap.build(wk)
+    assert out['grid']['GBP']['2026-11-05']['cb'] == 'Official Bank Rate' and out['grid']['GBP']['2026-11-05']['score'] == 3
+    assert out['grid']['USD']['2026-11-03']['count'] == 1 and out['grid']['USD']['2026-11-03']['score'] == 2
+
+
+def test_gold_reaction_and_rule_line():
+    import event_summary
+    t0 = datetime(2026, 10, 30, 12, 30, tzinfo=timezone.utc)
+    candles = [{'time': (datetime(2026, 10, 30, 10, tzinfo=timezone.utc) + timedelta(hours=h)).isoformat(), 'close': c} for h, c in enumerate([100, 101, 102, 99])]
+    assert event_summary.gold_reaction(candles, t0) == round((99 / 101 - 1) * 100, 3)
+    f = dict(currency='USD', title='CPI', actual='0.4%', consensus='0.3%', z=1.2, goldReaction=-0.5)
+    assert 'beat' in event_summary.rule_line(f) and '-0.50%' in event_summary.rule_line(f)
+    assert 'no comparable' in event_summary.rule_line({**f, 'z': None})
+
+
+def test_why_gold_citations_numbered():
+    import why_gold
+    decomp = dict(available=True, date='2026-10-23', goldMove=-1.3, unexplained=-1.2, r2=0.3,
+                  drivers=[dict(name='10y real yield', change=0.02, unit='pp', contribution=-0.1, beta=-0.3, url='u')])
+    cites = why_gold.inputs(decomp, [dict(title='Gold slides', source='Reuters', published='2026-10-23T10:00', link='l')], [], '2026-10-23')
+    assert [c['n'] for c in cites] == [1, 2, 3] and cites[2]['kind'] == 'headline'
+    txt = why_gold.rule_text(decomp, cites)
+    assert '[1]' in txt and 'unexplained' in txt
+    assert 'unavailable' in why_gold.rule_text({'available': False}, [])

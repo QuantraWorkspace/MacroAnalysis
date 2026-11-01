@@ -92,7 +92,7 @@ NEWS_FEEDS = [
     dict(id='fxstreet', name='FXStreet', url='https://www.fxstreet.com/rss/news', browser=True),
     dict(id='investing', name='Investing.com', url='https://www.investing.com/rss/news_1.rss'),
     dict(id='financialjuice', name='FinancialJuice', url='https://www.financialjuice.com/feed.ashx?xy=rss', browser=True),
-    dict(id='reuters', name='Reuters (Google News)', url='https://news.google.com/rss/search?q=site:reuters.com+(forex+OR+gold+OR+%22central+bank%22)+when:2d&hl=en-US&gl=US&ceid=US:en'),
+    dict(id='reuters', name='Reuters (Google News)', url='https://news.google.com/rss/search?q=site:reuters.com+(intitle:gold+OR+intitle:Fed+OR+intitle:ECB+OR+intitle:dollar+OR+intitle:inflation+OR+intitle:yields+OR+intitle:%22central+bank%22)+when:3d&hl=en-US&gl=US&ceid=US:en'),
 ]
 # Checked 2026-11-01 and left out: Kitco /news/rss now redirects to an HTML page (no RSS).
 NEWS_UNAVAILABLE = [dict(id='kitco', name='Kitco', url='https://www.kitco.com/news', reason='Kitco retired its RSS feed; /news/rss redirects to an HTML page.')]
@@ -150,3 +150,35 @@ FF_CURRENCIES = ('USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'CNY')
 SURPRISE_HALF_LIFE_DAYS = 30
 SURPRISE_IMPACT_WEIGHTS = {'High': 1.0, 'Medium': 0.6, 'Low': 0.3}
 FF_BACKFILL_WEEKS = 26   # past weeks fetched once by 'ff_archive.py --backfill' (one polite request per week)
+
+# ---- v11 analytics ----
+COT_URL = 'https://publicreporting.cftc.gov/resource/6dca-aqww.json'   # CFTC legacy futures-only (Socrata, no key)
+COT_SOURCE_URL = 'https://publicreporting.cftc.gov/stories/s/r4w3-av2u'
+COT_MARKETS = {'XAU': '088691', 'EUR': '099741', 'GBP': '096742', 'JPY': '097741', 'CHF': '092741',
+               'CAD': '090741', 'AUD': '232741', 'NZD': '112741'}
+COT_LOOKBACK_YEARS = 3
+COT_EXTREME_HIGH, COT_EXTREME_LOW = 90, 10   # percentile flags
+COT_TTL_H = 12
+
+LIQUIDITY_SERIES = dict(assets='WALCL', tga='WTREGEN', rrp='RRPONTSYD')   # $m, $m, $bn
+LIQUIDITY_TTL_H = 12
+REGIME_VIX_RISK_OFF = 20.0     # VIX above this = risk-off leg
+
+GOLD_FV_WINDOW_DAYS = 730      # rolling fit window for gold vs 10y TIPS real yield
+GOLD_DECOMP_WINDOW_DAYS = 250  # rolling regression window (trading days) for daily driver betas
+GOLD_DRIVERS = [dict(id='real10', series='DFII10', name='10y real yield', kind='diff'),
+                dict(id='dollar', series='DTWEXBGS', name='Broad USD', kind='pct'),
+                dict(id='vix', series='VIXCLS', name='VIX', kind='diff')]
+GOLD_FLOWS_UNAVAILABLE = 'GLD holdings CSV was withdrawn (the archive URL now redirects to a PDF bar list); ETF flows are not in the model.'
+GOLD_DRIVERS_TTL_H = 6
+
+SUMMARY_DIR = LOCAL_DIR / 'summaries'
+SUMMARY_LOOKBACK_H = 168      # releases summarised after publication (a week, so weekends still show the latest)
+SUMMARY_MAX_ITEMS = 10
+SUMMARY_IMPACTS = ('High', 'Medium')
+WHY_GOLD_DIR = LOCAL_DIR / 'why_gold'
+WHY_GOLD_NEWS_H = 36
+HEATMAP_CURRENCIES = ('USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD')
+HEATMAP_IMPACT_SCORE = {'High': 3, 'Medium': 2, 'Low': 1}
+# Rate decisions recognised in the ForexFactory schedule (covers banks without a machine-readable calendar: RBA, BoC, RBNZ).
+CB_DECISION_TITLES = r'cash rate|overnight rate|official cash rate|federal funds rate|main refinancing rate|official bank rate|policy rate|monetary policy statement|rate statement'
