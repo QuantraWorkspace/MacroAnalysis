@@ -320,29 +320,39 @@ def extract_gold_direction(text, blocks):
     return 'Neutral'
 
 
+_VALUE_TOKEN = re.compile(r"^([+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|[KkMmBbTt])?)(?=\s|$|[.,;(])")
+
+
+def _labelled(blocks, text, block_pattern, text_pattern):
+    """First 'Label: value' match in paragraph blocks, else in free text; value stripped of markup."""
+    for b in (blocks or []):
+        if b.get('kind') == 'paragraph':
+            m = re.search(block_pattern, b.get('text', ''), re.I)
+            if m:
+                return m.group(1).strip(" *`\"'\t")
+    if text:
+        m = re.search(text_pattern, text, re.I)
+        if m:
+            return m.group(1).strip(" *`\"'\t")
+    return None
+
+
 def extract_actual_value(text, blocks):
     if not text and not blocks:
         return None
-    for b in (blocks or []):
-        if b.get('kind') == 'paragraph':
-            t = b.get('text', '')
-            m = re.search(r'\*?\*?Official Actual Value\*?\*?\s*:\s*([^\n*]+)', t, re.I)
-            if m:
-                val = m.group(1).strip(" *`\"'\t")
-                token = re.search(r"^([+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|[KkMmBbTt])?)(?=\s|$|[.,;(])", val)
-                return token.group(1).strip() if token else None
-    if text:
-        m = re.search(r'(?:Official Actual Value|Actual Released Value|Actual Value|Actual Result)\s*:\s*([^\n*]+)', text, re.I)
-        if m:
-            val = m.group(1).strip(" *`\"'\t")
-            token = re.search(r"^([+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|[KkMmBbTt])?)(?=\s|$|[.,;(])", val)
-            return token.group(1).strip() if token else None
-    return None
+    val = _labelled(blocks, text, r'\*?\*?Official Actual Value\*?\*?\s*:\s*([^\n*]+)',
+                    r'(?:Official Actual Value|Actual Released Value|Actual Value|Actual Result)\s*:\s*([^\n*]+)')
+    if val is None:
+        return None
+    token = _VALUE_TOKEN.search(val)
+    return token.group(1).strip() if token else None
 
 
 def extract_prediction_outcome(text, blocks):
     if not text and not blocks:
         return None
+    val = _labelled(blocks, text, r'\*?\*?Prediction Outcome\*?\*?\s*:\s*([^\n*]+)', r'(?:Prediction Outcome|Outcome)\s*:\s*([^\n*]+)')
+    return val[:100] if val is not None else None
     for b in (blocks or []):
         if b.get('kind') == 'paragraph':
             t = b.get('text', '')

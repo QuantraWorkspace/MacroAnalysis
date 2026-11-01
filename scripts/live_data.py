@@ -13,6 +13,7 @@ import math
 
 from build_dashboard import ROOT, OUT, build_archive, render
 from config import FRED_CSV_URL, TIMEOUT_FRED
+from dates import shift_ym
 
 FRED = {
     'sentiment': ('UMCSENT', 'level'), 'permits': ('PERMIT', 'level'),
@@ -44,9 +45,8 @@ SUPPLEMENTAL = {
 }
 
 def shift_month(d, n):
-    dt = date.fromisoformat(d)
-    index = dt.year * 12 + dt.month - 1 + n
-    return date(index // 12, index % 12 + 1, 1).isoformat()
+    date.fromisoformat(d)  # validate as before
+    return shift_ym(d, n) + '-01'
 
 def stamp():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')

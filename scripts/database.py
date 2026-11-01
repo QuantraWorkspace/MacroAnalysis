@@ -205,7 +205,7 @@ def upsert_calendar_events(events, fetched_at=None, db_path=None):
 
 def get_calendar_events(db_path=None):
     with get_connection(db_path) as conn:
-        rows = conn.execute("SELECT * FROM calendar_events ORDER BY date ASC").fetchall()
+        rows = conn.execute("SELECT id, date, date_et, time_known, country, currency, title, impact, consensus, previous, actual, source_url, fetched_at, updated_at FROM calendar_events ORDER BY date ASC").fetchall()
         events = []
         for r in rows:
             events.append({

@@ -9,6 +9,7 @@ import math
 
 DRIVERS = ('tips', 'usd', 'fedfunds', 'treasury', 'cpi', 'core_cpi', 'm2')
 from config import ROOT
+from dates import shift_ym
 import json
 
 # Weights, anchors, thresholds and boosts are shared with the renderer (gold/bias.ts).
@@ -36,9 +37,7 @@ def calendar_month(today=None):
 
 def shift_month(month, delta):
     """Shift YYYY-MM by delta months."""
-    year, mon = int(month[:4]), int(month[5:7])
-    index = year * 12 + mon - 1 + delta
-    return f'{index // 12:04d}-{(index % 12) + 1:02d}'
+    return shift_ym(month, delta)
 
 
 def vintage_cutoff(month):

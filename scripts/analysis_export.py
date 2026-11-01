@@ -1,4 +1,5 @@
 """Portable Excel/PDF reports from saved event research. Never generates research."""
+from config import EXPORT_COLORS
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
@@ -155,10 +156,11 @@ def workbook_bytes(data):
     for column, width in zip('ABCDEF', widths):
         sheet.column_dimensions[column].width = width
     row = 1
-    navy, blue, muted = '172B4D', '315FBD', '606B79'
-    tone = {'correct': '237957', 'incorrect': 'BA4654', 'unclear': muted}[data['outcomeTone']]
+    C = EXPORT_COLORS
+    navy, blue, muted = C['navy'], C['blue'], C['muted']
+    tone = {'correct': C['correct'], 'incorrect': C['incorrect'], 'unclear': muted}[data['outcomeTone']]
 
-    def cell(at, value, *, bold=False, color='343B47', size=11):
+    def cell(at, value, *, bold=False, color=C['body'], size=11):
         item = sheet[at]
         item.value = text(value)
         item.data_type = 's'  # External prose beginning with '=' must remain text.
@@ -166,7 +168,7 @@ def workbook_bytes(data):
         item.alignment = Alignment(vertical='top', wrap_text=True)
         return item
 
-    def full(value, *, fill=None, bold=False, color='343B47', size=11, height=None):
+    def full(value, *, fill=None, bold=False, color=C['body'], size=11, height=None):
         nonlocal row
         for chunk in _chunks(value, width=max(40, math.floor(110 * 11 / size))):
             sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=6)
@@ -179,9 +181,9 @@ def workbook_bytes(data):
     def heading(value):
         nonlocal row
         row += 1
-        full(value, fill='E8EDF5', bold=True, color=navy, size=12, height=28)
+        full(value, fill=C['heading_fill'], bold=True, color=navy, size=12, height=28)
 
-    full('KAIROS  /  ECONOMIC EVENT ANALYSIS', fill=navy, bold=True, color='FFFFFF', size=12, height=30)
+    full('KAIROS  /  ECONOMIC EVENT ANALYSIS', fill=navy, bold=True, color=C['white'], size=12, height=30)
     full(data['title'], bold=True, color=navy, size=18, height=40)
     full('Exported ' + displayed_time(data['exportedAt'].isoformat()), color=muted, size=10, height=24)
     heading('Release and forecast')
@@ -190,7 +192,7 @@ def workbook_bytes(data):
             sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=2)
             sheet.merge_cells(start_row=row, start_column=3, end_row=row, end_column=6)
             cell(f'A{row}', label if index == 0 else '', bold=True, color=muted, size=10)
-            cell(f'C{row}', chunk, color=tone if label == 'Prediction outcome' else '343B47', bold=label == 'Prediction outcome')
+            cell(f'C{row}', chunk, color=tone if label == 'Prediction outcome' else C['body'], bold=label == 'Prediction outcome')
             sheet.row_dimensions[row].height = max(25, (chunk.count('\n') + 1) * 15 + 9)
             row += 1
     heading('Evidence status')
@@ -251,16 +253,18 @@ def pdf_bytes(data):
                 pdfmetrics.registerFont(TTFont(name, str(font_dir / filename)))
             pdfmetrics.registerFontFamily('QuantraSans', normal='QuantraSans', bold='QuantraSansBold',
                                           italic='QuantraSansItalic', boldItalic='QuantraSansBoldItalic')
-    navy, muted = colors.HexColor('#172B4D'), colors.HexColor('#606B79')
-    tone = colors.HexColor({'correct': '#237957', 'incorrect': '#BA4654', 'unclear': '#606B79'}[data['outcomeTone']])
+    C = EXPORT_COLORS
+    hexc = lambda k: colors.HexColor('#' + C[k])
+    navy, muted = hexc('navy'), hexc('muted')
+    tone = hexc({'correct': 'correct', 'incorrect': 'incorrect', 'unclear': 'muted'}[data['outcomeTone']])
     styles = {
         'brand': ParagraphStyle('brand', fontName='QuantraSansBold', fontSize=9, textColor=muted, spaceAfter=10),
         'title': ParagraphStyle('title', fontName='QuantraSansBold', fontSize=21, leading=27, textColor=navy, spaceAfter=9),
         'small': ParagraphStyle('small', fontName='QuantraSans', fontSize=8.5, leading=12, textColor=muted, spaceAfter=8),
         'heading': ParagraphStyle('heading', fontName='QuantraSansBold', fontSize=12, leading=17, textColor=navy, spaceBefore=15, spaceAfter=7, keepWithNext=True),
-        'body': ParagraphStyle('body', fontName='QuantraSans', fontSize=10, leading=15, textColor=colors.HexColor('#343B47'), spaceAfter=9, splitLongWords=True),
+        'body': ParagraphStyle('body', fontName='QuantraSans', fontSize=10, leading=15, textColor=hexc('body'), spaceAfter=9, splitLongWords=True),
         'label': ParagraphStyle('label', fontName='QuantraSansBold', fontSize=8.5, leading=13, textColor=muted),
-        'value': ParagraphStyle('value', fontName='QuantraSans', fontSize=9, leading=13, textColor=colors.HexColor('#343B47')),
+        'value': ParagraphStyle('value', fontName='QuantraSans', fontSize=9, leading=13, textColor=hexc('body')),
         'outcome': ParagraphStyle('outcome', fontName='QuantraSansBold', fontSize=9, leading=13, textColor=tone),
     }
 
@@ -281,8 +285,8 @@ def pdf_bytes(data):
                             paragraph(chunk, 'outcome' if label == 'Prediction outcome' else 'value')])
     table = Table(metrics, colWidths=[124, A4[0] - 210], hAlign='LEFT')
     table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'),
-                               ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#F0F3F8')),
-                               ('LINEBELOW', (0, 0), (-1, -1), 0.4, colors.HexColor('#E1E6EE')),
+                               ('BACKGROUND', (0, 0), (0, -1), hexc('label_fill')),
+                               ('LINEBELOW', (0, 0), (-1, -1), 0.4, hexc('rule')),
                                ('LEFTPADDING', (0, 0), (-1, -1), 9), ('RIGHTPADDING', (0, 0), (-1, -1), 9),
                                ('TOPPADDING', (0, 0), (-1, -1), 6), ('BOTTOMPADDING', (0, 0), (-1, -1), 6)]))
     story.extend([table, Spacer(1, 12), paragraph(data['warning'], 'small')])
@@ -299,7 +303,7 @@ def pdf_bytes(data):
 
     def footer(canvas, document):
         canvas.saveState()
-        canvas.setStrokeColor(colors.HexColor('#DCE2EC'))
+        canvas.setStrokeColor(colors.HexColor('#' + EXPORT_COLORS['footer_rule']))
         canvas.line(43, 31, A4[0] - 43, 31)
         canvas.setFont('QuantraSans', 8)
         canvas.setFillColor(muted)

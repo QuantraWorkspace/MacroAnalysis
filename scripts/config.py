@@ -116,3 +116,7 @@ FX_LEVEL_SERIES = {
     'USDJPY': dict(series='DEXJPUS'), 'USDCAD': dict(series='DEXCAUS'), 'USDCHF': dict(series='DEXSZUS'),
 }
 RANGE_DAYS = 14               # mean absolute close-to-close move used as a volatility unit
+
+# Export palette for Excel/PDF analysis reports (hex without '#').
+EXPORT_COLORS = dict(navy='172B4D', blue='315FBD', muted='606B79', body='343B47', correct='237957', incorrect='BA4654',
+                     heading_fill='E8EDF5', white='FFFFFF', label_fill='F0F3F8', rule='E1E6EE', footer_rule='DCE2EC')
