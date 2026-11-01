@@ -23,6 +23,7 @@
     "dotenv": "^18.0.9",
     "electron": "^44.4.5",
     "electron-builder": "^26.18.0",
+    "electron-builder-squirrel-windows": "^26.18.0",
     "esbuild": "0.28.2",
     "typescript": "^7.0.2"
   },
