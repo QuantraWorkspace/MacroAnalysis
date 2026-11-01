@@ -62,6 +62,12 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         if path in ('/','/index.html'):
             return self.reply((OUT/'index.html').read_bytes(),mime='text/html; charset=utf-8')
+        if path.startswith('/vendor/'):
+            vendor=(OUT/'vendor').resolve(); f=(OUT/path.lstrip('/')).resolve()
+            if f.is_file() and vendor in f.parents:
+                mime={'.css':'text/css','.js':'text/javascript'}.get(f.suffix,'application/octet-stream')
+                return self.reply(f.read_bytes(),mime=mime)
+            return self.reply({'error':'Not found'},404)
         if path=='/api/workspace':
             from workspace import read
             try: return self.reply(read())

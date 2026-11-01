@@ -787,6 +787,10 @@
 
   <!-- Injected Data & Scripts -->
   <script>const DATA = /*__DATA__*/;</script>
+  <div id="cmdk" class="cmdk" hidden role="dialog" aria-modal="true" aria-label="Command bar">
+    <div class="cmdk-box"><input id="cmdk-input" type="text" placeholder="Jump to a view, tab or action…" autocomplete="off" aria-label="Command"><ul id="cmdk-list" role="listbox"></ul>
+      <p class="mc-meta">↑↓ to move · Enter to run · Esc to close</p></div>
+  </div>
   <script>/*__SCRIPT__*/</script>
   <script async src="https://unpkg.com/lucide@latest" onload="try{lucide.createIcons()}catch(e){}"></script>
   <script>
@@ -796,9 +800,5 @@
       }
     });
   </script>
-  <div id="cmdk" class="cmdk" hidden role="dialog" aria-modal="true" aria-label="Command bar">
-    <div class="cmdk-box"><input id="cmdk-input" type="text" placeholder="Jump to a view, tab or action…" autocomplete="off" aria-label="Command"><ul id="cmdk-list" role="listbox"></ul>
-      <p class="mc-meta">↑↓ to move · Enter to run · Esc to close</p></div>
-  </div>
 </body>
 </html>
