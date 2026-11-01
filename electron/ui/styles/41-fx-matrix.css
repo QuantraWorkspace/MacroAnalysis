@@ -1,0 +1,74 @@
+/* --------------------------------------------------------------------------
+   VIEW 2: EXOGENOUS FX MATRIX
+   -------------------------------------------------------------------------- */
+
+.exo-scenario-bar {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.exo-scenario-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.exo-scenario-title {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text-highlight);
+}
+
+.exo-scenario-sub {
+  font-size: var(--fs-body);
+  color: var(--text-muted);
+}
+
+.exo-scenario-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.exo-scenario-controls .slider-group {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.exo-scenario-controls label {
+  font-size: var(--fs-body);
+  color: var(--text-muted);
+}
+
+.exo-scenario-controls input[type="range"] {
+  width: 120px;
+}
+
+.exo-scenario-controls #exo-spread-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent-cyan);
+  min-width: 52px;
+  font-size: var(--fs-body);
+}
+
+.exo-scenario-controls .btn-secondary {
+  font-size: var(--fs-body);
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.exo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-5);
+}
+

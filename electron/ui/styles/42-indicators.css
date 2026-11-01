@@ -1,0 +1,275 @@
+/* --------------------------------------------------------------------------
+   VIEW 4: INDICATOR MONITOR & OBSERVATORY
+   -------------------------------------------------------------------------- */
+.forecast-section {
+  background: var(--bg-card);
+  backdrop-filter: none;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  margin-bottom: var(--sp-5);
+  box-shadow: var(--shadow-md);
+}
+
+.forecast-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.observatory-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.filters-strip {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.filter-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-highlight);
+}
+
+.filter-btn.active {
+  background: var(--accent-cyan-bg);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.filter-select {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-1) var(--sp-6) var(--sp-1) var(--sp-3);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-highlight);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238899a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px;
+  outline: none;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.filter-select:hover {
+  background-color: var(--bg-card-hover);
+  border-color: var(--border-light);
+}
+
+.filter-select:focus {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 2px var(--accent-cyan-bg);
+}
+
+.filter-select option {
+  background: var(--bg-surface);
+  color: var(--text-main);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.workspace-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) 420px;
+  gap: var(--sp-5);
+  align-items: start;
+}
+
+.indicators-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.indicators-table th {
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-inset);
+  text-align: left;
+}
+
+.indicators-table th:last-child {
+  text-align: right;
+}
+
+.indicators-table td {
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.indicator-row {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.indicator-row:hover {
+  background: var(--bg-card-hover);
+}
+
+.indicator-row.selected {
+  background: var(--accent-cyan-bg);
+  border-left: 3px solid var(--accent-cyan);
+}
+
+.indicator-name-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: var(--fs-value);
+  font-weight: 700;
+  color: var(--text-highlight);
+  text-align: left;
+}
+
+.indicator-row.selected .indicator-name-btn {
+  color: var(--accent-cyan);
+}
+
+.date-sub, .value-sub {
+  font-size: var(--fs-body);
+  color: var(--text-muted);
+  display: block;
+  margin-top: 2px;
+}
+
+.value-main {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: var(--fs-value);
+  color: var(--text-highlight);
+}
+
+.sparkline-svg {
+  width: 90px;
+  height: 26px;
+  display: block;
+}
+
+.rank-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.rank-track-bar {
+  width: 48px;
+  height: 5px;
+  background: var(--overlay-3);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.rank-track-fill {
+  height: 100%;
+  background: var(--accent-cyan);
+  border-radius: var(--radius-xs);
+}
+
+/* Detail Panel Sidebar */
+.detail-panel {
+  background: var(--bg-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  position: sticky;
+  top: 56px;
+  box-shadow: var(--shadow-md);
+}
+
+.detail-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sp-2);
+}
+
+.detail-title {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-title);
+  font-weight: 800;
+  color: var(--text-highlight);
+}
+
+.detail-number-strip {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.detail-val-large {
+  font-size: var(--fs-display);
+  font-weight: 800;
+  font-family: var(--font-mono);
+  letter-spacing: -1px;
+  color: var(--text-highlight);
+}
+
+.detail-chart-box {
+  width: 100%;
+  height: 220px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin: var(--sp-3) 0 var(--sp-2);
+  position: relative;
+  overflow: hidden;
+}
+
+.detail-chart-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.detail-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--border);
+  margin-top: var(--sp-3);
+}
+
+.detail-stat-val {
+  font-family: var(--font-mono);
+  font-size: var(--fs-title);
+  font-weight: 800;
+  margin-top: var(--sp-1);
+  color: var(--text-highlight);
+}
+

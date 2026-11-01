@@ -5,7 +5,22 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'electron', 'ui', 'dist', 'renderer.js');
 
+// Stylesheet: authored as ordered partials in electron/ui/styles/ (NN-name.css), joined byte-for-byte into
+// electron/ui/style.css, which build_dashboard.py and the UI harness inline into the page.
+function buildStyles() {
+  const dir = path.join(root, 'electron', 'ui', 'styles');
+  const parts = fs.readdirSync(dir).filter(f => f.endsWith('.css')).sort();
+  if (!parts.length) throw new Error('No stylesheet partials found in electron/ui/styles.');
+  const css = parts.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
+  const out = path.join(root, 'electron', 'ui', 'style.css');
+  const temporary = `${out}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, css);
+  fs.renameSync(temporary, out);
+  console.log(`Built styles: electron/ui/style.css from ${parts.length} partials`);
+}
+
 async function main() {
+  buildStyles();
   let esbuild;
   try {
     esbuild = require('esbuild');

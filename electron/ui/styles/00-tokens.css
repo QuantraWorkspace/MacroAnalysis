@@ -1,0 +1,197 @@
+@font-face { font-family: "Inter Variable"; src: url("./vendor/fonts/inter-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+/* ==========================================================================
+   QUANTRA MACRO TRADING TERMINAL & OBSERVATORY - PRO DESIGN SYSTEM
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   THEME TOKENS: INSTITUTIONAL DARK (DEFAULT) & EXECUTIVE LIGHT
+   -------------------------------------------------------------------------- */
+:root, [data-theme="dark"] {
+
+  /* Design tokens: type scale, spacing scale, component metrics. Use these, never raw px. */
+  --fs-label: 11px;  --fw-label: 600; --ls-label: .02em;   /* field labels, table headers, tags */
+  --fs-meta: 12px;   --fw-meta: 500;                       /* timestamps, sources, footnotes */
+  --fs-body: 13px;   --fw-body: 400;                       /* running text, table cells */
+  --fs-value: 15px;  --fw-value: 600;                      /* inline values, section titles */
+  --fs-title: 18px;  --fw-title: 650;                      /* card hero values, sub-page titles */
+  --fs-page: 24px;   --fw-page: 700;                       /* page title */
+  --fs-display: 32px;                                      /* single headline numbers */
+  --lh-tight: 1.2; --lh-snug: 1.35; --lh-body: 1.5;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --card-pad: var(--sp-4); --card-gap: var(--sp-4); --section-gap: var(--sp-5);
+  --cell-pad-y: var(--sp-2); --cell-pad-x: var(--sp-3); --row-h: 40px;
+  --radius-card: var(--radius-xl); --radius-control: var(--radius-md); --radius-tag: var(--radius-full);
+  /* Kairos brand palette, sampled from assets/kairos-logo.png */
+  --kairos-navy: #010318;      /* logo background */
+  --kairos-deep: #013DD1;      /* deep end of the arrow gradient */
+  --kairos-blue: #0059FD;      /* primary electric blue */
+  --kairos-sky: #37AAFD;       /* light blue accent */
+  --kairos-ice: #F2F9FF;       /* near-white highlight */
+
+  color-scheme: dark;
+  --bg: #05070F;
+  --bg-gradient: none;
+  --bg-surface: #080C19;
+  --bg-card: #0D1324;
+  --bg-card-hover: #121A31;
+  --bg-card-solid: #0D1324;
+  --bg-inset: #070A16;
+  --bg-overlay: rgba(3, 5, 12, 0.78);
+
+  --border: #1C2742;
+  --border-subtle: #141C33;
+  --border-hover: #2A3B66;
+  --border-focus: #4D9BFF;
+  --border-card: #1A2440;
+  --border-light: #2A3B66;
+
+  --text-main: #E4EBF7;
+  --text-secondary: #B4C1D8;
+  --text-muted: #8696B2;
+  --text-highlight: #FFFFFF;
+
+  --bullish: #2FD4A7;
+  --bullish-bg: rgba(47, 212, 167, 0.12);
+  --bullish-border: rgba(47, 212, 167, 0.32);
+  --bullish-glow: rgba(47, 212, 167, 0.2);
+
+  --bearish: #FF7B72;
+  --bearish-bg: rgba(255, 123, 114, 0.12);
+  --bearish-border: rgba(255, 123, 114, 0.34);
+  --bearish-glow: rgba(255, 123, 114, 0.2);
+
+  --neutral: #F2C14E;
+  --neutral-bg: rgba(242, 193, 78, 0.12);
+  --neutral-border: rgba(242, 193, 78, 0.32);
+
+  --accent-cyan: #4D9BFF;
+  --accent-cyan-bg: rgba(77, 155, 255, 0.12);
+  --accent-cyan-border: rgba(77, 155, 255, 0.36);
+  --accent-cyan-glow: transparent;
+
+  --accent-purple: #A9B6CC;
+  --accent-purple-bg: rgba(162, 169, 181, 0.08);
+  --accent-purple-border: rgba(162, 169, 181, 0.18);
+  --accent-purple-glow: transparent;
+
+  --accent-blue: #2F6BFF;
+  --on-accent: #FFFFFF; /* text on a filled accent button */
+
+  --chart-grid: rgba(134, 150, 178, 0.10);
+  --chart-crosshair: rgba(134, 150, 178, 0.35);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 32px -4px rgba(0, 0, 0, 0.5), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --shadow-glow: none;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 999px;
+  --bg-hover: var(--bg-card-hover);
+  --transition-fast: 120ms ease;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* v18 identity tokens */
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-num: "Inter Variable", "Inter", -apple-system, sans-serif;
+  --app-glow: radial-gradient(1200px 600px at 12% -10%, rgba(47, 107, 255, 0.20), transparent 60%), radial-gradient(900px 500px at 110% 10%, rgba(77, 155, 255, 0.10), transparent 60%), radial-gradient(800px 600px at 50% 120%, rgba(1, 61, 209, 0.12), transparent 60%);
+  --glass-bg: linear-gradient(180deg, rgba(20, 30, 58, 0.72), rgba(12, 18, 36, 0.66));
+  --glass-border: rgba(110, 160, 255, 0.16);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --glow-accent: 0 0 0 1px rgba(77, 155, 255, 0.35), 0 8px 32px -6px rgba(47, 107, 255, 0.45);
+  --brand-gradient: linear-gradient(135deg, #2F6BFF 0%, #4D9BFF 55%, #7FD0FF 100%);
+  --hero-long: radial-gradient(600px 300px at 0% 0%, rgba(47, 212, 167, 0.28), transparent 70%);
+  --hero-cash: radial-gradient(600px 300px at 0% 0%, rgba(242, 193, 78, 0.24), transparent 70%);
+  --hero-na: radial-gradient(600px 300px at 0% 0%, rgba(134, 150, 178, 0.18), transparent 70%);
+  --fs-hero: 64px; --fs-kpi: 26px; --fs-h1: 30px;
+  --sidebar-w: 248px; --sidebar-w-collapsed: 76px;
+  /* v17 redesign tokens */
+  --accent: var(--accent-blue); --accent-text: var(--accent-cyan); --accent-tint-1: rgba(77, 155, 255, 0.06); --accent-tint-2: rgba(77, 155, 255, 0.12); --accent-tint-3: rgba(77, 155, 255, 0.24); --accent-strong: rgba(47, 107, 255, 0.45);
+  --overlay-1: rgba(180, 193, 216, 0.03); --overlay-2: rgba(180, 193, 216, 0.06); --overlay-3: rgba(180, 193, 216, 0.10); --overlay-4: rgba(180, 193, 216, 0.16); --overlay-5: rgba(180, 193, 216, 0.30);
+  --scrim: rgba(0, 0, 0, 0.5); --shadow-pop: 0 18px 48px -6px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.3);
+  --fs-micro: 10px; --sp-0: 2px; --radius-bar: 5px;
+  --dur-fast: 120ms; --dur-med: 200ms; --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font-num: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; --num-features: "tnum" 1, "lnum" 1, "zero" 1;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #EEF2F8;
+  --bg-gradient: none;
+  --bg-surface: #F6F8FC;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #EEF4FF;
+  --bg-card-solid: #ffffff;
+  --bg-inset: #F2F5FA;
+  --bg-overlay: rgba(15, 23, 42, 0.4);
+
+  --border: #D3DCE8;
+  --border-subtle: #E4EAF2;
+  --border-hover: #9eafc5;
+  --border-focus: #013DD1;
+  --border-card: #d4dde8;
+  --border-light: #9eafc5;
+
+  --text-main: #1E2A3D;
+  --text-secondary: #3A4A62;
+  --text-muted: #55657D;
+  --text-highlight: #172438;
+
+  --bullish: #0B7F66;
+  --bullish-bg: rgba(5, 150, 105, 0.1);
+  --bullish-border: rgba(5, 150, 105, 0.25);
+  --bullish-glow: rgba(5, 150, 105, 0.15);
+
+  --bearish: #C2402F;
+  --bearish-bg: rgba(225, 29, 72, 0.1);
+  --bearish-border: rgba(225, 29, 72, 0.25);
+  --bearish-glow: rgba(225, 29, 72, 0.15);
+
+  --neutral: #8A5A00;
+  --neutral-bg: rgba(217, 119, 6, 0.1);
+  --neutral-border: rgba(217, 119, 6, 0.25);
+
+  --accent-cyan: #0B4FE0;
+  --accent-cyan-bg: rgba(1, 61, 209, 0.08);
+  --accent-cyan-border: rgba(1, 61, 209, 0.25);
+  --accent-cyan-glow: transparent;
+
+  --accent-purple: #606b79;
+  --accent-purple-bg: rgba(96, 107, 121, 0.06);
+  --accent-purple-border: rgba(96, 107, 121, 0.15);
+  --accent-purple-glow: transparent;
+
+  --accent-blue: #0059FD;
+  --on-accent: #ffffff;
+
+  --chart-grid: rgba(15, 23, 42, 0.06);
+  --chart-crosshair: rgba(15, 23, 42, 0.2);
+
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 24px -2px rgba(15, 23, 42, 0.1);
+  --shadow-glow: 0 0 16px rgba(2, 132, 199, 0.1);
+
+  --accent-tint-1: rgba(11, 79, 224, 0.04); --accent-tint-2: rgba(11, 79, 224, 0.08); --accent-tint-3: rgba(11, 79, 224, 0.16); --accent-strong: rgba(11, 79, 224, 0.35);
+  --overlay-1: rgba(30, 42, 61, 0.025); --overlay-2: rgba(30, 42, 61, 0.05); --overlay-3: rgba(30, 42, 61, 0.08); --overlay-4: rgba(30, 42, 61, 0.14); --overlay-5: rgba(30, 42, 61, 0.28);
+  --scrim: rgba(15, 23, 42, 0.35); --shadow-pop: 0 16px 40px -6px rgba(15, 23, 42, 0.18);
+  --app-glow: radial-gradient(1200px 600px at 12% -10%, rgba(47, 107, 255, 0.12), transparent 60%), radial-gradient(900px 500px at 110% 10%, rgba(77, 155, 255, 0.08), transparent 60%);
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(248, 251, 255, 0.86));
+  --glass-border: rgba(11, 79, 224, 0.12);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.18), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --glow-accent: 0 0 0 1px rgba(11, 79, 224, 0.25), 0 8px 24px -8px rgba(11, 79, 224, 0.35);
+  --brand-gradient: linear-gradient(135deg, #0B4FE0 0%, #2F6BFF 60%, #4D9BFF 100%);
+  --hero-long: radial-gradient(600px 300px at 0% 0%, rgba(11, 127, 102, 0.16), transparent 70%);
+  --hero-cash: radial-gradient(600px 300px at 0% 0%, rgba(138, 90, 0, 0.14), transparent 70%);
+  --hero-na: radial-gradient(600px 300px at 0% 0%, rgba(30, 42, 61, 0.08), transparent 70%);
+}
+

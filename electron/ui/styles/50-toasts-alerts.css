@@ -1,0 +1,263 @@
+/* --------------------------------------------------------------------------
+   TOASTIFY NOTIFICATIONS & SYSTEM ALERTS
+   -------------------------------------------------------------------------- */
+.toastify {
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--on-accent);
+  display: inline-block;
+  box-shadow: var(--shadow-pop);
+  background: var(--bg-surface);
+  position: fixed;
+  opacity: 0;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: var(--radius-md);
+  cursor: default;
+  text-decoration: none;
+  max-width: 440px;
+  min-width: 280px;
+  z-index: 2147483647;
+}
+
+.toastify.on {
+  opacity: 1;
+}
+
+.toast-close {
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--fs-title);
+  opacity: 0.5;
+  padding: 0 var(--sp-1);
+  margin-left: var(--sp-3);
+  line-height: var(--lh-tight);
+  transition: opacity var(--transition-fast), color var(--transition-fast);
+}
+
+.toast-close:hover {
+  opacity: 1;
+  color: var(--text-highlight);
+}
+
+.toastify-right {
+  right: 20px;
+}
+
+.toastify-left {
+  left: 20px;
+}
+
+.toastify-top {
+  top: -150px;
+}
+
+.toastify-bottom {
+  bottom: -150px;
+}
+
+/* Quantra Bespoke Toastify Styling */
+.toastify.quantra-toast {
+  background: var(--bg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: var(--sp-3) var(--sp-4);
+  font-family: var(--font-sans);
+  display: flex;
+  align-items: center;
+}
+
+.quantra-toast-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  width: 100%;
+}
+
+.quantra-toast-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.quantra-toast-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.quantra-toast-title {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.6px;
+  color: var(--text-highlight);
+}
+
+.quantra-toast-msg {
+  font-size: var(--fs-body);
+  font-weight: 500;
+  color: var(--text-secondary);
+  line-height: var(--lh-body);
+  word-break: break-word;
+}
+
+/* Category Variations */
+.toastify.quantra-toast-success {
+  border-left: 4px solid var(--bullish);
+  background: var(--bg-surface);
+}
+.toastify.quantra-toast-success .quantra-toast-title {
+  color: var(--bullish);
+}
+
+.toastify.quantra-toast-error {
+  border-left: 4px solid var(--bearish);
+  background: var(--bg-surface);
+}
+.toastify.quantra-toast-error .quantra-toast-title {
+  color: var(--bearish);
+}
+
+.toastify.quantra-toast-warning {
+  border-left: 4px solid var(--neutral);
+  background: var(--bg-surface);
+}
+.toastify.quantra-toast-warning .quantra-toast-title {
+  color: var(--neutral);
+}
+
+.toastify.quantra-toast-info {
+  border-left: 4px solid var(--accent-cyan);
+  background: var(--bg-surface);
+}
+.toastify.quantra-toast-info .quantra-toast-title {
+  color: var(--accent-cyan);
+}
+
+/* Legacy fallback container */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  z-index: 9999;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-overlay);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-card {
+  background: var(--bg-card-solid);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5);
+  max-width: 520px;
+  width: 90%;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(10px) scale(0.97);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-backdrop.open .modal-card {
+  transform: translateY(0) scale(1);
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-body);
+}
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  padding: 2px var(--sp-2);
+  border-radius: var(--radius-xs);
+  color: var(--text-highlight);
+}
+
+/* Spinner */
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Utility colors */
+
+.text-cyan { color: var(--accent-cyan); }
+
+.bg-bullish { background: var(--bullish-bg); color: var(--bullish); border: 1px solid var(--bullish-border); }
+.bg-bearish { background: var(--bearish-bg); color: var(--bearish); border: 1px solid var(--bearish-border); }
+.bg-neutral { background: var(--neutral-bg); color: var(--neutral); border: 1px solid var(--neutral-border); }
+.bg-cyan { background: var(--accent-cyan-bg); color: var(--accent-cyan); border: 1px solid var(--accent-cyan-border); }
+
+/* Responsive adjustments */
+@media (max-width: 1280px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .playbook-grid { grid-template-columns: repeat(2, 1fr); }
+  .exo-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 1100px) {
+  .workspace-split { grid-template-columns: 1fr; }
+  .detail-panel { position: static; }
+}
+
+@media (max-width: 840px) {
+  main { padding: var(--sp-4) 1rem var(--sp-6); }
+  .kpi-grid { grid-template-columns: 1fr; }
+  .playbook-grid { grid-template-columns: 1fr; }
+}
+
+/* Forecast evaluation */
+.accuracy-panel { padding: var(--sp-4); margin-bottom: var(--sp-4); }
+.accuracy-panel summary { cursor: pointer; font-weight: 700; color: var(--text-highlight); }
+#accuracy-content { margin-top: var(--sp-3); font-size: var(--fs-body); }
+.accuracy-note { color: var(--text-muted); line-height: var(--lh-body); }
+.accuracy-scroll { overflow-x: auto; margin: var(--sp-3) 0; }
+.accuracy-table { width: 100%; border-collapse: collapse; }
+.accuracy-table th, .accuracy-table td { text-align: left; padding: var(--sp-3); border-bottom: 1px solid var(--border); }
+.accuracy-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3); margin-top: var(--sp-4); }
+.accuracy-form label { display: flex; flex-direction: column; gap: var(--sp-2); flex: 1 1 180px; }
+.accuracy-form input, .accuracy-form select { width: 100%; padding: var(--sp-2); background: var(--bg-card); color: var(--text-highlight); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.accuracy-form .accuracy-note { flex-basis: 100%; }
+
