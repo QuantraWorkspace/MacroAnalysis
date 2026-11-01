@@ -15,9 +15,7 @@ import sys
 from forecast import config
 from live_data import ROOT, atomic_json, stamp
 
-CACHE = ROOT / '.local' / 'calendar'
-FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
-SOURCE_URL = 'https://www.forexfactory.com/calendar'
+from config import CALENDAR_DIR as CACHE, FF_FEED_URL as FEED_URL, FF_SOURCE_URL as SOURCE_URL
 ET = ZoneInfo('America/New_York')
 TTL = 900
 ACTUALS_TTL = 120
@@ -374,7 +372,7 @@ def extract_why_wrong(text, blocks):
 
 def get_authoritative_sources_for_event(event, text=''):
     title = (event.get('title') or '').lower()
-    forex_url = event.get('sourceUrl') or 'https://www.forexfactory.com/calendar'
+    forex_url = event.get('sourceUrl') or SOURCE_URL
     event_name = event.get('title', 'USD Event')
 
     # 1. Labor Market & Unemployment (Claims, NFP, Unemployment Rate, JOLTS, ADP, Hourly Earnings)

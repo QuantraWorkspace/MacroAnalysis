@@ -13,7 +13,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from config import ROOT
 DB_PATH = ROOT / 'data' / 'quantra.db'
 
 

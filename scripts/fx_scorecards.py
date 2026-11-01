@@ -21,9 +21,9 @@ import io
 import json
 import re
 import html as htmllib
-from urllib.request import Request, urlopen
 
-UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'}
+from config import FRED_CSV_URL, FRED_SERIES_URL, FX_SCORECARDS_TTL_H
+from http_util import http_get
 WEIGHTS = {'growth': 0.25, 'inflation': 0.35, 'employment': 0.20, 'monetary': 0.20}
 ADAPTATIONS = [
     'Growth uses real GDP % change vs a year earlier (trend 1.5%, x2); the USD card uses annualised q/q GDP vs 2%.',
@@ -32,21 +32,16 @@ ADAPTATIONS = [
     'If a whole pillar is unavailable its weight is spread over the remaining pillars and the score is marked partial.',
     'Where only q/q GDP growth is published (OECD via FRED), y/y is compounded from the last four quarters.',
 ]
-FRED_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id={}'
+FRED_URL = FRED_CSV_URL
 
 
 def clamp(v, lo=-10.0, hi=10.0):
     return max(lo, min(hi, v))
 
 
-PLAIN_UA = {'User-Agent': 'Mozilla/5.0 (Kairos Macro Terminal)'}
-
-
 def _get(url, timeout=20):
     # FRED stalls on browser user agents; the BoE/BoJ/SNB pages want one.
-    headers = PLAIN_UA if 'stlouisfed.org' in url else UA
-    with urlopen(Request(url, headers=headers), timeout=timeout) as r:
-        return r.read(8_000_000).decode('utf-8-sig', 'ignore')
+    return http_get(url, timeout=timeout, browser='stlouisfed.org' not in url)
 
 
 # ---------- parsers (pure, fixture-tested) ----------
@@ -246,7 +241,7 @@ def _age_days(d, today):
 
 # ---------- input specs ----------
 def fred(sid):
-    return dict(kind='fred', id=sid, url=f'https://fred.stlouisfed.org/series/{sid}', provider='OECD via FRED')
+    return dict(kind='fred', id=sid, url=FRED_SERIES_URL.format(sid), provider='OECD via FRED')
 
 
 def ecb(key, label):
@@ -492,7 +487,7 @@ if __name__ == '__main__':
     try:
         from feed_cache import load, save
         cached = load('fx-scorecards')
-        fresh = cached and '--refresh' not in sys.argv and (datetime.now(timezone.utc) - datetime.fromisoformat(cached['savedAt'])).total_seconds() < 6 * 3600
+        fresh = cached and '--refresh' not in sys.argv and (datetime.now(timezone.utc) - datetime.fromisoformat(cached['savedAt'])).total_seconds() < FX_SCORECARDS_TTL_H * 3600
         payload = cached['payload'] if fresh else fetch_all()
         if not fresh:
             save('fx-scorecards', payload)

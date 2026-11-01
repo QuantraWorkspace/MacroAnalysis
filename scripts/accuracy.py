@@ -1,15 +1,14 @@
 """Immutable pre-release forecasts and first-recorded outcomes; no model-claimed actuals."""
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from pathlib import Path
 from urllib.parse import urlparse
 import fcntl
 import json
 import math
 import re
 
-ROOT = Path(__file__).resolve().parents[1]
-LEDGER = ROOT / '.local' / 'calendar' / 'accuracy.json'
+from config import CALENDAR_DIR
+LEDGER = CALENDAR_DIR / 'accuracy.json'
 
 # Direction hit rates are not shown as evidence of skill until this many independent calls have been graded.
 MIN_INDEPENDENT = 30

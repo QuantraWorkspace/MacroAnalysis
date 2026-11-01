@@ -1,15 +1,14 @@
 """Local watchlist preferences and a paper-only XAU/USD journal."""
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from pathlib import Path
 import fcntl
 import json
 import math
 import re
 import secrets
 
-ROOT = Path(__file__).resolve().parents[1]
-STORE = ROOT / '.local' / 'workspace' / 'journal.json'
+from config import WORKSPACE_DIR
+STORE = WORKSPACE_DIR / 'journal.json'
 TIMEFRAMES = ('5m', '15m', '1h', '4h', '1d')
 
 

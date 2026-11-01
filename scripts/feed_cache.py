@@ -3,9 +3,9 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 
-from live_data import ROOT, atomic_json
+from live_data import atomic_json
 
-CACHE_DIR = ROOT / '.local' / 'cache'
+from config import CACHE_DIR
 
 
 def _path(key, cache_dir=None):

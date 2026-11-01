@@ -1,4 +1,3 @@
-from pathlib import Path
 from datetime import datetime, date
 from collections import Counter
 import json
@@ -7,7 +6,7 @@ import subprocess
 import sys
 import openpyxl
 from indicators import SPECS
-ROOT = Path(__file__).resolve().parents[1]
+from config import ROOT
 SOURCE = ROOT / "data/Endogenous_Driver_Analysis - USD.xlsx"
 OUT = ROOT / "electron" / "ui"
 

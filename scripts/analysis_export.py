@@ -15,7 +15,7 @@ import textwrap
 
 import economic_calendar as calendar_service
 
-ROOT = Path(__file__).resolve().parents[1]
+from config import ROOT
 MIME = {'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'pdf': 'application/pdf'}
 FONT_LOCK = Lock()

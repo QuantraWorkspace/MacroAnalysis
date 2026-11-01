@@ -1,7 +1,6 @@
 """Frozen prospective indicator forecasts and descriptive technical zone outcomes."""
 from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
-from pathlib import Path
 import fcntl
 import json
 import math
@@ -12,9 +11,9 @@ from gold_bias import (
     calendar_month, backtest, vintage_cutoff, should_freeze,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
-LEDGER = ROOT / '.local' / 'analytics' / 'outcomes.json'
-BACKTEST_CACHE = ROOT / '.local' / 'analytics' / 'gold_bias_backtest.json'
+from config import ANALYTICS_DIR
+LEDGER = ANALYTICS_DIR / 'outcomes.json'
+BACKTEST_CACHE = ANALYTICS_DIR / 'gold_bias_backtest.json'
 
 @contextmanager
 def ledger():

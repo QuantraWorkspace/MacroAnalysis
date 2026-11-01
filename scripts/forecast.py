@@ -7,10 +7,9 @@ import math
 import os
 import secrets
 import shlex
-from live_data import ROOT, OUT, shift_month, fingerprint, stamp, atomic_json
+from live_data import OUT, shift_month, fingerprint, stamp, atomic_json
 
-LOCAL=ROOT/'.local'
-ENV_FILE=ROOT/'.env'
+from config import LOCAL_DIR as LOCAL, ENV_FILE
 DEFAULT_MODEL='gemini-flash-lite-latest'
 
 def config():

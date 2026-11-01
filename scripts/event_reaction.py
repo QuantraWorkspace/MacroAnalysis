@@ -12,7 +12,6 @@ from datetime import date, datetime, timedelta, timezone
 import calendar as cal
 import json
 import re
-from urllib.request import Request, urlopen
 
 KINDS = [
     ('nfp', 'Nonfarm payrolls', r'non-?farm (employment change|payrolls)'),
@@ -31,7 +30,8 @@ RULES = {
     'ism': 'ISM manufacturing is released on the first business day of the month.',
     'fomc': 'Decision days from the Federal Reserve FOMC calendar page.',
 }
-FOMC_URL = 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'
+from config import EVENT_REACTIONS_TTL_H, FOMC_URL, FRED_CSV_URL, XAUS_CHART_URL
+from http_util import http_get
 MONTHS = {m: i for i, m in enumerate(cal.month_name) if m}
 
 
@@ -174,18 +174,17 @@ def build(gold_rows, usd_rows, fomc_dates, history, today=None):
 
 
 def _get(url, timeout=20):
-    with urlopen(Request(url, headers={'User-Agent': 'Mozilla/5.0 (Kairos Macro Terminal)'}), timeout=timeout) as r:
-        return r.read(6_000_000).decode('utf-8-sig')
+    return http_get(url, timeout=timeout, limit=6_000_000)
 
 
 def fetch_all():
-    raw = json.loads(_get('https://xaus.com/api/v1/chart?symbol=xau&interval=1d&range=5y'))
+    raw = json.loads(_get(XAUS_CHART_URL + 'symbol=xau&interval=1d&range=5y'))
     gold = [(datetime.fromtimestamp(p['t'], timezone.utc).date().isoformat(), float(p['c']))
             for p in raw.get('points', []) if p.get('c') is not None]
     if len(gold) < 200:
         raise ValueError('Gold daily history unavailable.')
     from live_data import parse_fred
-    usd = parse_fred(_get('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS'), 'DTWEXBGS')
+    usd = parse_fred(_get(FRED_CSV_URL.format('DTWEXBGS')), 'DTWEXBGS')
     usd = [r for r in usd if r[0] >= gold[0][0]]
     fomc = parse_fomc(_get(FOMC_URL))
     if not fomc:
@@ -199,7 +198,7 @@ if __name__ == '__main__':
     try:
         from feed_cache import load, with_cache
         cached = load('event-reactions')
-        fresh = cached and (datetime.now(timezone.utc) - datetime.fromisoformat(cached['savedAt'])).total_seconds() < 12 * 3600
+        fresh = cached and (datetime.now(timezone.utc) - datetime.fromisoformat(cached['savedAt'])).total_seconds() < EVENT_REACTIONS_TTL_H * 3600
         if fresh:
             payload, offline = cached['payload'], None
         else:
