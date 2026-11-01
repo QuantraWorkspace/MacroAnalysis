@@ -1,11 +1,11 @@
 // @ts-nocheck
 // Risk & models view: data health, API keys, model cards + accuracy, walk-forward backtest, portfolio risk, broker import.
-import { $ } from '../core/dom';
+import { $, setHtml } from '../core/dom';
 import { runFeed } from '../core/feed';
 import { errorState } from '../core/states';
 import { escape, formatTimestamp, number, signed } from '../core/format';
 
-const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+const set = setHtml;
 const na = why => errorState(`Unavailable${why ? ` · ${why}` : ''}`, '#pro-refresh');
 const chip = (state, text = state) => `<span class="fx-chip" data-state="${{ fresh: 'ok', aging: 'warning', stale: 'error', error: 'error', missing: 'error' }[state] || ''}">${escape(text)}</span>`;
 const money = v => v == null ? '—' : `${v < 0 ? '−' : ''}$${number(Math.abs(v), 0)}`;

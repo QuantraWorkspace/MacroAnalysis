@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Trading view: model trade ideas, position sizer, SQLite trade journal and the honest-backtest status.
-import { $ } from '../core/dom';
+import { $, setHtml } from '../core/dom';
 import { runFeed } from '../core/feed';
 import { errorState } from '../core/states';
 import { escape, formatTimestamp, number, signed } from '../core/format';
@@ -10,7 +10,7 @@ import { pairScores } from '../fx/pairs';
 import { loadCross } from '../markets/view';
 import { positionSize, tradeIdeas } from './sizing';
 
-const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+const set = setHtml;
 const dp = sym => sym === 'XAUUSD' ? 2 : sym.endsWith('JPY') ? 3 : 5;
 let journal = null;
 let lastIdeas = [];

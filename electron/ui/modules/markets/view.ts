@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Markets & news view: cross-asset context, surprise index, headlines and the morning brief.
-import { $ } from '../core/dom';
+import { $, setHtml } from '../core/dom';
 import { runFeed } from '../core/feed';
 import { errorState } from '../core/states';
 import { escape, formatTimestamp, number, signed } from '../core/format';
@@ -12,7 +12,7 @@ import { renderAnalytics } from './analytics';
 import { SCHEDULE } from '../core/config';
 
 const marketState = { cross: null, surprises: null, news: null, brief: null };
-const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+const set = setHtml;
 const notice = (note) => note ? `<p class="mc-meta">${escape(note)}</p>` : '';
 const unavailable = (why) => `<span class="fx-chip" data-state="error" title="${escape(why || '')}">unavailable</span>`;
 

@@ -1,13 +1,13 @@
 // @ts-nocheck
 // Markets analytics tabs: gold drivers & fair value, why gold moved, COT positioning, net liquidity & regime,
 // risk calendar heatmap and post-release summaries. All numbers come from the Python feeds; gaps show as unavailable.
-import { $ } from '../core/dom';
+import { $, setHtml } from '../core/dom';
 import { runFeed } from '../core/feed';
 import { ANALYTICS } from '../core/config';
 import { errorState } from '../core/states';
 import { escape, formatTimestamp, number, signed } from '../core/format';
 
-const set = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+const set = setHtml;
 const na = (why) => errorState(`Unavailable${why ? ` · ${why}` : ''}`, '#mk-refresh');
 const link = (url, label) => url ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)}</a>` : escape(label);
 
