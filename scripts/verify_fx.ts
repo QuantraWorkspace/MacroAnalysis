@@ -4,13 +4,13 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 
 function load(file: string) {
-  const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../electron/ui/modules', file)], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
+  const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../electron/ui', file)], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
   const mod: any = { exports: {} };
   new Function('module', 'exports', 'require', out)(mod, mod.exports, require);
   return mod.exports;
 }
-const { pairScores, rankPairs, rankCurrencies, daysUntil, PAIRS } = load('fx/pairs.ts');
-const { evaluateAlerts, DEFAULT_SETTINGS } = load('alerts/rules.ts');
+const { pairScores, rankPairs, rankCurrencies, daysUntil, PAIRS } = load('features/fx/pairs.ts');
+const { evaluateAlerts, DEFAULT_SETTINGS } = load('features/alerts/rules.ts');
 
 const scores = { USD: { score: 16.6 }, EUR: { score: -1.4 }, JPY: { score: -6.5, partial: true }, GBP: { score: 26.1 },
   AUD: { score: 15.7, partial: true }, CAD: { score: 20.5 }, CHF: { score: null } };

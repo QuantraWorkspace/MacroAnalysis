@@ -6,7 +6,7 @@ const { execFileSync } = require('node:child_process');
 const esbuild = require('esbuild');
 
 const root = path.resolve(__dirname, '../..');
-const out = esbuild.buildSync({ entryPoints: [path.join(root, 'electron/ui/modules/gold/bias.ts')], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
+const out = esbuild.buildSync({ entryPoints: [path.join(root, 'electron/ui/features/gold/bias.ts')], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
 const mod: any = { exports: {} };
 new Function('module', 'exports', 'require', out)(mod, mod.exports, require);
 const { scoreGoldDrivers } = mod.exports;

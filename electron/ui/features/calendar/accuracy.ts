@@ -1,0 +1,47 @@
+// @ts-nocheck
+import { $ } from '../../core/dom';
+import { escape, formatTimestamp, number } from '../../core/format';
+import { showToast } from '../../core/notifications';
+
+async function renderAccuracy() {
+  const container = $('accuracy-content');
+  if (!container) return;
+  try {
+    const result = window.electronAPI
+      ? await window.electronAPI.getAccuracy()
+      : await (await fetch('/api/accuracy')).json();
+    if (result.error) throw new Error(result.error);
+    const metric = (v, unit) => v === null || v === undefined ? '—' : `${number(v, 3)} ${escape(unit || '')}`;
+    const pending = result.events.filter(r => r.actual === null && Date.parse(r.scheduledAt) <= Date.now());
+    container.innerHTML = `
+      <p>${result.scored} scored · ${result.pending} pending. The first prediction completed before each release is frozen; re-analysis cannot overwrite it.</p>
+      <p class="accuracy-note">Actuals are first recorded values from the calendar provider or your source entry, not guaranteed first-release vintages. AI post-mortems are excluded. Bias = prediction minus actual. Comparisons with consensus use the same releases.</p>
+      ${result.groups.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Release</th><th>Scored</th><th>Mean absolute error</th><th>Bias</th><th>AI / consensus MAE (paired)</th></tr></thead><tbody>${result.groups.map(g => `<tr><td>${escape(g.title)}</td><td>${g.count}</td><td>${metric(g.mae, g.unit)}</td><td>${metric(g.bias, g.unit)}</td><td>${metric(g.pairedModelMae, g.unit)} / ${metric(g.consensusMae, g.unit)} (${g.consensusCount})</td></tr>`).join('')}</tbody></table></div>` : '<p>No scored predictions yet. New numeric pre-release predictions will appear here.</p>'}
+      ${result.events.length ? `<div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Release / scheduled</th><th>Frozen prediction</th><th>Consensus</th><th>Actual / source</th><th>Absolute error</th></tr></thead><tbody>${result.events.map(r => `<tr><td>${escape(r.title)}<br><small>${escape(formatTimestamp(r.scheduledAt))}</small></td><td>${escape(r.prediction)}<br><small>${escape(formatTimestamp(r.predictedAt))} · ${r.groundingStatus === 'grounded' ? 'Search-grounded' : 'Unverified'}</small></td><td>${escape(r.consensus || '—')}</td><td>${r.actual === null ? 'Pending' : `${escape(r.actual)}<br><a href="${escape(r.actualSource)}" target="_blank" rel="noopener noreferrer">${escape(r.actualSourceKind)}</a>`}</td><td>${metric(r.absoluteError, r.errorUnit)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${pending.length ? `<form id="accuracy-form" class="accuracy-form"><label>Released event<select id="accuracy-event" required>${pending.map(r => `<option value="${escape(r.eventId)}">${escape(r.title)} · ${escape(formatTimestamp(r.scheduledAt))}</option>`).join('')}</select></label><label>Actual with unit<input id="accuracy-actual" placeholder="e.g. 150K or 0.3%" maxlength="100" required></label><label>Release source URL<input id="accuracy-source" type="url" placeholder="https://…" maxlength="2000" required></label><button class="btn-secondary" type="submit">Record actual</button><p class="accuracy-note">Check the release and units carefully. This freezes the first-recorded actual.</p></form>` : ''}
+    `;
+    const form = $('accuracy-form');
+    if (form) form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const button = form.querySelector('button');
+      button.disabled = true;
+      try {
+        const eventId = $('accuracy-event').value;
+        const actual = $('accuracy-actual').value;
+        const sourceUrl = $('accuracy-source').value;
+        let saved;
+        if (window.electronAPI) saved = await window.electronAPI.recordActual(eventId, actual, sourceUrl);
+        else {
+          const status = await (await fetch('/api/status')).json();
+          saved = await (await fetch('/api/accuracy/actual', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': status.csrf }, body: JSON.stringify({eventId, actual, sourceUrl}) })).json();
+        }
+        if (saved.error) throw new Error(saved.error);
+        showToast('Actual recorded. Accuracy updated.', 'success');
+        await renderAccuracy();
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { button.disabled = false; }
+    });
+  } catch (err) { container.textContent = `Accuracy tracker unavailable: ${err.message}`; }
+}
+
+export { renderAccuracy };

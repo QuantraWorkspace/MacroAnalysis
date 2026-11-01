@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const esbuild = require('esbuild');
-const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../electron/ui/modules/core/schedule.ts')], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
+const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../electron/ui/data/schedule.ts')], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
 const mod = { exports: {} };
 new Function('module', 'exports', 'require', out)(mod, mod.exports, require);
 const { dueForBrief, briefTick } = mod.exports;

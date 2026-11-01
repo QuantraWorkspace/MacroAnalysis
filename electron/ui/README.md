@@ -58,7 +58,7 @@ Inflation and M2 use `(current / same month last year − 1) × 100`. Payroll ch
 
 ## Rebuild
 
-`npm run build` compiles Electron, builds the frontend modules, and regenerates the standalone page. The frontend entry point is `app.ts`; feature code lives in [`modules/`](modules/README.md). Edit those TypeScript sources, not the generated HTML or JavaScript. `npm run build:renderer` builds only the browser bundle, and `npm run test:renderer` checks frontend behavior without live providers or AI requests.
+`npm run build` compiles Electron, builds the frontend modules, and regenerates the standalone page. The frontend entry point is `app.ts`; feature code lives in [`features/`](features/README.md) (plus `core/`, `data/`, `components/`, `shell/`). Edit those TypeScript sources, not the generated HTML or JavaScript. `npm run build:renderer` builds only the browser bundle, and `npm run test:renderer` checks frontend behavior without live providers or AI requests.
 
 `python3 scripts/build_dashboard.py` rebuilds the standalone page from saved current data, template, CSS, and the generated `dist/renderer.js` bundle. It rebuilds that bundle when source files change, requiring Node.js and `npm install` on a fresh setup. It does not fetch new observations. `dashboard/archive.json` preserves the workbook extract. The `--archive` flag renders the workbook view; rerun without it to restore the current view.
 

@@ -4,7 +4,7 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 
 const bundle = esbuild.buildSync({
-  entryPoints: [path.resolve(__dirname, '../../electron/ui/modules/alerts/rules.ts')],
+  entryPoints: [path.resolve(__dirname, '../../electron/ui/features/alerts/rules.ts')],
   bundle: true, format: 'cjs', platform: 'node', write: false,
 }).outputFiles[0].text;
 const mod: any = { exports: {} };

@@ -1,0 +1,115 @@
+// @ts-nocheck
+import { closeAnalysisModal } from '../features/calendar/analysis-modal';
+import { $ } from '../core/dom';
+import { renderSourceStatus } from '../core/sources';
+import { state } from '../core/state';
+import { revealTab } from './tabs';
+
+let viewRenderers: Record<string, () => void> = {};
+
+function registerViews(renderers: Record<string, () => void>) {
+  viewRenderers = renderers;
+}
+
+const VIEW_META = {
+  cockpit:     { group: 'Macro',  label: 'Overview',           key: '1' },
+  observatory: { group: 'Macro',  label: 'Indicators',         key: '2' },
+  calendar:    { group: 'Macro',  label: 'Calendar',           key: '3' },
+  fx:          { group: 'Macro',  label: 'FX & central banks', key: '8' },
+  markets:     { group: 'Macro',  label: 'Markets & news',     key: '9' },
+  trading:     { group: 'Macro',  label: 'Trading desk',       key: '0' },
+  exogenous:   { group: 'Gold',   label: 'XAU/USD value',      key: '4' },
+  technical:   { group: 'Gold',   label: 'Technical analysis', key: '5' },
+  accuracy:    { group: 'Review', label: 'Accuracy',           key: '6' },
+  pro:         { group: 'Review', label: 'Risk & models',      key: '-' },
+  workspace:   { group: 'Review', label: 'My workspace',       key: '7' }
+};
+
+function switchView(targetView) {
+  state.view = targetView;
+  document.querySelectorAll('.nav-item').forEach(b => {
+    const active = b.dataset.view === targetView;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === `view-${targetView}`));
+  const meta = VIEW_META[targetView];
+  if (meta) {
+    $('crumb-group').textContent = meta.group;
+    $('crumb-page').textContent = meta.label;
+  }
+
+  viewRenderers[targetView]?.();
+  renderSourceStatus();
+
+  if (typeof lucide !== 'undefined') {
+    try { lucide.createIcons(); } catch(e) {}
+  }
+}
+
+function initNavigation() {
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+
+  // The sidebar status opens the Data sources panel at the bottom of Overview.
+  $('sidebar-status').addEventListener('click', () => {
+    switchView('cockpit');
+    const panel = document.querySelector('.source-health-panel');
+    if (panel) {
+      revealTab(panel);
+      panel.open = true;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+
+  // Keyboard Shortcuts (1-7 for views in sidebar order, R for refresh, T for theme, ? for help)
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+
+    const shortcutView = Object.keys(VIEW_META).find(view => VIEW_META[view].key === e.key);
+    if (shortcutView) { e.preventDefault(); switchView(shortcutView); }
+    if (e.key === 'r' || e.key === 'R') {
+      if (!e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        $('refresh').click();
+      }
+    }
+
+    if (e.key === 't' || e.key === 'T') {
+      if (!e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        $('theme-toggle').click();
+      }
+    }
+    if (e.key === '?') {
+      e.preventDefault();
+      openShortcutsModal();
+    }
+    if (e.key === 'Escape') {
+      closeShortcutsModal();
+      closeAnalysisModal();
+    }
+  });
+}
+
+function openShortcutsModal() {
+  const m = $('shortcuts-modal');
+  if (m) m.classList.add('open');
+}
+
+function closeShortcutsModal() {
+  const m = $('shortcuts-modal');
+  if (m) m.classList.remove('open');
+}
+
+function initShortcuts() {
+  $('shortcuts-btn').addEventListener('click', openShortcutsModal);
+  $('close-shortcuts-modal').addEventListener('click', closeShortcutsModal);
+  $('shortcuts-modal').addEventListener('click', e => {
+    if (e.target === $('shortcuts-modal')) closeShortcutsModal();
+  });
+}
+
+export { initNavigation, initShortcuts, registerViews, switchView };

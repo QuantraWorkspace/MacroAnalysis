@@ -4,12 +4,12 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 
 function load(file: string) {
-  const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../electron/ui/modules', file)], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
+  const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../electron/ui', file)], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
   const mod: any = { exports: {} };
   new Function('module', 'exports', 'require', out)(mod, mod.exports, require);
   return mod.exports;
 }
-const { positionSize, tradeIdeas, levels } = load('trading/sizing.ts');
+const { positionSize, tradeIdeas, levels } = load('features/trading/sizing.ts');
 const { matches, score } = load('shell/command-bar.ts');
 
 // XAUUSD: $10k, 1% = $100 risk, $10 stop -> 10 oz -> 0.10 lot.

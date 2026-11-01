@@ -24,7 +24,7 @@ class RendererBuildTests(unittest.TestCase):
         self.out = self.root / 'electron' / 'ui'
         self.bundle = self.out / 'dist' / 'renderer.js'
         self.sources = [
-            'electron/ui/app.ts', 'electron/ui/modules/calendar/research.ts',
+            'electron/ui/app.ts', 'electron/ui/features/calendar/research.ts',
             'scripts/build_renderer.ts', 'tsconfig.json',
             'tsconfig.renderer.json', 'package.json', 'package-lock.json',
         ]

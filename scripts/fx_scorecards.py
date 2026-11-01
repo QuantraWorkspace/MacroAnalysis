@@ -4,7 +4,7 @@ Free, no-key, official or OECD-via-FRED sources only. Every input carries its so
 latest date and URL; anything that cannot be downloaded is reported as unavailable with
 the reason instead of being estimated.
 
-Scoring mirrors the USD scorecard (electron/ui/modules/macro/calculations.ts):
+Scoring mirrors the USD scorecard (electron/ui/features/macro/calculations.ts):
   each input -> clamp(score, -10, 10); pillar = mean of available inputs;
   net = (growth*0.25 + inflation*0.35 + employment*0.20 + monetary*0.20) * 10.
 Adaptations (documented in ADAPTATIONS and shown in the UI):
