@@ -69,3 +69,9 @@ function monthName(ym) {
 }
 
 export { changeUnit, clamp, dateLabel, escape, fmt, formatTimestamp, monthName, monthShift, number, sanitizeEngineText, signed, unitLabel };
+
+/** Shift a 'YYYY-MM' month by delta months. */
+export function shiftYearMonth(month: string, delta: number) {
+  const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + delta;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+}

@@ -1,3 +1,4 @@
+import { every } from '../core/timers';
 // @ts-nocheck
 import { calendarState } from './state';
 import { runAlertCheck } from '../alerts/center';
@@ -61,7 +62,7 @@ function refreshVisibleCalendar() {
 function initCalendarPolling(onRefresh: () => void) {
   refreshCalendar = onRefresh;
   document.getElementById('calendar-retry')?.addEventListener('click', () => onRefresh());
-  setInterval(refreshVisibleCalendar, INTERVALS_MS.calendarPoll);
+  every(refreshVisibleCalendar, INTERVALS_MS.calendarPoll);
   window.addEventListener('focus', refreshVisibleCalendar);
   document.addEventListener('visibilitychange', refreshVisibleCalendar);
 }

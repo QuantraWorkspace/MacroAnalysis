@@ -1,3 +1,4 @@
+import { every } from '../core/timers';
 // @ts-nocheck
 import { $ } from '../core/dom';
 import { INTERVALS_MS } from '../core/config';
@@ -36,7 +37,7 @@ function updateWorldClocks() {
 
 function initWorldClocks() {
   updateWorldClocks();
-  setInterval(updateWorldClocks, INTERVALS_MS.clock);
+  every(updateWorldClocks, INTERVALS_MS.clock);
 }
 
 export { initWorldClocks };

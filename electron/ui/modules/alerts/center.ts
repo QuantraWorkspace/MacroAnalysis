@@ -1,3 +1,4 @@
+import { every } from '../core/timers';
 // @ts-nocheck
 // Alert center: runs the rules on refresh and on a timer, keeps a local history with an unread
 // badge, sends native notifications (Electron) outside quiet hours, and stores settings locally.
@@ -111,5 +112,5 @@ export function initAlerts() {
   window.electronAPI?.onAlertClicked?.(() => openAlerts(true));
   renderAlerts();
   setTimeout(runAlertCheck, 4000);
-  setInterval(runAlertCheck, CHECK_MS);
+  every(runAlertCheck, CHECK_MS);
 }

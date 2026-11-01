@@ -36,3 +36,5 @@ export const IDEAS = {
 export const CONTRACTS = { XAUUSD: 100, FX: 100000 };
 
 export const COMMAND_BAR_MAX_RESULTS = 8;
+
+export const RELEASE_REMINDERS = { storageKey: 'quantra_release_reminders', maxItems: 200 };

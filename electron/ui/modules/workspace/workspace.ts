@@ -1,3 +1,5 @@
+import { RELEASE_REMINDERS } from '../core/config';
+import { every } from '../core/timers';
 // @ts-nocheck
 import { calendarState } from '../calendar/state';
 import { $ } from '../core/dom';
@@ -48,7 +50,7 @@ function checkReleaseReminders() {
     if (!event.timeKnown || event.impact !== 'High' || remaining<=0 || remaining>minutes*60000 || remindedReleases.has(event.id)) continue;
     remindedReleases.add(event.id);
     showToast(`${event.title} · in ${Math.ceil(remaining/60000)} minutes`, 'info', 'Release reminder');
-    try { localStorage.setItem('quantra_release_reminders',JSON.stringify([...remindedReleases].slice(-200))); } catch {}
+    try { localStorage.setItem(RELEASE_REMINDERS.storageKey,JSON.stringify([...remindedReleases].slice(-RELEASE_REMINDERS.maxItems))); } catch {}
   }
 }
 
@@ -113,10 +115,10 @@ function exportJournal() {
 }
 
 function initWorkspace() {
-  try { JSON.parse(localStorage.getItem('quantra_release_reminders') || '[]').forEach(id => remindedReleases.add(id)); } catch {}
+  try { JSON.parse(localStorage.getItem(RELEASE_REMINDERS.storageKey) || '[]').forEach(id => remindedReleases.add(id)); } catch {}
     $('refresh-workspace').addEventListener('click', renderWorkspace);
     $('ta-journal').addEventListener('click', () => { pendingJournalSnapshot=terminalInsights.technical?.snapshotId || ''; switchView('workspace'); });
-  setInterval(checkReleaseReminders, INTERVALS_MS.releaseReminders);
+  every(checkReleaseReminders, INTERVALS_MS.releaseReminders);
 }
 
 export { checkReleaseReminders, initWorkspace, loadWorkspace, renderWatchlist, renderWorkspace };

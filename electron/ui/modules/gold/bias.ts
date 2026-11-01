@@ -1,3 +1,4 @@
+import { shiftYearMonth } from '../core/format';
 // @ts-nocheck
 import { clamp, number } from '../core/format';
 import { service, state } from '../core/state';
@@ -92,12 +93,7 @@ function currentCalendarMonth() {
 }
 
 function shiftMonth(month, delta) {
-  const year = Number(month.slice(0, 4));
-  const mon = Number(month.slice(5, 7));
-  const index = year * 12 + mon - 1 + delta;
-  const y = Math.floor(index / 12);
-  const m = (index % 12) + 1;
-  return `${y}-${String(m).padStart(2, '0')}`;
+  return shiftYearMonth(month, delta);
 }
 
 function vintageCutoff(month) {
