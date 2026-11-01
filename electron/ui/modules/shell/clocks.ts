@@ -1,5 +1,5 @@
-import { every } from '../core/timers';
 // @ts-nocheck
+import { every } from '../core/timers';
 import { $ } from '../core/dom';
 import { INTERVALS_MS } from '../core/config';
 

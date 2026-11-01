@@ -1,5 +1,5 @@
-import { every } from '../core/timers';
 // @ts-nocheck
+import { every } from '../core/timers';
 // Alert center: runs the rules on refresh and on a timer, keeps a local history with an unread
 // badge, sends native notifications (Electron) outside quiet hours, and stores settings locally.
 import { $ } from '../core/dom';

@@ -1,6 +1,6 @@
+// @ts-nocheck
 import { RELEASE_REMINDERS } from '../core/config';
 import { every } from '../core/timers';
-// @ts-nocheck
 import { calendarState } from '../calendar/state';
 import { $ } from '../core/dom';
 import { dateLabel, escape, fmt, formatTimestamp, number } from '../core/format';

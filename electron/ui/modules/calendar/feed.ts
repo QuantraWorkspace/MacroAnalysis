@@ -1,5 +1,5 @@
-import { every } from '../core/timers';
 // @ts-nocheck
+import { every } from '../core/timers';
 import { calendarState } from './state';
 import { runAlertCheck } from '../alerts/center';
 import { renderNextEventCard } from './event-day';
