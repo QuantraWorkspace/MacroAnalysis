@@ -8,12 +8,17 @@ from datetime import date
 import math
 
 DRIVERS = ('tips', 'usd', 'fedfunds', 'treasury', 'cpi', 'core_cpi', 'm2')
-DIRECTION_THRESHOLD = 2.0
-STRENGTH_MEDIUM = 2.8
-STRENGTH_STRONG = 4.0
+from config import ROOT
+import json
+
+# Weights, anchors, thresholds and boosts are shared with the renderer (gold/bias.ts).
+MODEL = json.loads((ROOT / 'data' / 'gold_bias_model.json').read_text())
+DIRECTION_THRESHOLD = MODEL['thresholds']['direction']
+STRENGTH_MEDIUM = MODEL['thresholds']['strengthMedium']
+STRENGTH_STRONG = MODEL['thresholds']['strengthStrong']
 RETURN_THRESHOLD = 1.0
 # Only medium/strong directional months enter the live accuracy ledger.
-FREEZE_MIN_STRENGTH = 'medium'
+FREEZE_MIN_STRENGTH = MODEL['thresholds']['freezeMinStrength']
 
 
 def clamp(value, low=-10.0, high=10.0):
@@ -114,31 +119,18 @@ def score_drivers(readings, changes=None):
         value = changes.get(driver)
         return value if finite(value) else None
 
-    specs = [
-        # Change maps: falling yields / softer USD → positive (bullish gold).
-        dict(id='tips', name='10Y TIPS real yield', weight=0.40,
-             level=lambda v: clamp((0.5 - v) * 1.2),
-             change=lambda d: clamp(-d * 10.0)),
-        dict(id='fedfunds', name='Fed Funds', weight=0.25,
-             level=lambda v: clamp((2.25 - v) * 0.8),
-             change=lambda d: clamp(-d * 8.0)),
-        dict(id='treasury', name='10-year Treasury', weight=0.15 if has_tips else 0.22,
-             level=lambda v: clamp((2.5 - v) * 0.8),
-             change=lambda d: clamp(-d * 5.0)),
-        dict(id='usd', name='Broad USD index', weight=0.12,
-             level=lambda v: clamp((120.0 - v) / 8.0),
-             change=lambda d: clamp(-d * 1.5)),
-        dict(id='m2', name='M2 growth', weight=0.08,
-             level=lambda v: clamp((v - 4.5) * 0.8),
-             change=lambda d: clamp(d * 1.5)),
-        # Inflation kept tiny — historically noisy for monthly gold direction.
-        dict(id='cpi', name='CPI', weight=0.0 if (has_tips or has_usd) else 0.08,
-             level=lambda v: clamp((v - 2.0) * 0.8),
-             change=lambda d: clamp(d * 1.5)),
-        dict(id='core_cpi', name='Core CPI', weight=0.0 if (has_tips or has_usd) else 0.08,
-             level=lambda v: clamp((v - 2.0) * 0.8),
-             change=lambda d: clamp(d * 1.5)),
-    ]
+    def weight(d):
+        if 'weightWithTipsOrUsd' in d and (has_tips or has_usd):
+            return d['weightWithTipsOrUsd']
+        if 'weightWithoutTips' in d and not has_tips:
+            return d['weightWithoutTips']
+        return d['weight']
+
+    specs = [dict(id=d['id'], name=d['name'], weight=weight(d),
+                  level=lambda v, d=d: clamp(d['levelDir'] * (v - d['anchor']) * d['levelScale']),
+                  change=lambda x, d=d: clamp(d['changeDir'] * x * d['changeScale']))
+             for d in MODEL['drivers']]
+    blend, confirm = MODEL['blend'], MODEL['confirmation']
     items = []
     for spec in specs:
         if spec['weight'] <= 0:
@@ -150,7 +142,7 @@ def score_drivers(readings, changes=None):
         d = delta(spec['id'])
         if finite(d):
             # Change dominates; level is a soft anchor only.
-            score = 0.20 * level + 0.80 * spec['change'](d)
+            score = blend['level'] * level + blend['change'] * spec['change'](d)
             change = d
         else:
             score = level
@@ -165,16 +157,17 @@ def score_drivers(readings, changes=None):
 
     # Confirmation: TIPS Δ vs rates/USD package.
     tips_item = next((i for i in items if i['id'] == 'tips' and finite(i.get('change'))), None)
-    aux_ids = {'fedfunds', 'treasury', 'usd'}
+    aux_ids = set(confirm['auxIds'])
     aux = [i for i in items if i['id'] in aux_ids and finite(i.get('score'))]
     if tips_item and aux:
-        tips_sign = 1 if tips_item['score'] > 0.15 else -1 if tips_item['score'] < -0.15 else 0
+        band = confirm['signBand']
+        tips_sign = 1 if tips_item['score'] > band else -1 if tips_item['score'] < -band else 0
         aux_net = sum(i['score'] * i['weight'] for i in aux)
-        aux_sign = 1 if aux_net > 0.15 else -1 if aux_net < -0.15 else 0
+        aux_sign = 1 if aux_net > band else -1 if aux_net < -band else 0
         if tips_sign and aux_sign and tips_sign == aux_sign:
-            net *= 1.15
+            net *= confirm['agreeBoost']
         elif tips_sign and aux_sign and tips_sign != aux_sign:
-            net *= 0.70
+            net *= confirm['disagreeDamp']
 
     return dict(items=items, net=round(net, 1))
 

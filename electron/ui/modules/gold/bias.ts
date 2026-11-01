@@ -3,10 +3,14 @@ import { clamp, number } from '../core/format';
 import { service, state } from '../core/state';
 
 const GOLD_BIAS_DRIVERS = ['tips', 'usd', 'fedfunds', 'treasury', 'cpi', 'core_cpi', 'm2'];
-const DIRECTION_THRESHOLD = 2.0;
-const STRENGTH_MEDIUM = 2.8;
-const STRENGTH_STRONG = 4.0;
-const FREEZE_MIN_STRENGTH = 'medium';
+import MODEL from '../../../../data/gold_bias_model.json';
+
+// Weights, anchors, thresholds and boosts are shared with scripts/gold_bias.py.
+const DIRECTION_THRESHOLD = MODEL.thresholds.direction;
+const STRENGTH_MEDIUM = MODEL.thresholds.strengthMedium;
+const STRENGTH_STRONG = MODEL.thresholds.strengthStrong;
+const FREEZE_MIN_STRENGTH = MODEL.thresholds.freezeMinStrength;
+const BPS_PER_PERCENT = 100;
 
 function strengthRank(strength) {
   return { weak: 1, medium: 2, strong: 3 }[strength] || 0;
@@ -20,19 +24,15 @@ function shouldFreezeBias(bias) {
 function scoreGoldDrivers(readings, changes = {}) {
   const hasTips = readings.tips !== null && readings.tips !== undefined;
   const hasUsd = readings.usd !== null && readings.usd !== undefined;
-  const specs = [
-    { id: 'tips', name: '10Y TIPS real yield', weight: 0.40, level: v => clamp((0.5 - v) * 1.2), change: d => clamp(-d * 10.0) },
-    { id: 'fedfunds', name: 'Fed Funds', weight: 0.25, level: v => clamp((2.25 - v) * 0.8), change: d => clamp(-d * 8.0) },
-    { id: 'treasury', name: '10-year Treasury', weight: hasTips ? 0.15 : 0.22, level: v => clamp((2.5 - v) * 0.8), change: d => clamp(-d * 5.0) },
-    { id: 'usd', name: 'Broad USD index', weight: 0.12, level: v => clamp((120.0 - v) / 8.0), change: d => clamp(-d * 1.5) },
-    { id: 'm2', name: 'M2 growth', weight: 0.08, level: v => clamp((v - 4.5) * 0.8), change: d => clamp(d * 1.5) },
-    { id: 'cpi', name: 'CPI', weight: (hasTips || hasUsd) ? 0 : 0.08, level: v => clamp((v - 2.0) * 0.8), change: d => clamp(d * 1.5) },
-    { id: 'core_cpi', name: 'Core CPI', weight: (hasTips || hasUsd) ? 0 : 0.08, level: v => clamp((v - 2.0) * 0.8), change: d => clamp(d * 1.5) }
-  ];
+  const weightOf = d => ('weightWithTipsOrUsd' in d && (hasTips || hasUsd)) ? d.weightWithTipsOrUsd
+    : ('weightWithoutTips' in d && !hasTips) ? d.weightWithoutTips : d.weight;
+  const specs = MODEL.drivers.map(d => ({ id: d.id, name: d.name, weight: weightOf(d),
+    level: v => clamp(d.levelDir * (v - d.anchor) * d.levelScale), change: x => clamp(d.changeDir * x * d.changeScale) }));
+  const { blend, confirmation: confirm } = MODEL;
   const items = specs.filter(s => s.weight > 0 && readings[s.id] !== null && readings[s.id] !== undefined).map(s => {
     const level = s.level(readings[s.id]);
     const delta = changes[s.id];
-    const score = delta === null || delta === undefined ? level : (0.20 * level + 0.80 * s.change(delta));
+    const score = delta === null || delta === undefined ? level : (blend.level * level + blend.change * s.change(delta));
     return { id: s.id, name: s.name, value: readings[s.id], change: delta ?? null, score, weight: s.weight };
   });
   if (!items.length) return { items: [], net: null };
@@ -40,13 +40,14 @@ function scoreGoldDrivers(readings, changes = {}) {
   let net = items.reduce((sum, item) => sum + item.score * (item.weight / weightSum), 0);
 
   const tipsItem = items.find(i => i.id === 'tips' && i.change !== null && i.change !== undefined);
-  const aux = items.filter(i => ['fedfunds', 'treasury', 'usd'].includes(i.id));
+  const aux = items.filter(i => confirm.auxIds.includes(i.id));
   if (tipsItem && aux.length) {
-    const tipsSign = tipsItem.score > 0.15 ? 1 : tipsItem.score < -0.15 ? -1 : 0;
+    const band = confirm.signBand;
+    const tipsSign = tipsItem.score > band ? 1 : tipsItem.score < -band ? -1 : 0;
     const auxNet = aux.reduce((sum, i) => sum + i.score * i.weight, 0);
-    const auxSign = auxNet > 0.15 ? 1 : auxNet < -0.15 ? -1 : 0;
-    if (tipsSign && auxSign && tipsSign === auxSign) net *= 1.15;
-    else if (tipsSign && auxSign && tipsSign !== auxSign) net *= 0.70;
+    const auxSign = auxNet > band ? 1 : auxNet < -band ? -1 : 0;
+    if (tipsSign && auxSign && tipsSign === auxSign) net *= confirm.agreeBoost;
+    else if (tipsSign && auxSign && tipsSign !== auxSign) net *= confirm.disagreeDamp;
   }
   return { items, net: Math.round(net * 10) / 10 };
 }
@@ -132,7 +133,7 @@ function computeGoldMonthlyBias() {
     if (tip) observedReadings.tips = tip.value;
   }
   if (observedReadings.fedfunds !== null) {
-    observedReadings.fedfunds = observedReadings.fedfunds + state.exoSpreadShift / 100;
+    observedReadings.fedfunds = observedReadings.fedfunds + state.exoSpreadShift / BPS_PER_PERCENT;
   }
 
   const forecast = service.forecast;
@@ -149,7 +150,7 @@ function computeGoldMonthlyBias() {
         predictedReadings[id] = observedReadings[id];
         return;
       }
-      predictedReadings[id] = id === 'fedfunds' ? p.estimate + state.exoSpreadShift / 100 : p.estimate;
+      predictedReadings[id] = id === 'fedfunds' ? p.estimate + state.exoSpreadShift / BPS_PER_PERCENT : p.estimate;
       used += 1;
     });
     if (used) {
@@ -198,4 +199,4 @@ async function freezeGoldBiasSnapshot(bias) {
   } catch (e) {}
 }
 
-export { GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, freezeGoldBiasSnapshot, goldBiasReason, tipsBenchmark, vintageCutoff, shouldFreezeBias };
+export { scoreGoldDrivers, GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, freezeGoldBiasSnapshot, goldBiasReason, tipsBenchmark, vintageCutoff, shouldFreezeBias };

@@ -1,0 +1,15 @@
+{
+  "_comment": "Gold monthly bias model shared by scripts/gold_bias.py and electron/ui/modules/gold/bias.ts. level = clamp(levelDir * (value - anchor) * levelScale); change = clamp(changeDir * delta * changeScale). Positive = bullish gold.",
+  "drivers": [
+    {"id": "tips", "name": "10Y TIPS real yield", "weight": 0.40, "anchor": 0.5, "levelDir": -1, "levelScale": 1.2, "changeDir": -1, "changeScale": 10.0},
+    {"id": "fedfunds", "name": "Fed Funds", "weight": 0.25, "anchor": 2.25, "levelDir": -1, "levelScale": 0.8, "changeDir": -1, "changeScale": 8.0},
+    {"id": "treasury", "name": "10-year Treasury", "weight": 0.15, "weightWithoutTips": 0.22, "anchor": 2.5, "levelDir": -1, "levelScale": 0.8, "changeDir": -1, "changeScale": 5.0},
+    {"id": "usd", "name": "Broad USD index", "weight": 0.12, "anchor": 120.0, "levelDir": -1, "levelScale": 0.125, "changeDir": -1, "changeScale": 1.5},
+    {"id": "m2", "name": "M2 growth", "weight": 0.08, "anchor": 4.5, "levelDir": 1, "levelScale": 0.8, "changeDir": 1, "changeScale": 1.5},
+    {"id": "cpi", "name": "CPI", "weight": 0.08, "weightWithTipsOrUsd": 0.0, "anchor": 2.0, "levelDir": 1, "levelScale": 0.8, "changeDir": 1, "changeScale": 1.5},
+    {"id": "core_cpi", "name": "Core CPI", "weight": 0.08, "weightWithTipsOrUsd": 0.0, "anchor": 2.0, "levelDir": 1, "levelScale": 0.8, "changeDir": 1, "changeScale": 1.5}
+  ],
+  "blend": {"level": 0.20, "change": 0.80},
+  "confirmation": {"auxIds": ["fedfunds", "treasury", "usd"], "signBand": 0.15, "agreeBoost": 1.15, "disagreeDamp": 0.70},
+  "thresholds": {"direction": 2.0, "strengthMedium": 2.8, "strengthStrong": 4.0, "freezeMinStrength": "medium"}
+}
