@@ -59,7 +59,7 @@ function renderRows() {
           </td>
           <td>
             <span class="value-main">${r.last ? fmt(s, r.last[1]) : '—'}</span>
-            <span class="value-sub">${r.last ? changeArrow(r.delta, deltaLabel(s, r.delta)) : ''}</span>
+            <span class="value-sub">${r.last ? changeArrow(r.delta, String(deltaLabel(s, r.delta)).replace(/^[↑↓→]\s*/, '')) : ''}</span>
           </td>
           <td>${spark(s, r.points)}</td>
           <td>
