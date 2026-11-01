@@ -2913,3 +2913,4 @@ body .view-section table td.fx-inputs > * { margin: 0 var(--sp-1) var(--sp-1) 0;
 .kpi-value.is-text { font-size: var(--fs-title); }
 .news-impact { text-transform: capitalize; font-size: var(--fs-label); font-weight: var(--fw-label); }
 #sz-form label { display: flex; flex-direction: column; }
+.panel > [id$="-content"] > button, .panel > [id$="-content"] > .btn-secondary { align-self: flex-start; }
