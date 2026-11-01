@@ -17,7 +17,7 @@ export function liveModelHtml(d) {
   const stance = c.pos == null ? (c.net == null ? 'Unavailable' : c.net > 0 ? 'Long' : c.net < 0 ? 'Short' : 'Flat') : c.pos ? 'Long gold' : 'Cash (no long signal)';
   const live = d.decision.live === 'v2';
   return `<span class="fx-chip" data-state="${live ? 'ok' : 'warning'}">${live ? 'Live model: v2' : 'v2 experimental'}</span> <strong>${escape(stance)}</strong> for ${escape(monthName(d.month))} · ${escape(V2_LABEL[k] || k)}
-    <small>Out of sample ${escape(m.fromMonth)}–${escape(m.toMonth)}: Sharpe ${m.strategy.sharpeAnn} vs ${m.buyHold.sharpeAnn} buy-and-hold, max drawdown ${number(m.strategy.maxDrawdownPct, 1)}% vs ${number(m.buyHold.maxDrawdownPct, 1)}%, deflated Sharpe ${number(m.deflated.probability, 2)}. ${escape(d.decision.framing || '')} ${live ? 'The v1 score below is kept for reference and is what the Accuracy ledger tracks.' : ''}</small>`;
+    <small>Out of sample ${escape(m.fromMonth)}–${escape(m.toMonth)}: Sharpe ${number(m.strategy.sharpeAnn, 2)} vs ${number(m.buyHold.sharpeAnn, 2)} buy-and-hold, max drawdown ${number(m.strategy.maxDrawdownPct, 1)}% vs ${number(m.buyHold.maxDrawdownPct, 1)}%, deflated Sharpe ${number(m.deflated.probability, 2)}. ${escape(d.decision.framing || '')} ${live ? 'The v1 score below is kept for reference and is what the Accuracy ledger tracks.' : ''}</small>`;
 }
 
 async function renderLiveModel() {

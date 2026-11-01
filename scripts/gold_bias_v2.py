@@ -263,7 +263,7 @@ def build():
                        'TREND_or_RYUSD_LF': 'Parameter-free'},
                goldSeries='Yahoo GC=F front-month futures, daily closes to month-end closes (contract rolls add small jumps; no roll adjustment).',
                note='All models on the same out-of-sample months, point-in-time inputs, costs per side included, equity compounded. '
-                    'fullPeriod repeats the parameter-free rules over every month from 2006 for comparison with Dev.')
+                    'The "Since 2006" line repeats the parameter-free rules over every month from 2006 for comparison with Dev.')
     (ROOT / 'data' / GOLD_LIVE_MODEL_FILE).write_text(json.dumps(dict(live=decision['live'], v2Model=best, decidedAt=built, decision=decision,
         summary={k: dict(deflated=v['deflated'].get('probability'), sharpe=v['strategy']['sharpeAnn'], maxDD=v['strategy']['maxDrawdownPct'])
                  for k, v in models.items()}), indent=2) + '\n')

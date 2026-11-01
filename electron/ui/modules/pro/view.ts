@@ -9,6 +9,7 @@ const na = why => `<p class="accuracy-note"><span class="fx-chip" data-state="er
 const chip = (state, text = state) => `<span class="fx-chip" data-state="${{ fresh: 'ok', aging: 'warning', stale: 'error', error: 'error', missing: 'error' }[state] || ''}">${escape(text)}</span>`;
 const money = v => v == null ? '—' : `${v < 0 ? '−' : ''}$${number(Math.abs(v), 0)}`;
 const pct = v => v == null ? '—' : `${number(v, 1)}%`;
+const sh = v => v == null ? '—' : number(v, 2);
 
 export function healthHtml(d, note) {
   if (!d) return na(note);
@@ -61,7 +62,7 @@ function accuracyBlock(card) {
     const names = { v1: 'v1 driver score (in-sample-tuned)', V2_COMPOSITE_LS: 'v2 composite (long/short)', MOM_LF: 'v2 12-month momentum (long/cash)', TREND_or_RYUSD_LF: 'v2 trend or falling real yield & dollar (long/cash)' };
     const dec = card.decision || {};
     return `<div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Model, out of sample</th><th>Sharpe (ann.)</th><th>Max drawdown</th><th>Deflated Sharpe</th></tr></thead><tbody>
-      ${Object.entries(a.summary).map(([k, x]) => `<tr${k === dec.v2Model ? ' aria-current="true"' : ''}><td>${escape(names[k] || k)}${k === dec.v2Model ? ' <small>chosen v2</small>' : ''}</td><td>${x.sharpe ?? '—'}</td><td>${number(x.maxDD, 1)}%</td><td>${x.deflated == null ? '—' : number(x.deflated, 2)}</td></tr>`).join('')}</tbody></table></div>
+      ${Object.entries(a.summary).map(([k, x]) => `<tr${k === dec.v2Model ? ' aria-current="true"' : ''}><td>${escape(names[k] || k)}${k === dec.v2Model ? ' <small>chosen v2</small>' : ''}</td><td>${sh(x.sharpe)}</td><td>${number(x.maxDD, 1)}%</td><td>${x.deflated == null ? '—' : number(x.deflated, 2)}</td></tr>`).join('')}</tbody></table></div>
       <p class="mc-meta">${chip(dec.live === 'v2' ? 'fresh' : 'aging', dec.live === 'v2' ? 'Live' : 'Experimental')} ${escape(dec.rule || '')} ${escape(dec.framing || '')} ${escape(dec.caveat || '')}</p><p class="mc-meta">${escape(a.note)}</p>`;
   }
   if (card.id === 'forecasts') {
@@ -98,10 +99,10 @@ export function backtestHtml(d, note, pick) {
     return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" width="100%" height="${h}" aria-label="Compounded out-of-sample return"><polyline fill="none" stroke="currentColor" stroke-width="1.5" points="${v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - (x - lo) / r * h).toFixed(1)}`).join(' ')}"/></svg>`; })();
   const role = k => k === 'v1' ? (dec.live === 'v1' ? chip('fresh', 'Live') : chip('aging', 'Selectable')) : k === dec.v2Model ? (dec.live === 'v2' ? chip('fresh', 'Live') : chip('aging', 'Experimental')) : chip('', 'Candidate');
   const cmp = Object.entries(d.models).map(([k, x]) => `<tr${k === sel ? ' aria-current="true"' : ''}><td><button type="button" class="btn-secondary" data-bt-model="${escape(k)}" aria-pressed="${k === sel}">${escape(MODEL_NAMES[k] || k)}</button><small>${escape(d.labels[k] || '')}</small></td><td>${role(k)}</td>
-    <td>${x.strategy.sharpeAnn ?? '—'}</td><td>${number(x.strategy.maxDrawdownPct, 1)}%</td><td>${signed(x.strategy.cagrPct, 1)}%</td><td>${pct(x.exposure)}</td><td>${x.deflated.probability == null ? '—' : number(x.deflated.probability, 2)}</td></tr>`).join('')
-    + `<tr><td><strong>Buy and hold gold</strong><small>benchmark</small></td><td></td><td>${b.sharpeAnn}</td><td>${number(b.maxDrawdownPct, 1)}%</td><td>${signed(b.cagrPct, 1)}%</td><td>100%</td><td>—</td></tr>`;
-  const row = (label, x) => `<tr><td><strong>${label}</strong></td><td>${x.months}</td><td>${signed(x.meanPct, 2)}%</td><td>${number(x.volPct, 1)}%</td><td>${x.sharpeAnn ?? '—'}</td><td>${signed(x.totalPct, 1)}%</td><td>${number(x.maxDrawdownPct, 1)}%</td><td>${pct(x.hitRate)}</td></tr>`;
-  const full = Object.entries(d.fullPeriod).map(([k, x]) => `${escape(MODEL_NAMES[k] || 'Buy and hold')}: Sharpe ${x.strategy.sharpeAnn}, max DD ${number(x.strategy.maxDrawdownPct, 1)}%`).join(' · ');
+    <td>${sh(x.strategy.sharpeAnn)}</td><td>${number(x.strategy.maxDrawdownPct, 1)}%</td><td>${signed(x.strategy.cagrPct, 1)}%</td><td>${pct(x.exposure)}</td><td>${x.deflated.probability == null ? '—' : number(x.deflated.probability, 2)}</td></tr>`).join('')
+    + `<tr><td><strong>Buy and hold gold</strong><small>benchmark</small></td><td></td><td>${sh(b.sharpeAnn)}</td><td>${number(b.maxDrawdownPct, 1)}%</td><td>${signed(b.cagrPct, 1)}%</td><td>100%</td><td>—</td></tr>`;
+  const row = (label, x) => `<tr><td><strong>${label}</strong></td><td>${x.months}</td><td>${signed(x.meanPct, 2)}%</td><td>${number(x.volPct, 1)}%</td><td>${sh(x.sharpeAnn)}</td><td>${signed(x.totalPct, 1)}%</td><td>${number(x.maxDrawdownPct, 1)}%</td><td>${pct(x.hitRate)}</td></tr>`;
+  const full = Object.entries(d.fullPeriod).map(([k, x]) => `${escape(MODEL_NAMES[k] || 'Buy and hold')}: Sharpe ${sh(x.strategy.sharpeAnn)}, max DD ${number(x.strategy.maxDrawdownPct, 1)}%`).join(' · ');
   return `${d.pointInTime ? `<p class="mc-meta">${chip('fresh', 'Point-in-time')} ${escape(d.dataNote)}</p>` : `<p class="fx-warn">${escape(d.dataNote)} Deflated Sharpe is withheld. Add FRED_API_KEY in API keys for a point-in-time run.</p>`}
     <div class="stat-grid"><div class="fx-hero"><span>Decision</span><strong>${dec.live === 'v2' ? 'v2 live' : 'v1 stays live'}</strong><small>${escape(MODEL_NAMES[dec.v2Model])} · ${escape(dec.framing || (dec.ship ? '' : 'v2 shown as experimental'))}</small></div>
       <div class="fx-hero"><span>Rule checks</span><strong>${dec.beatsV1DeflatedSharpe ? '✓' : '✗'} DSR · ${dec.beatsBuyHoldSharpe ? '✓' : '✗'} Sharpe · ${dec.beatsBuyHoldDrawdown ? '✓' : '✗'} DD</strong><small>${escape(dec.rule)}</small></div>
