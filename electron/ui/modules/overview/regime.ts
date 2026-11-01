@@ -47,22 +47,22 @@ function renderQuadrantChart(gx, iy) {
 
       <!-- Quadrant Background Zones -->
       <!-- Q2: Stagflation (Top Left) -->
-      <rect x="${pad}" y="${pad}" width="${midX - pad}" height="${midY - pad}" fill="rgba(244, 63, 94, 0.08)" rx="4" />
+      <rect x="${pad}" y="${pad}" width="${midX - pad}" height="${midY - pad}" style="fill:var(--bearish-bg)" rx="4" />
       <text x="${pad + 12}" y="${pad + 20}" fill="var(--bearish)" font-size="15" font-weight="700">Q2 · Stagflation</text>
       <text x="${pad + 12}" y="${pad + 38}" fill="var(--text-muted)" font-size="12">Growth decelerating · Inflation sticky</text>
 
       <!-- Q1: Reflation (Top Right) -->
-      <rect x="${midX}" y="${pad}" width="${midX - pad}" height="${midY - pad}" fill="rgba(16, 185, 129, 0.08)" rx="4" />
+      <rect x="${midX}" y="${pad}" width="${midX - pad}" height="${midY - pad}" style="fill:var(--bullish-bg)" rx="4" />
       <text x="${w - pad - 12}" y="${pad + 20}" text-anchor="end" fill="var(--bullish)" font-size="15" font-weight="700">Q1 · Reflation</text>
       <text x="${w - pad - 12}" y="${pad + 38}" text-anchor="end" fill="var(--text-muted)" font-size="12">Growth expanding · Pricing power</text>
 
       <!-- Q3: Deflation (Bottom Left) -->
-      <rect x="${pad}" y="${midY}" width="${midX - pad}" height="${midY - pad}" fill="rgba(168, 85, 247, 0.08)" rx="4" />
+      <rect x="${pad}" y="${midY}" width="${midX - pad}" height="${midY - pad}" style="fill:var(--overlay-2)" rx="4" />
       <text x="${pad + 12}" y="${h - pad - 26}" fill="var(--accent-purple)" font-size="15" font-weight="700">Q3 · Deflation</text>
       <text x="${pad + 12}" y="${h - pad - 10}" fill="var(--text-muted)" font-size="12">Contraction · Aggressive easing</text>
 
       <!-- Q4: Goldilocks (Bottom Right) -->
-      <rect x="${midX}" y="${midY}" width="${midX - pad}" height="${midY - pad}" fill="rgba(0, 210, 255, 0.08)" rx="4" />
+      <rect x="${midX}" y="${midY}" width="${midX - pad}" height="${midY - pad}" style="fill:var(--accent-tint-2)" rx="4" />
       <text x="${w - pad - 12}" y="${h - pad - 26}" text-anchor="end" fill="var(--accent-cyan)" font-size="15" font-weight="700">Q4 · Goldilocks</text>
       <text x="${w - pad - 12}" y="${h - pad - 10}" text-anchor="end" fill="var(--text-muted)" font-size="12">Growth robust · Inflation easing</text>
 

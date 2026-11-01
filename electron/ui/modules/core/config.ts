@@ -15,12 +15,17 @@ export const INTERVALS_MS = {
   alertCheck: 5 * 60000,
 };
 
-// SVG presentation attributes cannot reliably use CSS variables, so chart colours live here.
+// SVG presentation attributes cannot use CSS variables, so chart colours are read from the design tokens at render time.
+const token = (name: string, fallback: string): string =>
+  (typeof getComputedStyle === 'function' && typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue(name).trim()) || fallback;
 export const CHART_COLORS = {
-  accent: '#00d2ff',
-  pastPoint: '#64748b',
-  label: '#94a3b8',
-  outline: '#ffffff',
+  get accent() { return token('--accent-cyan', 'currentColor'); },
+  get pastPoint() { return token('--text-muted', 'currentColor'); },
+  get label() { return token('--text-secondary', 'currentColor'); },
+  get outline() { return token('--bg-card', 'currentColor'); },
+  get grid() { return token('--chart-grid', 'currentColor'); },
+  get bullish() { return token('--bullish', 'currentColor'); },
+  get bearish() { return token('--bearish', 'currentColor'); },
 };
 
 export const FEED_TIMEOUT_MS = 200000;

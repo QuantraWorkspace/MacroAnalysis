@@ -24,6 +24,8 @@ import { initTrading, renderTrading } from './modules/trading/view';
 import { initPro, renderPro } from './modules/pro/view';
 import { initBackendStatus } from './modules/core/backend';
 import { loadGoldLive, onGoldLive } from './modules/gold/live';
+import { initRetryButtons } from './modules/core/states';
+import { initHomeStrip, renderHomeStrip } from './modules/overview/home-strip';
 import { initCommandBar } from './modules/shell/command-bar';
 import { initTableAlign } from './modules/core/table-align';
 import { initEventDay, openEventDay, renderNextEventCard } from './modules/calendar/event-day';
@@ -85,8 +87,10 @@ initTableAlign();
 initAlerts();
 initEventDay();
 renderNextEventCard();
+initHomeStrip();
+initRetryButtons();
 // The live gold bias (v2) comes from a feed: re-render its consumers once it lands.
-onGoldLive(() => { renderCockpit(); if (state.view === 'exogenous') renderExogenous(); runAlertCheck(); });
+onGoldLive(() => { renderHomeStrip(); renderCockpit(); if (state.view === 'exogenous') renderExogenous(); runAlertCheck(); });
 void loadGoldLive();
 
 // Deep links: #<view> or #<view>/<tab>, e.g. #cockpit/scorecard.
@@ -99,6 +103,7 @@ if (link && document.getElementById(`view-${link.view}`)) {
 // Keep public actions used by inline buttons, diagnostics, and renderer checks.
 window.showToast = showToast;
 window.quantraTerminal = {
+  renderHomeStrip,
   state, summary, computeMacroCalculations, setTheme, switchView, showToast,
   calendarSurprise, scoreContribution, runAlertCheck, openEventDay, selectTab
 };

@@ -2,6 +2,7 @@
 // Markets & news view: cross-asset context, surprise index, headlines and the morning brief.
 import { $ } from '../core/dom';
 import { runFeed } from '../core/feed';
+import { errorState } from '../core/states';
 import { escape, formatTimestamp, number, signed } from '../core/format';
 import { liveGoldBias } from '../gold/live';
 import { computeMacroCalculations } from '../macro/calculations';
@@ -22,7 +23,7 @@ function corrText(c) {
 }
 
 function crossHtml(d, note) {
-  if (!d) return `<p class="accuracy-note">${escape(note || 'Cross-asset data unavailable.')}</p>`;
+  if (!d) return errorState(note || 'Cross-asset data unavailable.', '#mk-refresh');
   const g = d.gold || {};
   const row = a => a.available ? `<tr><td><strong>${escape(a.name)}</strong><small><a href="${escape(a.url)}" target="_blank" rel="noopener noreferrer">${escape(a.provider || 'FRED')} ${escape(a.series)}</a>${a.note ? ` · ${escape(a.note)}` : ''}</small></td>
       <td class="fx-num">${number(a.value, a.value > 1000 ? 0 : 2)}<small>${escape(a.date)}</small></td>
@@ -37,7 +38,7 @@ function crossHtml(d, note) {
 }
 
 function surprisesHtml(d, note) {
-  if (!d) return `<p class="accuracy-note">${escape(note || 'Surprise index unavailable.')}</p>`;
+  if (!d) return errorState(note || 'Surprise index unavailable.', '#mk-refresh');
   const ccys = Object.entries(d.currencies || {});
   return `${notice(note)}<p class="mc-intro">Actual vs forecast from ForexFactory releases, normalised per event and signed so positive = stronger than expected. Index ±100 = every release a maximal beat/miss.</p>
     ${ccys.length ? `<div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Currency</th><th>Decay index</th>${d.windows.map(w => `<th>${w}-day index</th>`).join('')}<th>Latest releases</th></tr></thead><tbody>
@@ -48,7 +49,7 @@ function surprisesHtml(d, note) {
 }
 
 function newsHtml(d, note) {
-  if (!d) return `<p class="accuracy-note">${escape(note || 'Headlines unavailable.')}</p>`;
+  if (!d) return errorState(note || 'Headlines unavailable.', '#mk-refresh');
   const feeds = (d.feeds || []).map(f => `<span class="fx-chip" data-state="${f.ok ? 'ok' : 'error'}" title="${escape(f.error || f.url)}">${escape(f.name)}${f.ok ? '' : ' · unavailable'}</span>`).join(' ');
   return `${notice(note)}<div class="exo-fx-strength">${feeds}<button type="button" class="btn-secondary" data-news-ai>Add AI impact notes</button></div>
     ${d.aiNote ? `<p class="mc-meta">${escape(d.aiNote)}</p>` : ''}
@@ -60,7 +61,7 @@ function newsHtml(d, note) {
 }
 
 function briefHtml(d, note) {
-  if (!d) return `<p class="accuracy-note">${escape(note || 'Morning brief unavailable.')}</p>`;
+  if (!d) return errorState(note || 'Morning brief unavailable.', '#mk-refresh');
   const body = d.mode === 'ai' && d.text
     ? `<div class="brief-text">${escape(d.text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/^\s*[*-]\s+/gm, '• ').replace(/\n/g, '<br>')}</div>`
     : `<ul>${(d.lines || []).map(l => `<li>${escape(l)}</li>`).join('')}</ul>`;

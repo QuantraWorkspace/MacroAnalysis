@@ -76,6 +76,11 @@ function scoreCell(v) {
   return `<td class="fx-num" data-dir="${Math.sign(v)}">${signed(v, 1)}</td>`;
 }
 
+// Visible source label on every reading (provider, plus 'interim' for stop-gap sources).
+function sourceTag(provider, interim = false) {
+  return provider ? `<span class="src-tag"${interim ? ' data-interim' : ''}>${escape(String(provider).replace(/\s*\(interim\)/i, ""))}${interim ? ' · interim' : ''}</span>` : '';
+}
+
 function inputsCell(c) {
   if (c.usd) return '<td class="fx-inputs"><span class="fx-chip" data-state="ok">USD scorecard on Overview (unchanged)</span></td>';
   return `<td class="fx-inputs">${Object.entries(FIELD).filter(([k]) => k !== 'proxy').map(([k, label]) => {
@@ -83,7 +88,8 @@ function inputsCell(c) {
     if (!i?.available) return `<span class="fx-chip" data-state="error" title="${escape(i?.reason || 'Unavailable')}">${label}: unavailable</span>`;
     const f = freshness(k, i.date);
     const val = k === 'unemployment' && i.change12m != null ? `${number(i.value, 1)}% (${signed(i.change12m, 1)}pp 12m)` : `${number(i.value, 2)}%`;
-    return `<a class="fx-chip" data-state="${f.state}" href="${escape(i.url)}" target="_blank" rel="noopener noreferrer" title="${escape(`${i.provider} · ${i.series}${i.note ? ` · ${i.note}` : ''}`)}">${label} ${val} · ${escape(f.text)}${i.offline ? ' · cached' : ''}</a>`;
+    const interim = /interim|forexfactory/i.test(`${i.provider} ${i.note || ''}`);
+    return `<a class="fx-chip" data-state="${interim ? 'interim' : f.state}" href="${escape(i.url)}" target="_blank" rel="noopener noreferrer" title="${escape(`${i.provider} · ${i.series}${i.note ? ` · ${i.note}` : ''}`)}">${label} ${val} · ${escape(f.text)}${i.offline ? ' · cached' : ''}${sourceTag(i.provider, interim)}</a>`;
   }).join('')}</td>`;
 }
 
@@ -115,7 +121,7 @@ function pairsHtml(scores) {
 function cbHtml() {
   const now = new Date();
   return `<p class="mc-intro">Policy rates from official central bank data where free (ECB, BoE, BoC, SNB, Fed via FRED). Market proxy = 2y yield or 3m interbank rate minus policy rate; it is a <strong>proxy</strong> for expectations, not a futures-implied probability. Statement tone is not scored.</p>
-  <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Bank</th><th>Policy rate</th><th>Last change</th><th>Trend (12m)</th><th>Next meeting</th><th>Market proxy</th></tr></thead><tbody>
+  <div class="fx-table-wrap"><table class="fx-table fx-cb-table"><thead><tr><th>Bank</th><th>Policy rate</th><th>Last change</th><th>Trend (12m)</th><th>Next meeting</th><th>Market proxy</th></tr></thead><tbody>
   ${(fx.banks || []).map(b => {
     const p = b.policy || {};
     const next = b.nextMeeting ? daysUntil(b.nextMeeting, now) : null;
@@ -123,7 +129,7 @@ function cbHtml() {
       ? `<a href="${escape(b.meetings?.url || '#')}" target="_blank" rel="noopener noreferrer">${escape(b.nextMeeting)}</a><small>${next === 0 ? 'today' : `in ${next} day${next === 1 ? '' : 's'}`}${b.meetings?.offline ? ' · cached calendar' : ''}</small>`
       : `<span class="fx-chip" data-state="error" title="${escape(b.meetings?.reason || '')}">unavailable</span><small>${escape(b.meetings?.reason || 'No upcoming date parsed.')}</small>`;
     const proxy = b.proxy?.available
-      ? `${number(b.proxy.value, 2)}% <small>${escape(b.proxy.label || b.proxy.series)} · ${escape(b.proxy.date)}</small><small>${escape(b.proxyRead?.read || '')}${b.proxyRead?.gap != null ? ` (${signed(b.proxyRead.gap, 2)} pp)` : ''}</small>`
+      ? `<span class="fx-rate">${number(b.proxy.value, 2)}%</span>${sourceTag(b.proxy.provider)}<small>${escape(b.proxy.label || b.proxy.series)} · ${escape(b.proxy.date)}</small><small>${escape(b.proxyRead?.read || '')}${b.proxyRead?.gap != null ? ` (${signed(b.proxyRead.gap, 2)} pp)` : ''}</small>`
       : `<span class="fx-chip" data-state="error">unavailable</span><small>${escape(b.proxy?.reason || '')}</small>`;
     return `<tr${next != null && next <= 2 ? ' class="fx-soon"' : ''}><td><strong>${escape(b.bank)}</strong><small>${escape(b.currency)}</small></td>
       <td>${p.available ? `<a class="fx-rate" href="${escape(p.url)}" target="_blank" rel="noopener noreferrer">${number(p.value, 2)}%</a><small>${escape(p.label || p.series)} · ${escape(p.provider)} · ${escape(p.date)}</small>${p.note ? `<small class="fx-warn">${escape(p.note)}</small>` : ''}` : `<span class="fx-chip" data-state="error">unavailable</span><small>${escape(p.reason || '')}</small>`}</td>

@@ -20,5 +20,6 @@ interface Window {
     runAlertCheck: typeof import('./modules/alerts/center').runAlertCheck;
     openEventDay?: (eventId: string) => void;
     selectTab?: (view: string, tab: string) => void;
+    renderHomeStrip?: () => void;
   };
 }

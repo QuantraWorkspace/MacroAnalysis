@@ -50,6 +50,7 @@ async function fetchCalendar() {
       renderSourceStatus();
       try { runAlertCheck(); } catch {}
       try { renderNextEventCard(); } catch {}
+      try { (window as any).quantraTerminal?.renderHomeStrip?.(); } catch {}
     }
   })();
   return calendarRequest;
