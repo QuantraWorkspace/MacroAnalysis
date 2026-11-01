@@ -37,11 +37,11 @@ function surprisesHtml(d, note) {
   if (!d) return `<p class="accuracy-note">${escape(note || 'Surprise index unavailable.')}</p>`;
   const ccys = Object.entries(d.currencies || {});
   return `${notice(note)}<p class="mc-intro">Actual vs forecast from ForexFactory releases, normalised per event and signed so positive = stronger than expected. Index ±100 = every release a maximal beat/miss.</p>
-    ${ccys.length ? `<div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Currency</th>${d.windows.map(w => `<th>${w}-day index</th>`).join('')}<th>Latest releases</th></tr></thead><tbody>
-    ${ccys.map(([c, v]) => `<tr><td><strong>${escape(c)}</strong></td>${d.windows.map(w => { const x = v[`${w}d`]; return `<td class="fx-num" data-dir="${Math.sign(x.index || 0)}">${x.index == null ? '—' : signed(x.index, 1)}<small>${x.n} releases</small></td>`; }).join('')}
-      <td>${(v.latest || []).map(r => `<span class="fx-chip" data-state="${r.z > 0 ? 'ok' : r.z < 0 ? 'error' : ''}" title="${escape(r.date)}">${escape(r.title)} ${escape(r.actual)} vs ${escape(r.consensus)}</span>`).join(' ')}</td></tr>`).join('')}
+    ${ccys.length ? `<div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Currency</th><th>Decay index</th>${d.windows.map(w => `<th>${w}-day index</th>`).join('')}<th>Latest releases</th></tr></thead><tbody>
+    ${ccys.map(([c, v]) => `<tr><td><strong>${escape(c)}</strong></td><td class="fx-num" data-dir="${Math.sign(v.decay?.index || 0)}">${v.decay?.index == null ? '—' : signed(v.decay.index, 1)}<small>${v.decay?.n ?? 0} weighted</small></td>${d.windows.map(w => { const x = v[`${w}d`]; return `<td class="fx-num" data-dir="${Math.sign(x.index || 0)}">${x.index == null ? '—' : signed(x.index, 1)}<small>${x.n} releases</small></td>`; }).join('')}
+      <td>${(v.latest || []).slice(0, 4).map(r => `<span class="fx-chip" data-state="${r.z > 0 ? 'ok' : r.z < 0 ? 'error' : ''}" title="${escape(r.date)}">${escape(r.title)} ${escape(r.actual)} vs ${escape(r.consensus)}</span>`).join(' ')}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="accuracy-note">No released events with a forecast recorded yet.</p>'}
-    <p class="mc-meta">${escape(d.releases)} releases since ${escape(d.historySince || '—')}. ${escape(d.note || '')} Other currencies are unavailable: the free calendar feed used here is USD-only and has no actuals; history grows with each refresh.</p>`;
+    <p class="mc-meta">${escape(d.releases)} releases since ${escape(d.historySince || '—')}. ${escape(d.note || '')}</p>`;
 }
 
 function newsHtml(d, note) {

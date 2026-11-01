@@ -169,6 +169,11 @@ def save_calendar(result):
     except Exception as error:
         warn('surprise history', error)
     try:
+        from ff_archive import refresh as archive_week
+        archive_week()
+    except Exception as error:
+        warn('ff archive', error)
+    try:
         append_history(result.get('events'))
     except Exception:
         pass

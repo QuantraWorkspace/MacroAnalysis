@@ -14,7 +14,8 @@ import math
 import re
 import sys
 
-from config import SURPRISE_CLIP, SURPRISE_MIN_HISTORY, SURPRISE_STORE, SURPRISE_WINDOWS_DAYS
+from config import (SURPRISE_CLIP, SURPRISE_HALF_LIFE_DAYS, SURPRISE_IMPACT_WEIGHTS, SURPRISE_MIN_HISTORY, SURPRISE_STORE,
+                    SURPRISE_WINDOWS_DAYS)
 from event_reaction import parse_number
 
 INVERTED = re.compile(r'unemployment|jobless|claims|claimant', re.I)
@@ -73,6 +74,23 @@ def normalised(rows):
     return out
 
 
+def decayed(rows, now):
+    """Impact-weighted mean surprise with exponential time decay (half-life SURPRISE_HALF_LIFE_DAYS)."""
+    num = den = 0.0
+    n = 0
+    for r in rows:
+        age = (now - datetime.fromisoformat(r['date'])).total_seconds() / 86400
+        if age < 0:
+            continue
+        w = SURPRISE_IMPACT_WEIGHTS.get(r.get('impact'), 0.0) * 0.5 ** (age / SURPRISE_HALF_LIFE_DAYS)
+        if w <= 0:
+            continue
+        num += w * r['z']
+        den += w
+        n += 1
+    return dict(index=round(num / den * 100 / SURPRISE_CLIP, 1) if den else None, n=n, halfLifeDays=SURPRISE_HALF_LIFE_DAYS)
+
+
 def build(store, now=None):
     now = now or datetime.now(timezone.utc)
     rows = normalised(list(store.values()))
@@ -85,18 +103,25 @@ def build(store, now=None):
             cutoff = (now - timedelta(days=days)).isoformat()
             win = [r for r in mine if r['date'] >= cutoff]
             entry[f'{days}d'] = dict(index=round(sum(r['z'] for r in win) / len(win) * 100 / SURPRISE_CLIP, 1) if win else None, n=len(win))
+        entry['decay'] = decayed(mine, now)
         entry['latest'] = sorted(mine, key=lambda r: r['date'], reverse=True)[:6]
         result[ccy] = entry
     first = min((r['date'] for r in rows), default=None)
     return dict(builtAt=now.isoformat(timespec='seconds'), windows=list(SURPRISE_WINDOWS_DAYS), currencies=result,
                 releases=len(rows), historySince=first,
-                note='Free ForexFactory feed covers one week at a time; history accumulates from each calendar refresh.')
+                note='History = ForexFactory weekly archive (backfilled from the public calendar page) plus each refresh. Decay index: impact-weighted (High 1, Medium 0.6, Low 0.3), half-life %d days.' % SURPRISE_HALF_LIFE_DAYS)
 
 
 def main():
     from economic_calendar import CACHE, read_json
     cal = read_json(CACHE / 'calendar.json') or {}
     store = save_events(cal.get('events'))
+    try:
+        from ff_archive import all_events
+        store, _ = record([e for e in all_events() if e.get('consensus')], store=dict(store))
+    except Exception as error:  # archive optional; USD store still works
+        from log_util import warn
+        warn('ff archive', error)
     return build(store)
 
 

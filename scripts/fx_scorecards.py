@@ -22,7 +22,7 @@ import json
 import re
 import html as htmllib
 
-from config import FRED_CSV_URL, FRED_SERIES_URL, FX_SCORECARDS_TTL_H
+from config import ABS_CPI_URL, FRED_CSV_URL, FRED_SERIES_URL, FX_SCORECARDS_TTL_H
 from http_util import http_get
 WEIGHTS = {'growth': 0.25, 'inflation': 0.35, 'employment': 0.20, 'monetary': 0.20}
 ADAPTATIONS = [
@@ -55,6 +55,26 @@ def parse_fred_csv(text):
         except ValueError:
             continue
     return rows
+
+
+def parse_abs_csv(text):
+    """ABS SDMX csvfilewithlabels -> [(YYYY-MM-01, value)]; quarters map to their first month."""
+    rows = []
+    for r in csv.DictReader(io.StringIO(text)):
+        p, v = r.get('TIME_PERIOD', ''), r.get('OBS_VALUE', '')
+        m = re.fullmatch(r'(\d{4})-Q([1-4])', p) or re.fullmatch(r'(\d{4})-(\d{2})', p)
+        if not m or not v:
+            continue
+        month = (int(m.group(2)) - 1) * 3 + 1 if 'Q' in p else int(m.group(2))
+        rows.append((f'{m.group(1)}-{month:02d}-01', float(v)))
+    return sorted(rows)
+
+
+def yoy_from_index(rows, periods):
+    """Percent change versus `periods` observations earlier (4 for quarterly, 12 for monthly)."""
+    if len(rows) <= periods:
+        return None
+    return (rows[-1][0], (rows[-1][1] / rows[-1 - periods][1] - 1) * 100)
 
 
 def parse_ecb_csv(text):
@@ -254,7 +274,6 @@ def unavailable(reason):
     return dict(kind='none', reason=reason)
 
 
-RBA_BLOCK = 'RBA statistics site returns "Access Denied" to automated downloads and ABS data needs a dataflow the API did not resolve; no other free monthly source found.'
 CURRENCIES = {
     'EUR': dict(name='Euro area', bank='ECB', inputs=dict(
         gdp=dict(kind='eurostat', id='namq_10_gdp EA20 CLV_PCH_SM', provider='Eurostat', transform='level',
@@ -285,7 +304,9 @@ CURRENCIES = {
         proxy={**fred('IR3TIB01JPM156N'), 'label': '3m interbank rate (OECD)'})),
     'AUD': dict(name='Australia', bank='RBA', inputs=dict(
         gdp={**fred('NAEXKP01AUQ657S'), 'transform': 'qoq_to_yoy'},
-        cpi=unavailable(RBA_BLOCK),
+        cpi=dict(kind='abs', id='CPI 1.10001.10.50.Q', provider='ABS', label='CPI y/y (quarterly, all groups)', transform='index_yoy', periods=4,
+                 url='https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia',
+                 fetch=ABS_CPI_URL),
         unemployment=fred('LRHUTTTTAUM156S'),
         policy={**fred('IRSTCI01AUM156N'), 'label': 'Overnight interbank rate (OECD monthly)', 'note': 'Proxy for the RBA cash rate target: RBA tables block automated downloads.'},
         y10=fred('IRLTLT01AUM156N'),
@@ -305,7 +326,7 @@ CURRENCIES = {
         gdp={**fred('NAEXKP01CHQ657S'), 'transform': 'qoq_to_yoy'},
         cpi=dict(kind='snb', id='plkopr VVP', code='VVP', provider='SNB data portal', url='https://data.snb.ch/en/topics/snb/cube/plkopr',
                  fetch='https://data.snb.ch/api/cube/plkopr/data/csv/en?fromDate=2024-01'),
-        unemployment=unavailable('No free machine-readable Swiss unemployment series found (OECD/FRED has none; SECO/FSO need manual downloads).'),
+        unemployment={**fred('LRHUTTTTCHQ156S'), 'label': 'Unemployment rate (OECD, quarterly)'},
         policy=dict(kind='snb', id='snbgwdzid ZIG', code='ZIG', provider='SNB data portal', label='SNB policy rate', url='https://data.snb.ch/en/topics/snb/cube/snbgwdzid',
                     fetch='https://data.snb.ch/api/cube/snbgwdzid/data/csv/en?fromDate=2023-01-01'),
         y10=fred('IRLTLT01CHM156N'),
@@ -341,6 +362,8 @@ def fetch_rows(spec, get=_get):
         return parse_boe(get(spec['fetch']))
     if kind == 'valet':
         return parse_valet(get(spec['fetch']), spec['id'])
+    if kind == 'abs':
+        return parse_abs_csv(get(spec['fetch']))
     if kind == 'snb':
         return parse_snb(get(spec['fetch']), spec['code'])
     raise ValueError('unknown source')
@@ -351,7 +374,8 @@ def build_input(spec, rows, offline=None):
         return dict(available=False, reason=spec['reason'])
     if not rows:
         return dict(available=False, reason=f'{spec["provider"]} {spec["id"]}: no observations returned.', url=spec['url'])
-    latest = yoy_from_qoq(rows) if spec.get('transform') == 'qoq_to_yoy' else rows[-1]
+    t = spec.get('transform')
+    latest = yoy_from_qoq(rows) if t == 'qoq_to_yoy' else yoy_from_index(rows, spec['periods']) if t == 'index_yoy' else rows[-1]
     if latest is None:
         return dict(available=False, reason='Not enough quarters to compute y/y.', url=spec['url'])
     out = dict(available=True, date=latest[0], value=round(latest[1], 4), provider=spec['provider'], series=spec['id'],

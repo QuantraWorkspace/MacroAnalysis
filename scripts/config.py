@@ -120,3 +120,15 @@ RANGE_DAYS = 14               # mean absolute close-to-close move used as a vola
 # Export palette for Excel/PDF analysis reports (hex without '#').
 EXPORT_COLORS = dict(navy='172B4D', blue='315FBD', muted='606B79', body='343B47', correct='237957', incorrect='BA4654',
                      heading_fill='E8EDF5', white='FFFFFF', label_fill='F0F3F8', rule='E1E6EE', footer_rule='DCE2EC')
+
+# Australia CPI: ABS SDMX (no key), quarterly all-groups index, weighted average of eight capitals.
+ABS_CPI_URL = 'https://data.api.abs.gov.au/rest/data/ABS,CPI/1.10001.10.50.Q?lastNObservations=8&format=csvfilewithlabels'
+
+# Data archive (prerequisite for playbooks, event studies and point-in-time backtests).
+ARCHIVE_DIR = LOCAL_DIR / 'archive'
+FF_ARCHIVE_DIR = ARCHIVE_DIR / 'ff'              # one merged file per FF week + raw timestamped snapshots
+SERIES_ARCHIVE_DIR = ARCHIVE_DIR / 'series'      # timestamped snapshot of every cached feed payload, written on change
+FF_CURRENCIES = ('USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'CNY')
+SURPRISE_HALF_LIFE_DAYS = 30
+SURPRISE_IMPACT_WEIGHTS = {'High': 1.0, 'Medium': 0.6, 'Low': 0.3}
+FF_BACKFILL_WEEKS = 26   # past weeks fetched once by 'ff_archive.py --backfill' (one polite request per week)

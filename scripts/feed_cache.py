@@ -5,7 +5,7 @@ from pathlib import Path
 
 from live_data import atomic_json
 
-from config import CACHE_DIR
+from config import CACHE_DIR, SERIES_ARCHIVE_DIR
 
 
 def _path(key, cache_dir=None):
@@ -13,9 +13,32 @@ def _path(key, cache_dir=None):
     return Path(cache_dir or CACHE_DIR) / f'{safe}.json'
 
 
-def save(key, payload, cache_dir=None, now=None):
-    stamp = (now or datetime.now(timezone.utc)).isoformat(timespec='seconds')
+def snapshot(key, payload, when, archive_dir=None):
+    """Timestamped copy of a fetched payload under SERIES_ARCHIVE_DIR/<key>/, written only when it changed."""
+    from hashlib import sha256
+    d = Path(archive_dir or SERIES_ARCHIVE_DIR) / _path(key).stem
+    digest = sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
+    marker = d / 'latest.sha256'
+    try:
+        if marker.read_text() == digest:
+            return None
+    except OSError:
+        pass
+    path = d / f'{when.strftime("%Y%m%dT%H%M%SZ")}.json'
+    atomic_json(path, dict(savedAt=when.isoformat(timespec='seconds'), payload=payload))
+    marker.write_text(digest)
+    return path
+
+
+def save(key, payload, cache_dir=None, now=None, archive=True):
+    when = now or datetime.now(timezone.utc)
+    stamp = when.isoformat(timespec='seconds')
     atomic_json(_path(key, cache_dir), dict(savedAt=stamp, payload=payload))
+    if archive and cache_dir is None:   # tests pass a temp cache_dir; only real fetches are archived
+        try:
+            snapshot(key, payload, when)
+        except (OSError, TypeError, ValueError):
+            pass
     return stamp
 
 

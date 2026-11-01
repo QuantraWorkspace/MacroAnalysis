@@ -1,0 +1,80 @@
+"""Tests for the v11 data archive and missing-data sources."""
+from datetime import datetime, timedelta, timezone
+import json
+
+import feed_cache
+import ff_archive
+import fx_scorecards
+import surprise_index
+
+NOW = datetime(2026, 11, 1, 6, 0, tzinfo=timezone.utc)
+
+
+def test_parse_abs_csv_quarters_and_yoy():
+    text = 'TIME_PERIOD,OBS_VALUE\n2025-Q3,100.0\n2025-Q4,101.0\n2026-Q1,101.5\n2026-Q2,102.0\n2026-Q3,103.9\n'
+    rows = fx_scorecards.parse_abs_csv(text)
+    assert rows[0] == ('2025-07-01', 100.0) and rows[-1] == ('2026-07-01', 103.9)
+    d, v = fx_scorecards.yoy_from_index(rows, 4)
+    assert d == '2026-07-01' and abs(v - 3.9) < 1e-9
+    assert fx_scorecards.yoy_from_index(rows[:4], 4) is None
+
+
+def test_aud_cpi_and_chf_unemployment_now_have_sources():
+    assert fx_scorecards.CURRENCIES['AUD']['inputs']['cpi']['kind'] == 'abs'
+    assert fx_scorecards.CURRENCIES['CHF']['inputs']['unemployment']['id'] == 'LRHUTTTTCHQ156S'
+    assert fx_scorecards.CURRENCIES['JPY']['inputs']['cpi']['kind'] == 'none'   # FRED series ends 2021; stays unavailable
+
+
+def test_normalize_week_keeps_all_configured_currencies():
+    rows = [dict(title='CPI y/y', country='EUR', date='2026-11-03T05:00:00-05:00', impact='High', forecast='2.1%', previous='2.0%'),
+            dict(title='Holiday', country='XXX', date='2026-11-03T00:00:00-05:00')]
+    out = ff_archive.normalize_week(rows)
+    assert len(out) == 1 and next(iter(out.values()))['currency'] == 'EUR'
+
+
+def test_merge_keeps_actual_once_seen_and_fills_from_page():
+    when = '2026-11-03T10:00:00+00:00'
+    eid = ff_archive.event_id('CPI y/y', when)
+    archive = dict(events={eid: dict(title='CPI y/y', currency='EUR', date=when, impact='High', consensus='2.1%', previous='2.0%', actual='2.3%')})
+    schedule = {eid: dict(title='CPI y/y', currency='EUR', date=when, impact='High', consensus='2.1%', previous='2.0%', actual='')}
+    merged = ff_archive.merge(archive, schedule, [])
+    assert merged[eid]['actual'] == '2.3%'
+    page = [dict(title='GDP q/q', currency='JPY', date=when, actual='0.4%', consensus='0.2%', previous='0.1%', impact='Medium')]
+    merged = ff_archive.merge({}, {}, page)
+    row = next(iter(merged.values()))
+    assert row['consensus'] == '0.2%' and row['impact'] == 'Medium' and row['actual'] == '0.4%'
+
+
+def test_backfill_writes_one_file_per_week(tmp_path):
+    calls = []
+    def fake(week, now):
+        calls.append(week)
+        return [dict(title='CPI', currency='CAD', date=f'{week}T13:30:00+00:00', actual='2.0%', consensus='1.9%')]
+    out = ff_archive.backfill(3, now=NOW, actuals_fn=fake, archive_dir=tmp_path)
+    assert [o['week'] for o in out] == ['2026-10-25', '2026-10-18', '2026-10-11'] == calls
+    events = ff_archive.all_events(tmp_path)
+    assert len(events) == 3 and all(e['currency'] == 'CAD' for e in events)
+
+
+def test_refresh_snapshots_raw_only_on_change(tmp_path):
+    feed = json.dumps([dict(title='Retail Sales', country='GBP', date='2026-11-02T07:00:00+00:00', impact='High', forecast='0.3%', previous='0.1%')])
+    get = lambda url, browser=False: feed
+    ff_archive.refresh(now=NOW, get=get, actuals_fn=lambda w, n: [], archive_dir=tmp_path)
+    ff_archive.refresh(now=NOW + timedelta(hours=1), get=get, actuals_fn=lambda w, n: [], archive_dir=tmp_path)
+    assert len(list((tmp_path / 'raw').glob('*.json'))) == 1
+    assert (tmp_path / '2026-11-01.json').exists()
+
+
+def test_decay_index_weights_recent_high_impact():
+    rows = [dict(date=(NOW - timedelta(days=1)).isoformat(), impact='High', z=2.0),
+            dict(date=(NOW - timedelta(days=90)).isoformat(), impact='High', z=-2.0),
+            dict(date=(NOW - timedelta(days=1)).isoformat(), impact='Holiday', z=-2.0)]
+    d = surprise_index.decayed(rows, NOW)
+    assert d['n'] == 2 and d['index'] > 50
+
+
+def test_series_snapshot_dedupes(tmp_path):
+    assert feed_cache.snapshot('fx-test', {'a': 1}, NOW, tmp_path) is not None
+    assert feed_cache.snapshot('fx-test', {'a': 1}, NOW + timedelta(hours=1), tmp_path) is None
+    assert feed_cache.snapshot('fx-test', {'a': 2}, NOW + timedelta(hours=2), tmp_path) is not None
+    assert len(list((tmp_path / 'fx-test').glob('*.json'))) == 2

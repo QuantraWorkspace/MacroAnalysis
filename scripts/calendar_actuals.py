@@ -75,7 +75,7 @@ def _days(html):
     raise ValueError('The actual-value provider did not supply calendar events.')
 
 
-def parse_actuals(html, coverage_start, now=None):
+def parse_actuals(html, coverage_start, now=None, currencies=('USD',)):
     """Return confirmed numeric USD actuals for the requested ET calendar week.
 
     The provider's date and clock labels depend on the page's local timezone.
@@ -106,7 +106,8 @@ def parse_actuals(html, coverage_start, now=None):
             if not start <= when.astimezone(ET).date() < end:
                 continue
             requested_week_seen = True
-            if (row.get('currency') != 'USD' or when > now
+            currency = row.get('currency')
+            if ((currencies is not None and currency not in currencies) or not isinstance(currency, str) or when > now
                     or row.get('leaked') not in (False, None)
                     or row.get('timeMasked') is True
                     or _UNKNOWN_TIME.fullmatch(str(row.get('timeLabel') or '').strip())):
@@ -121,9 +122,15 @@ def parse_actuals(html, coverage_start, now=None):
                     or not str(provider_id).isdecimal() or int(provider_id) <= 0):
                 continue
             provider_id = str(int(provider_id))
-            event = dict(title=title.strip(), currency='USD', date=when.isoformat(),
+            event = dict(title=title.strip(), currency=currency[:3], date=when.isoformat(),
                          actual=actual, sourceUrl=f'{page_url}#detail={provider_id}',
                          providerEventId=str(provider_id))
+            for field, key in (('consensus', 'forecast'), ('previous', 'previous')):
+                v = _value(row.get(key))
+                if v is not None:
+                    event[field] = v
+            if str(row.get('impactName') or '').lower() in ('high', 'medium', 'low'):
+                event['impact'] = str(row['impactName']).capitalize()
             revision = _value(row.get('revision'))
             if revision is not None:
                 event['revision'] = revision
@@ -137,7 +144,7 @@ def parse_actuals(html, coverage_start, now=None):
                   key=lambda event: (event['date'], event['title']))
 
 
-def released_actuals(coverage_start, now=None):
+def released_actuals(coverage_start, now=None, currencies=('USD',)):
     """Fetch once, without credentials or retries; raise ValueError on failure."""
     url = source_url(coverage_start)
     request = Request(url, headers={'User-Agent': 'MacroAnalysis/1.0', 'Accept': 'text/html'})
@@ -148,4 +155,4 @@ def released_actuals(coverage_start, now=None):
         raise ValueError('The actual-value provider is unavailable. Please try again later.') from None
     if len(raw) > MAX_RESPONSE_BYTES:
         raise ValueError('The actual-value provider response is too large.')
-    return parse_actuals(raw.decode('utf-8', errors='replace'), coverage_start, now)
+    return parse_actuals(raw.decode('utf-8', errors='replace'), coverage_start, now, currencies)
