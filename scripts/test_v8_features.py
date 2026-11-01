@@ -33,13 +33,14 @@ class CrossAsset(unittest.TestCase):
     def test_build_marks_missing_and_monthly(self):
         gold = rows('2026-01-01', [2000 + (i % 5) for i in range(70)])
         out = cross_asset.build({'spx': rows('2026-01-01', [5000 + (i % 5) for i in range(70)]),
-                                 'copper': [('2026-07-01', 100.0), ('2026-08-01', 110.0)]}, gold, {'wti': 'FRED DCOILWTICO: down'})
+                                 'copper:fallback': [('2026-07-01', 100.0), ('2026-08-01', 110.0)]}, gold, {'wti': 'FRED DCOILWTICO: down'})
         by = {a['id']: a for a in out['assets']}
         self.assertEqual(by['spx']['goldCorr'], 1.0)
         self.assertFalse(by['wti']['available'])
         self.assertIn('DCOILWTICO', by['wti']['reason'])
         self.assertEqual(by['copper']['changes'], {'1d': None, '1w': None, '1m': 10.0})
         self.assertIsNone(by['copper']['goldCorr'])
+        self.assertEqual(by['copper']['series'], 'PCOPPUSDM')   # Yahoo daily missing -> IMF monthly fallback
 
 
 class Surprise(unittest.TestCase):

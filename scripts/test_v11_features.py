@@ -83,7 +83,7 @@ def test_series_snapshot_dedupes(tmp_path):
 def test_copper_gold_ratio_and_yahoo_parse():
     import cross_asset
     text = json.dumps({'chart': {'result': [{'timestamp': [1793000000, 1793086400], 'indicators': {'quote': [{'close': [5.0, None]}]}}]}})
-    assert cross_asset.parse_yahoo_chart(text) == [('2026-10-27', 5.0)]
+    assert cross_asset.parse_yahoo_chart(text) == [(datetime.fromtimestamp(1793000000, timezone.utc).date().isoformat(), 5.0)]
     days = [(datetime(2026, 1, 1) + timedelta(days=i)).date().isoformat() for i in range(60)]
     series = {'copper': [(d, 5.0 + i * 0.01) for i, d in enumerate(days)], 'gold': [(d, 4000.0) for d in days]}
     r = cross_asset.ratio(dict(id='cg', name='x', num='copper', den='gold', scale=1000), series)
