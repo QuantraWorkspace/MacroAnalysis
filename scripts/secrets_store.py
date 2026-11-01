@@ -4,6 +4,7 @@ CLI (JSON on stdin): secrets_store.py status | set {name, value} | delete {name}
 Only names in config.MANAGED_KEYS are accepted. Values are never printed or logged; status reports the source only.
 """
 import json
+import os
 import subprocess
 import sys
 
@@ -13,6 +14,8 @@ SECURITY = '/usr/bin/security'
 
 
 def available():
+    if os.environ.get('KAIROS_NO_KEYCHAIN') == '1':          # CI / tests: never touch the user's keychain
+        return False
     return sys.platform == 'darwin'
 
 

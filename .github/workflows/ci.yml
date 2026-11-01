@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-14
+    timeout-minutes: 20
+    env:
+      # Tests must not reach the network: any accidental urllib/fetch call fails fast instead of hitting live APIs.
+      HTTP_PROXY: http://127.0.0.1:9
+      HTTPS_PROXY: http://127.0.0.1:9
+      NO_PROXY: 127.0.0.1,localhost
+      KAIROS_OFFLINE: '1'
+      KAIROS_NO_KEYCHAIN: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '23'
+          cache: npm
+      - name: Install Python deps
+        run: python -m pip install -r requirements-dev.txt
+        env: { HTTP_PROXY: '', HTTPS_PROXY: '' }
+      - name: Install Node deps
+        run: npm ci
+        env: { HTTP_PROXY: '', HTTPS_PROXY: '' }
+      - name: Build
+        run: npm run build
+      - name: Renderer verify
+        run: npm run test:renderer
+      - name: Python tests
+        run: python -m pytest -q scripts
