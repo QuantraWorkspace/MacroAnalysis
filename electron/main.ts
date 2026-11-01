@@ -442,6 +442,23 @@ function registerIpcHandlers() {
       return JSON.parse(stdout);
     } catch { return { error: 'FX scorecard data is unavailable or timed out.' }; }
   });
+  // Whitelisted data scripts (scripts/feeds.json): argv only, optional JSON on stdin.
+  const FEEDS = JSON.parse(fs.readFileSync(path.join(SCRIPTS_DIR, 'feeds.json'), 'utf-8'));
+  ipcMain.handle('macro:feed', async (_event, name, args, input) => {
+    const spec = typeof name === 'string' && !name.startsWith('_') ? FEEDS[name] : null;
+    if (!spec) return { error: 'Unknown feed.' };
+    const list = Array.isArray(args) ? args.map(String) : [];
+    const ok = list.every(a => (spec.flags || []).includes(a) || (spec.commands || []).includes(a) || (spec.series && /^[A-Z0-9]{2,20}$/.test(a)));
+    if (!ok) return { error: 'Argument not allowed for this feed.' };
+    try {
+      const command = execFileAsync('python3', [path.join(SCRIPTS_DIR, spec.script), ...list], { cwd: SCRIPTS_DIR, timeout: spec.timeoutMs, maxBuffer: 8000000 });
+      command.child.stdin.end(input === undefined ? '' : JSON.stringify(input));
+      return JSON.parse((await command).stdout);
+    } catch (err) {
+      console.warn(`[feed] ${name} failed:`, err.message);
+      return { error: 'Feed is unavailable or timed out.' };
+    }
+  });
   // Native desktop notification for an alert raised by the renderer's alert rules.
   ipcMain.handle('macro:notify', (_event, payload) => {
     const title = String(payload?.title || 'Kairos alert').slice(0, 120);

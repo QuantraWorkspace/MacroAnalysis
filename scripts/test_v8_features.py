@@ -148,3 +148,14 @@ class CachedOrFetch(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FeedRunner(unittest.TestCase):
+    def test_whitelist(self):
+        import feed_runner
+        cmd, t = feed_runner.argv_for('journal', ['add'])
+        self.assertTrue(cmd[1].endswith('journal.py') and cmd[2] == 'add' and t == 20)
+        self.assertTrue(feed_runner.argv_for('alfred', ['PAYEMS'])[0][-1] == 'PAYEMS')
+        for name, args in (('nope', []), ('news', ['--rm']), ('journal', ['; rm']), ('_comment', [])):
+            with self.assertRaises(ValueError):
+                feed_runner.argv_for(name, args)

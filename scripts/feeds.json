@@ -1,0 +1,9 @@
+{
+  "_comment": "Whitelisted data scripts callable from the renderer via IPC macro:feed and POST /api/feed. Shared by electron/main.ts and scripts/serve_dashboard.py.",
+  "cross-asset": {"script": "cross_asset.py", "flags": ["--refresh"], "timeoutMs": 180000},
+  "surprises":   {"script": "surprise_index.py", "flags": [], "timeoutMs": 30000},
+  "news":        {"script": "news.py", "flags": ["--refresh", "--ai"], "timeoutMs": 120000},
+  "brief":       {"script": "morning_brief.py", "flags": ["--refresh"], "timeoutMs": 120000},
+  "journal":     {"script": "journal.py", "commands": ["list", "add", "update", "close", "delete"], "timeoutMs": 20000},
+  "alfred":      {"script": "alfred.py", "series": true, "timeoutMs": 60000}
+}

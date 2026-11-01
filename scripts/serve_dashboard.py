@@ -151,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({'error':'Request origin or session token rejected'},403)
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if not 0<=length<=(200000 if urlsplit(self.path).path == '/api/technical-analysis' else 20000 if urlsplit(self.path).path == '/api/workspace' else 4096):
+            if not 0<=length<=(200000 if urlsplit(self.path).path == '/api/technical-analysis' else 20000 if urlsplit(self.path).path in ('/api/workspace', '/api/feed') else 4096):
                 return self.reply({'error':'Request too large'},413)
             body=json.loads(self.rfile.read(length) or b'{}')
             if not isinstance(body,dict):
@@ -175,6 +175,16 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as error:
                 warn('serve_dashboard', error)
                 return self.reply({'error':'The analysis could not be exported. Please try again.'},503)
+        if path=='/api/feed':
+            import subprocess
+            from feed_runner import run
+            try:
+                return self.reply(run(body.get('name'), body.get('args'), body.get('input')))
+            except ValueError as error:
+                return self.reply({'error':str(error)},400)
+            except (subprocess.TimeoutExpired, OSError) as error:
+                warn('serve_dashboard feed', error)
+                return self.reply({'error':'Feed is unavailable or timed out.'},503)
         if path=='/api/workspace':
             from workspace import write
             try: return self.reply(write(body, [s['id'] for s in current()['series']]))

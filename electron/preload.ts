@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   recordActual: (eventId, actual, sourceUrl) => ipcRenderer.invoke('macro:record-actual', eventId, actual, sourceUrl),
   getCalendar: () => ipcRenderer.invoke('macro:get-calendar'),
   getEventReactions: () => ipcRenderer.invoke('macro:event-reactions'),
+  runFeed: (name: string, args?: string[], input?: unknown) => ipcRenderer.invoke('macro:feed', name, args || [], input),
   getFxScorecards: (refresh?: boolean) => ipcRenderer.invoke('macro:fx-scorecards', refresh === true),
   notify: (payload) => ipcRenderer.invoke('macro:notify', payload),
   onAlertClicked: (callback) => ipcRenderer.on('macro:alert-clicked', (_event, id) => callback(id)),
