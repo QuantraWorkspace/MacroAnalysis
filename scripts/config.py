@@ -35,3 +35,13 @@ MAX_RESPONSE_BYTES = 8_000_000
 # Cache freshness (hours) for the standalone feed scripts.
 EVENT_REACTIONS_TTL_H = 12
 FX_SCORECARDS_TTL_H = 6
+
+# Local dashboard server (browser mode). Loopback only.
+SERVER_HOST = '127.0.0.1'
+SERVER_PORT = 8765
+LOOPBACK_NAMES = ('127.0.0.1', 'localhost')
+
+# Intelligent Engine (Gemini). The key comes only from the environment or .env.
+GEMINI_GENERATE_URL = 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+TIMEOUT_GEMINI = 60
+GEMINI_RETRY_429_S = 2.0

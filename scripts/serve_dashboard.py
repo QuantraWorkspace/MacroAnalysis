@@ -1,4 +1,5 @@
 """Local-only dashboard server. Keys stay in the backend, outside the served folder."""
+from config import LOOPBACK_NAMES, SERVER_HOST, SERVER_PORT
 from log_util import warn
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
@@ -25,13 +26,20 @@ def current():
     path=OUT/'current.json'
     return json.loads(path.read_text()) if path.exists() else json.loads((OUT/'data.json').read_text())
 
+def loopback_hosts(port):
+    return tuple(f'{name}:{port}' for name in LOOPBACK_NAMES)
+
+
+def allowed_origins(port):
+    return tuple(f'http://{host}' for host in loopback_hosts(port))
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass  # Never log key-bearing requests or provider response bodies.
 
     def allowed(self):
-        host=self.headers.get('Host','')
-        return host in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}')
+        return self.headers.get('Host','') in loopback_hosts(self.server.server_port)
 
     def reply(self,payload,status=200,mime='application/json',filename=None):
         body=json.dumps(payload,allow_nan=False).encode() if mime=='application/json' else payload
@@ -138,8 +146,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         origin=self.headers.get('Origin')
-        expected=f'http://{self.headers.get("Host","")}'
-        if not self.allowed() or origin not in (None,expected) or self.headers.get('X-Macro-Token')!=TOKEN:
+        # Fixed allow-list built from our own port, never echoed from the request's Host header.
+        if not self.allowed() or (origin is not None and origin not in allowed_origins(self.server.server_port)) or self.headers.get('X-Macro-Token')!=TOKEN:
             return self.reply({'error':'Request origin or session token rejected'},403)
         try:
             length=int(self.headers.get('Content-Length','0'))
@@ -224,23 +232,23 @@ class Handler(BaseHTTPRequestHandler):
             LOCK.release()
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=8765)
+    parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=SERVER_PORT)
     parser.add_argument('--open',action='store_true')
     args=parser.parse_args()
     if args.open:
         import webbrowser
         from urllib.request import urlopen
         try:
-            with urlopen(f'http://127.0.0.1:{args.port}/api/status',timeout=1) as response:
+            with urlopen(f'http://{SERVER_HOST}:{args.port}/api/status',timeout=1) as response:
                 running=json.load(response)
             if 'csrf' in running and 'keyConfigured' in running:
-                webbrowser.open(f'http://127.0.0.1:{args.port}')
+                webbrowser.open(f'http://{SERVER_HOST}:{args.port}')
                 raise SystemExit(0)
         except (OSError,ValueError):
             pass
-    server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
+    server=ThreadingHTTPServer((SERVER_HOST,args.port),Handler)
     print(f'Macro Observatory: http://127.0.0.1:{args.port}',flush=True)
     if args.open:
         import webbrowser
-        threading.Timer(.5,lambda:webbrowser.open(f'http://127.0.0.1:{args.port}')).start()
+        threading.Timer(.5,lambda:webbrowser.open(f'http://{SERVER_HOST}:{args.port}')).start()
     server.serve_forever()

@@ -1,6 +1,7 @@
 #!/bin/zsh
 
-PROJECT_DIR="/Users/bunkheangheng/Desktop/Project/macro_terminal"
+# Project root = parent of this script's directory; override with KAIROS_PROJECT_DIR.
+PROJECT_DIR="${KAIROS_PROJECT_DIR:-${0:A:h:h}}"
 
 if [[ ! -d "$PROJECT_DIR" ]]; then
   osascript -e "display alert \"Kairos Macro Terminal Error\" message \"Project directory not found at $PROJECT_DIR\" as critical"

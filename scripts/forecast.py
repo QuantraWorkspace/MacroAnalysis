@@ -9,7 +9,7 @@ import secrets
 import shlex
 from live_data import OUT, shift_month, fingerprint, stamp, atomic_json
 
-from config import LOCAL_DIR as LOCAL, ENV_FILE
+from config import LOCAL_DIR as LOCAL, ENV_FILE, GEMINI_GENERATE_URL, GEMINI_RETRY_429_S, TIMEOUT_GEMINI
 DEFAULT_MODEL='gemini-flash-lite-latest'
 
 def config():
@@ -147,18 +147,21 @@ def call_gemini(ctx, settings):
     for m in models_to_try:
         active_model = m
         for key in keys_to_try:
-            request=Request(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent',
+            request=Request(GEMINI_GENERATE_URL.format(model=m),
                             data=json.dumps(body).encode(),method='POST',
                             headers={'x-goog-api-key':key,'Content-Type':'application/json'})
             success = False
             for attempt in range(2):
                 try:
-                    with urlopen(request,timeout=60) as response:
+                    with urlopen(request,timeout=TIMEOUT_GEMINI) as response:
                         raw=json.load(response)
                         success = True
                         break
                 except HTTPError as e:
                     last_err = e
+                    if e.code == 429 and attempt < 1:
+                        time.sleep(GEMINI_RETRY_429_S)  # brief backoff, then retry this key once
+                        continue
                     if e.code == 429:
                         break # Try next key
                     if e.code in (503,) and attempt < 1:
