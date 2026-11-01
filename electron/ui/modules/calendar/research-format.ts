@@ -100,15 +100,15 @@ function formatResearchContent(data: any): string {
 
     if (scenario || usdImpact) {
       return `
-        ${scenario ? `<div style="margin-bottom: 6px; line-height: 1.45;"><strong style="color: var(--text-highlight);">Forecast:</strong> ${escape(scenario)}</div>` : ''}
-        ${usdImpact ? `<div style="line-height: 1.45;"><strong style="color: var(--accent-cyan);">USD Impact:</strong> ${escape(usdImpact)}</div>` : ''}
+        ${scenario ? `<div style="margin-bottom: var(--sp-2); line-height: var(--lh-body);"><strong style="color: var(--text-highlight);">Forecast:</strong> ${escape(scenario)}</div>` : ''}
+        ${usdImpact ? `<div style="line-height: var(--lh-body);"><strong style="color: var(--accent-cyan);">USD Impact:</strong> ${escape(usdImpact)}</div>` : ''}
       `;
     }
 
     // Fallback: render first 2 paragraphs
     const paragraphs = r.blocks.filter((b: any) => b && b.kind === 'paragraph' && b.text).map((b: any) => b.text.trim());
     if (paragraphs.length > 0) {
-      return `<div style="line-height: 1.45; color: var(--text-main);">${escape(paragraphs.slice(0, 2).join(' '))}</div>`;
+      return `<div style="line-height: var(--lh-body); color: var(--text-main);">${escape(paragraphs.slice(0, 2).join(' '))}</div>`;
     }
   }
 

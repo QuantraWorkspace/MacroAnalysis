@@ -413,7 +413,7 @@ async function openAnalysisModal(eventId: string) {
         ${whyWrong && !reportText.includes(whyWrong) ? `<section class="analysis-section-card"><div class="section-title"><i data-lucide="list-checks"></i><span>What drove the outcome</span></div>${formatAnalysisParagraph(whyWrong)}</section>` : ''}
       `;
     } else {
-      bodyEl.innerHTML = topHeroBanner || '<p style="color: var(--text-muted); text-align: center; padding: 30px;">No research available for this event yet.</p>';
+      bodyEl.innerHTML = topHeroBanner || '<p style="color: var(--text-muted); text-align: center; padding: var(--sp-6);">No research available for this event yet.</p>';
     }
   }
 

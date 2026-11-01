@@ -24,15 +24,15 @@ function showForecast(result) {
         <td style="color: var(--accent-purple); font-weight: 700; font-family: var(--font-mono);">${fmt(s, p.estimate)}<span class="date-sub">Range ${fmt(s, p.low)} to ${fmt(s, p.high)}</span></td>
         <td style="font-family: var(--font-mono);">${fmt(s, p.baseline)}<span class="date-sub">Baseline MAE: ${number(p.baseline_mae, s.decimals)}</span></td>
         <td style="font-family: var(--font-mono);">${actual ? `Published: <strong>${fmt(s, actual[1])}</strong>` : '<span class="badge-pill">Awaiting Release</span>'}</td>
-        <td><span style="font-size: 13px; color: var(--text-secondary); line-height: 1.4;">${escape(sanitizeEngineText(p.reason))}</span></td>
+        <td><span style="font-size: var(--fs-body); color: var(--text-secondary); line-height: var(--lh-snug);">${escape(sanitizeEngineText(p.reason))}</span></td>
       </tr>
     `;
   }).join('');
 
   const displayModel = 'Intelligent Engine';
   $('forecast-results').innerHTML = `
-    <div style="margin-bottom: 14px; font-size: 14px; background: var(--bg-inset); padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-      <div style="font-weight: 700; color: var(--text-highlight); margin-bottom: 4px;">${displayModel} · Generated ${escape(result.generatedAt)}</div>
+    <div style="margin-bottom: var(--sp-4); font-size: var(--fs-body); background: var(--bg-inset); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+      <div style="font-weight: 700; color: var(--text-highlight); margin-bottom: var(--sp-1);">${displayModel} · Generated ${escape(result.generatedAt)}</div>
       <p style="margin: 0; color: var(--text-secondary);">${escape(sanitizeEngineText(result.outlook))}</p>
     </div>
     <div class="table-scroll"><table class="indicators-table"><thead><tr><th>Indicator / Target</th><th>Intelligent Forecast</th><th>Persistence Baseline</th><th>Outcome</th><th>Rationale</th></tr></thead><tbody>${rows}</tbody></table></div>

@@ -158,7 +158,7 @@ function renderExoFx(scores) {
   const pos = ranked.findIndex(r => r.ccy === 'USD');
   el.innerHTML = pos < 0 ? '' : `<span>USD macro rank vs majors: <strong>${pos + 1} of ${ranked.length}</strong></span>
     ${ranked.map(r => `<span class="fx-chip" data-state="${r.ccy === 'USD' ? 'ok' : ''}">${r.ccy} ${signed(r.score, 0)}</span>`).join('')}
-    <button type="button" class="btn-link" data-goto-fx>Open FX strength</button>`;
+    <button type="button" class="btn-secondary" data-goto-fx>Open FX strength</button>`;
 }
 
 export function initFx(goto) {

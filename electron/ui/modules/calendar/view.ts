@@ -16,7 +16,7 @@ async function renderCalendar(refresh = false) {
 
   let refreshed = true;
   if (refresh || !calendarState.data) {
-    if (!calendarState.data) tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: 30px;"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 6px;"></i> Fetching economic calendar...</td></tr>';
+    if (!calendarState.data) tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: var(--sp-6);"><i data-lucide="refresh-cw" class="spin" style="width: 14px; height: 14px; vertical-align: middle; margin-right: var(--sp-2);"></i> Fetching economic calendar...</td></tr>';
     if (typeof lucide !== 'undefined') {
       try { lucide.createIcons(); } catch(e) {}
     }
@@ -26,7 +26,7 @@ async function renderCalendar(refresh = false) {
   if (!$('accuracy-form')?.contains?.(document.activeElement)) renderAccuracy();
 
   if (calendarState.data.error) {
-    tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; color: var(--bearish); padding: 30px;">Error: ${escape(calendarState.data.error)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; color: var(--bearish); padding: var(--sp-6);">Error: ${escape(calendarState.data.error)}</td></tr>`;
     return false;
   }
   // Keep the analysis controls stable while an explicit research request is running.
@@ -96,7 +96,7 @@ async function renderCalendar(refresh = false) {
   }
 
   if (!events.length) {
-    tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: 30px;">No scheduled events matching current filters.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: var(--sp-6);">No scheduled events matching current filters.</td></tr>';
     return refreshed;
   }
 

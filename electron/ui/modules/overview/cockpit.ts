@@ -127,7 +127,7 @@ function renderScorecardTable(calc) {
   });
 
   if (!html) {
-    html = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 24px;">No matching drivers found.</td></tr>';
+    html = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: var(--sp-5);">No matching drivers found.</td></tr>';
   }
 
   $('scorecard-rows').innerHTML = html;

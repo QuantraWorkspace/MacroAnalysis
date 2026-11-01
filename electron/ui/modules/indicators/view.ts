@@ -45,7 +45,7 @@ function renderRows() {
 
   let html = '';
   groups.filter(g => visible.some(s => s.group === g)).forEach(g => {
-    html += `<tr class="scorecard-group-row"><td colspan="4" style="padding-left: 16px;">${g.toUpperCase()}</td></tr>`;
+    html += `<tr class="scorecard-group-row"><td colspan="4" style="padding-left: var(--sp-4);">${g.toUpperCase()}</td></tr>`;
     visible.filter(s => s.group === g).forEach(s => {
       const r = summaries.get(s);
       const age = r.last ? (new Date() - new Date(r.last[0])) / 86400000 : 0;
@@ -73,7 +73,7 @@ function renderRows() {
   });
 
   if (!html) {
-    html = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;">No matching indicators found.</td></tr>';
+    html = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: var(--sp-6);">No matching indicators found.</td></tr>';
   }
 
   $('rows').innerHTML = html;
@@ -90,7 +90,7 @@ function renderRows() {
 function renderChart(s, r) {
   const root = $('chart');
   if (!r.last) {
-    root.innerHTML = '<div style="padding: 40px; text-align: center; color: var(--text-muted);">No observations before this cutoff.</div>';
+    root.innerHTML = '<div style="padding: var(--sp-6); text-align: center; color: var(--text-muted);">No observations before this cutoff.</div>';
     $('chart-period').textContent = '';
     $('chart-readout').textContent = '';
     return;
@@ -185,7 +185,7 @@ function renderDetail() {
     <p><strong>Provider:</strong> ${escape(s.provider || DATA.source)} · ${escape(s.seriesId || s.sheet)}</p>
     <p><strong>Transform:</strong> ${escape(s.transform)} · <strong>Unit:</strong> ${escape(s.unit)}</p>
     ${r.last ? `<p><strong>Raw Value:</strong> ${number(r.last[3], 4)} (${r.last[0]})</p>` : ''}
-    <p style="margin-top: 6px;"><a href="${s.url}" target="_blank" rel="noopener noreferrer">Official Source Reference <i data-lucide="external-link" style="width: 11px; height: 11px; vertical-align: middle;"></i></a></p>
+    <p style="margin-top: var(--sp-2);"><a href="${s.url}" target="_blank" rel="noopener noreferrer">Official Source Reference <i data-lucide="external-link" style="width: 11px; height: 11px; vertical-align: middle;"></i></a></p>
   `;
 
   renderChart(s, r);
