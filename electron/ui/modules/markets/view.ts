@@ -22,13 +22,14 @@ function corrText(c) {
 function crossHtml(d, note) {
   if (!d) return `<p class="accuracy-note">${escape(note || 'Cross-asset data unavailable.')}</p>`;
   const g = d.gold || {};
-  const row = a => a.available ? `<tr><td><strong>${escape(a.name)}</strong><small><a href="${escape(a.url)}" target="_blank" rel="noopener noreferrer">FRED ${escape(a.series)}</a>${a.note ? ` · ${escape(a.note)}` : ''}</small></td>
+  const row = a => a.available ? `<tr><td><strong>${escape(a.name)}</strong><small><a href="${escape(a.url)}" target="_blank" rel="noopener noreferrer">${escape(a.provider || 'FRED')} ${escape(a.series)}</a>${a.note ? ` · ${escape(a.note)}` : ''}</small></td>
       <td class="fx-num">${number(a.value, a.value > 1000 ? 0 : 2)}<small>${escape(a.date)}</small></td>
       ${['1d', '1w', '1m'].map(k => `<td class="fx-num" data-dir="${Math.sign(a.changes?.[k] || 0)}">${a.changes?.[k] == null ? '—' : `${signed(a.changes[k], 2)}${a.changeKind === 'abs' ? ' pp' : '%'}`}</td>`).join('')}
       <td class="fx-num">${a.corrNote ? `<small>${escape(a.corrNote)}</small>` : corrText(a.goldCorr)}</td></tr>`
     : `<tr><td><strong>${escape(a.name)}</strong></td><td colspan="5">${unavailable(a.reason)} <small>${escape(a.reason || '')}</small></td></tr>`;
-  return `${notice(note)}<p class="mc-intro">Free FRED daily closes (copper monthly). Gold correlation = ${d.corrDays}-day correlation of daily returns with XAU/USD (XAUS). Descriptive only.</p>
+  return `${notice(note)}<p class="mc-intro">Free daily closes from FRED and Yahoo (copper). Gold correlation = ${d.corrDays}-day correlation of daily returns with XAU/USD (XAUS). Descriptive only.</p>
     <div class="fx-hero"><span>Gold (XAU/USD)</span>${g.available ? `<strong>${number(g.value, 2)}</strong><small>${escape(g.date)} · 1d ${signed(g.changes?.['1d'], 2)}% · 1w ${signed(g.changes?.['1w'], 2)}% · 1m ${signed(g.changes?.['1m'], 2)}%</small>` : unavailable(g.reason)}</div>
+    ${(d.ratios || []).map(r => `<div class="fx-hero"><span>${escape(r.name)}</span>${r.available ? `<strong>${number(r.value, 3)}</strong><small>${escape(r.date)} · 1w ${signed(r.changes?.['1w'], 2)}% · 1m ${signed(r.changes?.['1m'], 2)}% · ${r.percentile}th percentile of ${Math.round(r.percentileDays / 365)}y · ${escape(r.note || '')}</small>` : unavailable(r.reason)}</div>`).join('')}
     <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Asset</th><th>Last</th><th>1d</th><th>1w</th><th>1m</th><th>Corr. to gold</th></tr></thead><tbody>${(d.assets || []).map(row).join('')}</tbody></table></div>
     <p class="mc-meta">Built ${escape(formatTimestamp(d.builtAt))}. DXY itself is licensed (ICE); the broad dollar index is shown instead.</p>`;
 }

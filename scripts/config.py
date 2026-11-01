@@ -53,14 +53,24 @@ CROSS_ASSETS = [
     dict(id='ndx', name='Nasdaq Composite', source='fred', series='NASDAQCOM', unit='index'),
     dict(id='wti', name='WTI crude', source='fred', series='DCOILWTICO', unit='$/bbl'),
     dict(id='brent', name='Brent crude', source='fred', series='DCOILBRENTEU', unit='$/bbl'),
-    dict(id='copper', name='Copper (IMF monthly)', source='fred', series='PCOPPUSDM', unit='$/t', monthly=True,
-         note='Daily COMEX copper is not free; IMF global copper price is monthly.'),
+    dict(id='copper', name='Copper (COMEX front month)', source='yahoo', series='HG=F', unit='$/lb',
+         note='Yahoo Finance chart (delayed, unofficial).',
+         fallback=dict(source='fred', series='PCOPPUSDM', unit='$/t', monthly=True, name='Copper (IMF monthly, fallback)',
+                       note='Yahoo copper unavailable; IMF global copper price is monthly.')),
+    dict(id='breakeven', name='US 10y breakeven inflation', source='fred', series='T10YIE', unit='%', diff=True),
+    dict(id='gvz', name='Gold volatility (GVZ)', source='fred', series='GVZCLS', unit='index'),
     dict(id='vix', name='VIX', source='fred', series='VIXCLS', unit='index'),
     dict(id='dollar', name='Broad USD index (DXY substitute)', source='fred', series='DTWEXBGS', unit='index',
          note='ICE DXY is licensed; this is the Fed trade-weighted broad dollar index.'),
     dict(id='real10', name='US 10y real yield (TIPS)', source='fred', series='DFII10', unit='%', diff=True),
     dict(id='btc', name='Bitcoin (Coinbase)', source='fred', series='CBBTCUSD', unit='$'),
 ]
+CROSS_RATIOS = [dict(id='copper_gold', name='Copper / gold ratio (x1000)', num='copper', den='gold', scale=1000,
+                     note='COMEX copper $/lb over XAU/USD $/oz; rising = growth/reflation over safety.')]
+CROSS_RATIO_PCTL_DAYS = 730   # percentile lookback for ratios
+YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/{}?range=2y&interval=1d'
+YAHOO_QUOTE_URL = 'https://finance.yahoo.com/quote/{}'
+UA_YAHOO = 'Mozilla/5.0'      # Yahoo answers 429 to full browser UA strings from scripts; the short form is accepted
 CROSS_CORR_DAYS = 60          # rolling window for daily-return correlation with gold
 CROSS_LOOKBACK_DAYS = {'1d': 1, '1w': 7, '1m': 30}
 CROSS_ASSET_TTL_H = 6
@@ -76,10 +86,18 @@ NEWS_FEEDS = [
     dict(id='fed', name='Federal Reserve', url='https://www.federalreserve.gov/feeds/press_all.xml', bank=True),
     dict(id='ecb', name='ECB', url='https://www.ecb.europa.eu/rss/press.html', bank=True),
     dict(id='boe', name='Bank of England', url='https://www.bankofengland.co.uk/rss/news', bank=True),
-    dict(id='fxstreet', name='FXStreet', url='https://www.fxstreet.com/rss/news'),
+    dict(id='snb', name='SNB', url='https://www.snb.ch/public/rss/en/news', bank=True),
+    dict(id='boj', name='Bank of Japan', url='https://www.boj.or.jp/en/rss/whatsnew.xml', bank=True),
+    dict(id='boc', name='Bank of Canada', url='https://www.bankofcanada.ca/content_type/press-releases/feed/', bank=True),
+    dict(id='fxstreet', name='FXStreet', url='https://www.fxstreet.com/rss/news', browser=True),
     dict(id='investing', name='Investing.com', url='https://www.investing.com/rss/news_1.rss'),
+    dict(id='financialjuice', name='FinancialJuice', url='https://www.financialjuice.com/feed.ashx?xy=rss', browser=True),
+    dict(id='reuters', name='Reuters (Google News)', url='https://news.google.com/rss/search?q=site:reuters.com+(forex+OR+gold+OR+%22central+bank%22)+when:2d&hl=en-US&gl=US&ceid=US:en'),
 ]
+# Checked 2026-11-01 and left out: Kitco /news/rss now redirects to an HTML page (no RSS).
+NEWS_UNAVAILABLE = [dict(id='kitco', name='Kitco', url='https://www.kitco.com/news', reason='Kitco retired its RSS feed; /news/rss redirects to an HTML page.')]
 NEWS_MAX_ITEMS = 60
+NEWS_PER_FEED_MAX = 10
 NEWS_TTL_MIN = 20
 
 # ---- Morning brief ----

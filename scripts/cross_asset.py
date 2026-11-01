@@ -4,7 +4,7 @@ import json
 import math
 import sys
 
-from config import FX_LEVEL_SERIES, RANGE_DAYS, CROSS_ASSETS, CROSS_ASSET_TTL_H, CROSS_CORR_DAYS, CROSS_LOOKBACK_DAYS, FRED_CSV_URL, FRED_SERIES_URL, XAUS_CHART_URL
+from config import CROSS_RATIOS, CROSS_RATIO_PCTL_DAYS, UA_YAHOO, YAHOO_CHART_URL, YAHOO_QUOTE_URL, FX_LEVEL_SERIES, RANGE_DAYS, CROSS_ASSETS, CROSS_ASSET_TTL_H, CROSS_CORR_DAYS, CROSS_LOOKBACK_DAYS, FRED_CSV_URL, FRED_SERIES_URL, XAUS_CHART_URL
 
 
 def value_on_or_before(rows, day):
@@ -50,6 +50,28 @@ def mean_abs_move(rows, days=RANGE_DAYS):
     return round(sum(moves) / len(moves), 6) if len(moves) >= days // 2 else None
 
 
+def ratio(spec, series):
+    """Daily ratio of two series on common dates, with 1m change and percentile over CROSS_RATIO_PCTL_DAYS."""
+    a, b = dict(series.get(spec['num']) or []), dict(series.get(spec['den']) or [])
+    days = sorted(set(a) & set(b))
+    base = dict(id=spec['id'], name=spec['name'], note=spec.get('note'))
+    if len(days) < 30:
+        return {**base, 'available': False, 'reason': f"Needs daily {spec['num']} and {spec['den']} on common dates."}
+    rows = [(d, a[d] / b[d] * spec['scale']) for d in days if b[d]]
+    cutoff = (date.fromisoformat(rows[-1][0]) - timedelta(days=CROSS_RATIO_PCTL_DAYS)).isoformat()
+    window = [v for d, v in rows if d >= cutoff]
+    last = rows[-1][1]
+    pct = round(sum(1 for v in window if v <= last) / len(window) * 100)
+    return {**base, 'available': True, 'date': rows[-1][0], 'value': round(last, 4), 'changes': changes(rows),
+            'percentile': pct, 'percentileDays': CROSS_RATIO_PCTL_DAYS, 'spark': [round(v, 4) for _, v in rows[-120:]]}
+
+
+def parse_yahoo_chart(text):
+    r = json.loads(text)['chart']['result'][0]
+    closes = r['indicators']['quote'][0]['close']
+    return [(datetime.fromtimestamp(t, timezone.utc).date().isoformat(), float(c)) for t, c in zip(r['timestamp'], closes) if c is not None]
+
+
 def build(series, gold_rows, errors=None, today=None, fx=None):
     """series: {asset id: rows}; pure."""
     errors = errors or {}
@@ -57,8 +79,12 @@ def build(series, gold_rows, errors=None, today=None, fx=None):
     out = []
     for spec in CROSS_ASSETS:
         rows = series.get(spec['id'])
+        if not series.get(spec['id']) and spec.get('fallback') and series.get(spec['id'] + ':fallback'):
+            spec = {**spec, **spec['fallback']}
+            rows = series[spec['id'] + ':fallback']
         base = dict(id=spec['id'], name=spec['name'], unit=spec['unit'], series=spec['series'], note=spec.get('note'),
-                    url=FRED_SERIES_URL.format(spec['series']))
+                    provider='Yahoo' if spec['source'] == 'yahoo' else 'FRED',
+                    url=YAHOO_QUOTE_URL.format(spec['series']) if spec['source'] == 'yahoo' else FRED_SERIES_URL.format(spec['series']))
         if not rows:
             out.append({**base, 'available': False, 'reason': errors.get(spec['id'], 'No observations returned.')})
             continue
@@ -80,8 +106,9 @@ def build(series, gold_rows, errors=None, today=None, fx=None):
         r = (fx or {}).get(pair)
         fx_out[pair] = dict(available=True, date=r[-1][0], value=r[-1][1], meanMove=mean_abs_move(r), series=spec['series'],
                             url=FRED_SERIES_URL.format(spec['series'])) if r else dict(available=False, reason=errors.get(pair, 'No observations returned.'), series=spec['series'])
+    ratios = [ratio(r, {**series, 'gold': gold_rows}) for r in CROSS_RATIOS]
     return dict(builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), corrDays=CROSS_CORR_DAYS, rangeDays=RANGE_DAYS,
-                gold=gold, assets=out, fx=fx_out,
+                gold=gold, assets=out, fx=fx_out, ratios=ratios,
                 fxNote='FX levels are Fed H.10 noon rates via FRED (published with about a week of lag); crosses are not covered.')
 
 
@@ -89,12 +116,24 @@ def fetch_all():
     from feed_cache import with_cache
     from fx_scorecards import _get, parse_fred_csv
     series, errors = {}, {}
+
+    def fetch(spec):
+        if spec['source'] == 'yahoo':
+            from urllib.request import Request, urlopen
+            with urlopen(Request(YAHOO_CHART_URL.format(spec['series']), headers={'User-Agent': UA_YAHOO}), timeout=20) as r:
+                return parse_yahoo_chart(r.read().decode())
+        return parse_fred_csv(_get(FRED_CSV_URL.format(spec['series'])))
+
+    cutoff = (date.today() - timedelta(days=800)).isoformat()
     for spec in CROSS_ASSETS:
-        try:
-            rows, _ = with_cache(f'cross-{spec["series"]}', lambda s=spec: parse_fred_csv(_get(FRED_CSV_URL.format(s['series']))) or (_ for _ in ()).throw(ValueError('empty')))
-            series[spec['id']] = [r for r in rows if r[0] >= (date.today() - timedelta(days=800)).isoformat()]
-        except Exception as e:
-            errors[spec['id']] = f'FRED {spec["series"]}: {e if isinstance(e, ValueError) else "download failed"}'
+        for sid, sp in [(spec['id'], spec)] + ([(spec['id'] + ':fallback', {**spec, **spec['fallback']})] if spec.get('fallback') else []):
+            if sid.endswith(':fallback') and series.get(spec['id']):
+                break
+            try:
+                rows, _ = with_cache(f'cross-{sp["series"]}', lambda s=sp: fetch(s) or (_ for _ in ()).throw(ValueError('empty')))
+                series[sid] = [r for r in rows if r[0] >= cutoff]
+            except Exception as e:
+                errors[spec['id']] = f'{"Yahoo" if sp["source"] == "yahoo" else "FRED"} {sp["series"]}: {e if isinstance(e, ValueError) else "download failed"}'
     fx = {}
     for pair, spec in FX_LEVEL_SERIES.items():
         try:

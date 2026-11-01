@@ -11,7 +11,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-from config import NEWS_ASSET_RULES, NEWS_FEEDS, NEWS_HIGH_IMPACT, NEWS_MAX_ITEMS, NEWS_MEDIUM_IMPACT, NEWS_TTL_MIN
+from config import NEWS_PER_FEED_MAX, NEWS_UNAVAILABLE, NEWS_ASSET_RULES, NEWS_FEEDS, NEWS_HIGH_IMPACT, NEWS_MAX_ITEMS, NEWS_MEDIUM_IMPACT, NEWS_TTL_MIN
 
 ASSET_RE = {k: re.compile(v, re.I) for k, v in NEWS_ASSET_RULES.items()}
 HIGH_RE, MED_RE = re.compile(NEWS_HIGH_IMPACT, re.I), re.compile(NEWS_MEDIUM_IMPACT, re.I)
@@ -61,6 +61,7 @@ def tag(item, bank=False):
 def build(feeds_items, errors):
     seen, items = set(), []
     for feed, rows in feeds_items:
+        rows = sorted(rows, key=lambda r: r.get('published') or '', reverse=True)[:NEWS_PER_FEED_MAX]  # no single feed floods the list
         for r in rows:
             key = r['title'].lower()
             if key in seen:
@@ -69,7 +70,8 @@ def build(feeds_items, errors):
             items.append(tag(r, feed.get('bank', False)))
     items.sort(key=lambda r: r['published'] or '', reverse=True)
     return dict(builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), items=items[:NEWS_MAX_ITEMS],
-                feeds=[dict(id=f['id'], name=f['name'], url=f['url'], ok=f['id'] not in errors, error=errors.get(f['id'])) for f in NEWS_FEEDS])
+                feeds=[dict(id=f['id'], name=f['name'], url=f['url'], ok=f['id'] not in errors, error=errors.get(f['id'])) for f in NEWS_FEEDS]
+                + [dict(id=f['id'], name=f['name'], url=f['url'], ok=False, error=f['reason']) for f in NEWS_UNAVAILABLE])
 
 
 def add_ai_notes(payload, generate=None):
@@ -96,14 +98,26 @@ def add_ai_notes(payload, generate=None):
     return payload
 
 
+def feed_error(e):
+    """Short, honest reason for a failed feed (HTTP status, DNS/connection block, or parse error)."""
+    from urllib.error import HTTPError, URLError
+    if isinstance(e, HTTPError):
+        return f'HTTP {e.code}' + (' (rate-limited; retried next refresh)' if e.code == 429 else '')
+    if isinstance(e, URLError):
+        return f'connection failed ({e.reason}); the host may be blocked by this network or DNS filter'
+    return str(e) if isinstance(e, ValueError) else 'feed unavailable'
+
+
 def fetch_all():
     from fx_scorecards import _get
+    from http_util import http_get
     got, errors = [], {}
     for feed in NEWS_FEEDS:
         try:
-            got.append((feed, parse_feed(_get(feed['url'], timeout=15), feed)))
+            text = http_get(feed['url'], timeout=15, browser=True) if feed.get('browser') else _get(feed['url'], timeout=15)
+            got.append((feed, parse_feed(text, feed)))
         except Exception as e:
-            errors[feed['id']] = 'feed unavailable or blocked' if not isinstance(e, ValueError) else str(e)
+            errors[feed['id']] = feed_error(e)
     return build(got, errors)
 
 

@@ -78,3 +78,21 @@ def test_series_snapshot_dedupes(tmp_path):
     assert feed_cache.snapshot('fx-test', {'a': 1}, NOW + timedelta(hours=1), tmp_path) is None
     assert feed_cache.snapshot('fx-test', {'a': 2}, NOW + timedelta(hours=2), tmp_path) is not None
     assert len(list((tmp_path / 'fx-test').glob('*.json'))) == 2
+
+
+def test_copper_gold_ratio_and_yahoo_parse():
+    import cross_asset
+    text = json.dumps({'chart': {'result': [{'timestamp': [1793000000, 1793086400], 'indicators': {'quote': [{'close': [5.0, None]}]}}]}})
+    assert cross_asset.parse_yahoo_chart(text) == [('2026-10-27', 5.0)]
+    days = [(datetime(2026, 1, 1) + timedelta(days=i)).date().isoformat() for i in range(60)]
+    series = {'copper': [(d, 5.0 + i * 0.01) for i, d in enumerate(days)], 'gold': [(d, 4000.0) for d in days]}
+    r = cross_asset.ratio(dict(id='cg', name='x', num='copper', den='gold', scale=1000), series)
+    assert r['available'] and r['percentile'] == 100 and abs(r['value'] - 5.59 / 4) < 1e-6
+    assert not cross_asset.ratio(dict(id='cg', name='x', num='copper', den='gold', scale=1000), {'copper': series['copper'][:5], 'gold': series['gold']})['available']
+
+
+def test_news_error_reasons_are_specific():
+    import news
+    from urllib.error import HTTPError, URLError
+    assert '429' in news.feed_error(HTTPError('u', 429, 'x', {}, None))
+    assert 'blocked' in news.feed_error(URLError('refused'))
