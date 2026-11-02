@@ -1,6 +1,7 @@
 name: Windows release
-# After CI passes on main: build the installer on Windows, install and run it there, then publish it. Installed copies
-# update themselves from the public releases repo. RELEASES_TOKEN can only write to that repo.
+# After CI passes on main, ask the public kairos-releases repo to build this commit, install and run it on Windows,
+# and publish it; its publish.yml does the work with its own token. RELEASES_DEPLOY_KEY is a deploy key that can only
+# push to kairos-releases; this job uses it to push one src-<commit> tag there.
 on:
   workflow_run:
     workflows: [CI]
@@ -9,66 +10,22 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: windows-release
-  cancel-in-progress: false
 jobs:
-  release:
+  trigger:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
-    runs-on: windows-latest
-    timeout-minutes: 30
-    env:
-      VERSION: 1.0.${{ github.run_number }}
-      SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-    defaults:
-      run:
-        shell: bash
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Keep line endings exact
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.SOURCE_SHA }}
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '23'
-          cache: npm
-      - name: Install build tools
-        run: python -m pip install -r requirements.txt && npm ci
-      - name: Set version
-        run: npm version "$VERSION" --no-git-tag-version
-      - name: Build installer
-        run: bash scripts/package_windows.sh
+      - name: Tag this commit in kairos-releases
         env:
-          KAIROS_PYTHON: python
-      - name: Install and run on Windows
-        shell: pwsh
-        run: ./.github/windows_smoke.ps1
-      - name: Keep app logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: kairos-windows-logs
-          retention-days: 7
-          if-no-files-found: ignore
-          path: ~/AppData/Roaming/Kairos Macro Terminal/.local/logs/
-      - name: Keep installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: kairos-windows
-          retention-days: 7
-          path: |
-            dist/KairosMacroTerminal-Setup-*
-            dist/latest.yml
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          DEPLOY_KEY: ${{ secrets.RELEASES_DEPLOY_KEY }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
-          [ -n "$GH_TOKEN" ] || { echo "::error::Add the RELEASES_TOKEN secret, then re-run this job to publish."; exit 1; }
-          gh release create "v$VERSION" dist/KairosMacroTerminal-Setup-*.exe dist/KairosMacroTerminal-Setup-*.exe.blockmap dist/latest.yml \
-            --repo QuantraWorkspace/kairos-releases --title "Kairos Macro Terminal $VERSION" --notes "Automatic Windows build."
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/releases && chmod 600 ~/.ssh/releases
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/releases -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 1 git@github.com:QuantraWorkspace/kairos-releases.git releases
+          cd releases
+          git tag "src-$SOURCE_SHA"
+          git push -q origin "src-$SOURCE_SHA"
+          echo "Asked kairos-releases to build $SOURCE_SHA: https://github.com/QuantraWorkspace/kairos-releases/actions"
