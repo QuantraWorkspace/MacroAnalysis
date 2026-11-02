@@ -5,6 +5,7 @@ Only names in config.MANAGED_KEYS are accepted. Values are never printed or logg
 """
 import json
 import os
+import shlex
 import subprocess
 import sys
 
@@ -33,12 +34,17 @@ def keychain_get(name):
     return r.stdout.strip() if r.returncode == 0 else ''
 
 
-def keychain_set(name, value):
+def clean_value(name, value):
     if name not in MANAGED_KEYS:
         raise ValueError('Unknown key name.')
     value = (value or '').strip()
     if not value or len(value) > 512 or any(c in value for c in '\r\n'):
         raise ValueError('Key value is empty, too long or contains a line break.')
+    return value
+
+
+def keychain_set(name, value):
+    value = clean_value(name, value)
     if not available():
         raise ValueError('The macOS keychain is not available on this system; put the key in .env instead.')
     # -U updates an existing item. The value is passed as an argument to /usr/bin/security (local process only).
@@ -51,6 +57,32 @@ def keychain_delete(name):
     if name not in MANAGED_KEYS or not available():
         return False
     return _run(['delete-generic-password', '-s', KEYCHAIN_SERVICE, '-a', name]).returncode == 0
+
+
+def _env_file_write(name, value=None):
+    """Replace one key's line in .env, or drop it when value is None; every other line stays as it is."""
+    lines = ENV_FILE.read_text().splitlines() if ENV_FILE.exists() else []
+    lines = [ln for ln in lines if ln.strip().removeprefix('export ').partition('=')[0].strip() != name]
+    if value is not None:
+        lines.append(f'{name}={shlex.quote(value)}')
+    ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
+    ENV_FILE.write_text('\n'.join(lines) + '\n' if lines else '')
+
+
+def save_key(name, value):
+    """Keychain where there is one (macOS); otherwise .env, the only store on Windows."""
+    if available():
+        keychain_set(name, value)
+    else:
+        _env_file_write(name, clean_value(name, value))
+
+
+def remove_key(name):
+    if available():
+        return keychain_delete(name)
+    if name in MANAGED_KEYS:
+        _env_file_write(name)
+    return True
 
 
 def _in_env_file(name):
@@ -72,9 +104,9 @@ def main(argv, stdin):
     cmd = argv[1] if len(argv) > 1 else 'status'
     body = json.loads(stdin or '{}') if cmd != 'status' else {}
     if cmd == 'set':
-        keychain_set(body.get('name'), body.get('value'))
+        save_key(body.get('name'), body.get('value'))
     elif cmd == 'delete':
-        keychain_delete(body.get('name'))
+        remove_key(body.get('name'))
     elif cmd != 'status':
         raise ValueError('Unknown command.')
     return status()

@@ -21,16 +21,24 @@ const CONFIG = {
 function packagedConfig() {
   try {
     const res = (process as any).resourcesPath;
-    return res ? JSON.parse(fs.readFileSync(path.join(res, 'kairos-project.json'), 'utf-8')) : {};
+    if (!res) return {};
+    const config = JSON.parse(fs.readFileSync(path.join(res, 'kairos-project.json'), 'utf-8'));
+    // The Windows installer records paths relative to resources/ (the user picks nothing, but the folder is per-user)
+    for (const key of ['projectDir', 'python']) if (config[key]) config[key] = path.resolve(res, config[key]);
+    return config;
   } catch { return {}; }
 }
 const PACKAGED = packagedConfig();
 const PROJECT_DIR = process.env.KAIROS_PROJECT_DIR || PACKAGED.projectDir || path.join(__dirname, '..');
 const PYTHON = process.env.KAIROS_PYTHON || PACKAGED.python || 'python3';
 if (PACKAGED.pathPrefix) process.env.PATH = `${PACKAGED.pathPrefix}:${process.env.PATH || ''}`;   // Finder launches get a bare PATH
+if (process.platform === 'win32') process.env.PYTHONUTF8 = '1';   // Windows defaults to cp1252; the scripts read and write UTF-8
+// Updates replace the install folder, so an installed build keeps user data in the per-user app data folder.
+if (PACKAGED.userData && !process.env.KAIROS_DATA_DIR) process.env.KAIROS_DATA_DIR = require('electron').app.getPath('userData');
+const DATA_HOME = process.env.KAIROS_DATA_DIR || PROJECT_DIR;
 
 // ---- logging -----------------------------------------------------------------------------
-let LOG_DIR = path.join(PROJECT_DIR, '.local', 'logs');
+let LOG_DIR = path.join(DATA_HOME, '.local', 'logs');
 let LOG_FILE = path.join(LOG_DIR, 'app.log');
 let minLevel = CONFIG.levels[(process.env.KAIROS_LOG_LEVEL || 'info').toLowerCase()] ?? CONFIG.levels.info;
 

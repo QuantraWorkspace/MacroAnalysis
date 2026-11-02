@@ -14,6 +14,7 @@ const { promisify } = require('util');
 const execFileAsync = promisify(execFile);
 const SCRIPTS_DIR = path.join(PROJECT_DIR, 'scripts');
 const UI_DIR = path.join(PROJECT_DIR, 'electron', 'ui');
+const UPDATE_CHECK_MS = 4 * 60 * 60 * 1000;
 const JSON_MARKER = '__KAIROS_JSON__';
 const FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='; // keep in sync with scripts/config.py
 
@@ -295,10 +296,9 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 720,
     title: 'Kairos Macro Terminal',
-    icon: path.join(PROJECT_DIR, 'assets', 'AppIcon.icns'),
+    icon: path.join(PROJECT_DIR, 'assets', process.platform === 'darwin' ? 'AppIcon.icns' : 'icon.png'),
     backgroundColor: '#010318',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 16 },
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 16 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -534,6 +534,23 @@ function registerIpcHandlers() {
   });
 }
 
+// Installed Windows builds update themselves from the public releases repo: download quietly, install on quit.
+function startAutoUpdate() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.logger = null;
+  autoUpdater.on('error', e => runtime.log('warn', 'updater', e.message));
+  autoUpdater.on('update-not-available', info => runtime.log('info', 'updater', `up to date: v${info.version}`));
+  autoUpdater.on('update-available', info => runtime.log('info', 'updater', `downloading v${info.version}`));
+  autoUpdater.on('update-downloaded', info => {
+    runtime.log('info', 'updater', `downloaded v${info.version}`);
+    new Notification({ title: 'Kairos update ready', body: `Version ${info.version} installs when you close the app.` }).show();
+  });
+  const check = () => autoUpdater.checkForUpdates().catch(e => runtime.log('warn', 'updater', e.message));
+  check();
+  setInterval(check, UPDATE_CHECK_MS);
+}
+
 // App lifecycle
 app.whenReady().then(() => {
   app.setName('Kairos Macro Terminal');
@@ -544,6 +561,7 @@ app.whenReady().then(() => {
   runtime.log('info', 'app', `start v${app.getVersion()} packaged=${app.isPackaged} project=${PROJECT_DIR}`);
   runtime.onBackendStatus(st => BrowserWindow.getAllWindows().forEach(w => { try { w.webContents.send(('backend-status' satisfies IpcChannel), st); } catch {} }));
   runtime.startHeartbeat();
+  startAutoUpdate();
   // Optional local web API (browser mode on 127.0.0.1): supervised and restarted with backoff if it dies.
   if (process.env.KAIROS_SERVE === '1' || readSettings().serveDashboard === true) runtime.supervise('serve_dashboard', [path.join(SCRIPTS_DIR, 'serve_dashboard.py')]);
 

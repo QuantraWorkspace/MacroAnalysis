@@ -21,7 +21,7 @@ def ensure_renderer_bundle():
         ROOT / "package.json",
         ROOT / "package-lock.json",
     ]
-    newest_source = max(source.stat().st_mtime_ns for source in sources if source.exists())
+    newest_source = max((source.stat().st_mtime_ns for source in sources if source.exists()), default=0)  # none in an install
     if bundle.exists() and bundle.stat().st_mtime_ns >= newest_source:
         return bundle
     try:

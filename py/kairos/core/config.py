@@ -7,13 +7,15 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]   # py/kairos/core/config.py -> project root
-LOCAL_DIR = ROOT / '.local'
+# Installed builds point this at the per-user app data folder, because every update replaces the install folder.
+DATA_HOME = Path(os.environ.get('KAIROS_DATA_DIR') or ROOT)
+LOCAL_DIR = DATA_HOME / '.local'
 CALENDAR_DIR = LOCAL_DIR / 'calendar'
 CACHE_DIR = LOCAL_DIR / 'cache'
 ANALYTICS_DIR = LOCAL_DIR / 'analytics'
 WORKSPACE_DIR = LOCAL_DIR / 'workspace'
 UI_DIR = ROOT / 'electron' / 'ui'
-ENV_FILE = ROOT / '.env'
+ENV_FILE = DATA_HOME / '.env'
 
 # Free, keyless sources.
 FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id={}'

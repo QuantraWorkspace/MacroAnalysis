@@ -37,12 +37,12 @@ function healthHtml(d, note) {
 
 function keysHtml(d, note) {
   if (!d) return na(note);
-  return `<p class="mc-intro">Keys are stored in the macOS keychain (service “${escape(d.service)}”). ${escape(d.note)}</p>
-    ${d.keychain ? '' : na('The macOS keychain is not available here; keys can only come from the environment or .env.')}
+  const store = d.keychain ? `the macOS keychain (service “${escape(d.service)}”)` : 'the .env file in the app folder';
+  return `<p class="mc-intro">Keys are stored in ${store}. ${escape(d.note)}</p>
     <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Key</th><th>Used for</th><th>Status</th><th>Set or replace</th><th></th></tr></thead><tbody>
     ${d.keys.map(k => `<tr><td><strong>${escape(k.name)}</strong></td><td>${escape(k.purpose)}</td><td>${k.set ? chip('fresh', `Set · ${k.source}`) : chip('missing', 'Not set')}</td>
-      <td><form class="key-form" data-key="${escape(k.name)}"><input type="password" autocomplete="off" spellcheck="false" placeholder="Paste value" aria-label="${escape(k.name)} value" ${d.keychain ? '' : 'disabled'}><button type="submit" class="btn-secondary" ${d.keychain ? '' : 'disabled'}>Save to keychain</button></form></td>
-      <td>${k.source === 'keychain' ? `<button type="button" class="btn-secondary" data-key-delete="${escape(k.name)}">Remove</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <td><form class="key-form" data-key="${escape(k.name)}"><input type="password" autocomplete="off" spellcheck="false" placeholder="Paste value" aria-label="${escape(k.name)} value"><button type="submit" class="btn-secondary">${d.keychain ? 'Save to keychain' : 'Save'}</button></form></td>
+      <td>${k.source === (d.keychain ? 'keychain' : '.env') ? `<button type="button" class="btn-secondary" data-key-delete="${escape(k.name)}">Remove</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
     ${d.error ? `<p class="fx-warn">${escape(d.error)}</p>` : ''}
     <p class="mc-meta">Values are sent once to the local helper and never displayed, logged or cached. Telegram alerts stay off until both Telegram fields are set.</p>`;
 }

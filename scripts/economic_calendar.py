@@ -8,7 +8,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 import argparse
-import fcntl
 import json
 import re
 import sys
@@ -17,6 +16,7 @@ from forecast import config
 from live_data import ROOT, atomic_json, stamp
 
 from config import CALENDAR_DIR as CACHE, FF_FEED_URL as FEED_URL, FF_SOURCE_URL as SOURCE_URL, UA_FF_FEED
+from file_lock import lock_exclusive
 ET = ZoneInfo('America/New_York')
 TTL = 900
 ACTUALS_TTL = 120
@@ -187,8 +187,8 @@ def save_calendar(result):
 
 def calendar():
     CACHE.mkdir(parents=True, exist_ok=True)
-    with (CACHE / 'calendar.lock').open('w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with (CACHE / 'calendar.lock').open('a') as lock:
+        lock_exclusive(lock)
         cached = read_json(CACHE / 'calendar.json')
         now = utcnow()
         if cached and 0 <= (now - datetime.fromisoformat(cached['fetchedAt'])).total_seconds() < TTL:
@@ -1126,9 +1126,9 @@ Key lessons for forward-looking macro nowcasts and how quantitative weights shou
 def research(event_id, data_path):
     path = research_path(event_id)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.with_suffix('.lock').open('w') as lock:
+    with path.with_suffix('.lock').open('a') as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_exclusive(lock, blocking=False)
         except BlockingIOError:
             raise ValueError('Research for this event is already running. Please wait.') from None
         schedule = calendar()

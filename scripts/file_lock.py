@@ -1,0 +1,12 @@
+"""Compatibility shim: the module lives in py/kairos/core/file_lock.py.
+`import file_lock` returns that same module object, so attribute patches in tests and callers still apply."""
+import sys
+from pathlib import Path
+
+_PY = str(Path(__file__).resolve().parents[1] / 'py')
+if _PY not in sys.path:
+    sys.path.insert(0, _PY)
+
+import kairos.core.file_lock as _module  # noqa: E402
+
+sys.modules[__name__] = _module

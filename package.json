@@ -17,6 +17,7 @@
     "electron": "electron .",
     "preelectron": "npm run build",
     "package": "bash scripts/package_app.sh",
+    "package:win": "bash scripts/package_windows.sh",
     "lint": "biome lint .",
     "lint:py": "python3 -m ruff check scripts",
     "format:check": "biome format ."
@@ -33,6 +34,7 @@
   },
   "dependencies": {
     "@types/toastify-js": "^1.12.4",
+    "electron-updater": "6.8.11",
     "toastify-js": "^1.12.0"
   },
   "build": {
@@ -66,6 +68,37 @@
     },
     "dmg": {
       "title": "Kairos Macro Terminal"
+    },
+    "win": {
+      "icon": "assets/icon.png",
+      "publish": {
+        "provider": "github",
+        "owner": "QuantraWorkspace",
+        "repo": "kairos-releases"
+      },
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "packaging/generated/win/kairos",
+          "to": "kairos"
+        },
+        {
+          "from": "packaging/generated/win/python",
+          "to": "python"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "KairosMacroTerminal-Setup-${version}.exe"
     }
   }
 }

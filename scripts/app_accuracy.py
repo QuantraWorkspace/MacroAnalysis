@@ -1,7 +1,6 @@
 """Frozen prospective indicator forecasts and descriptive technical zone outcomes."""
 from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
-import fcntl
 import json
 import math
 import secrets
@@ -12,6 +11,7 @@ from gold_bias import (
 )
 
 from config import ANALYTICS_DIR, UA_ACCURACY
+from file_lock import lock_exclusive
 LEDGER = ANALYTICS_DIR / 'outcomes.json'
 BACKTEST_CACHE = ANALYTICS_DIR / 'gold_bias_backtest_pit.json'   # v14: point-in-time (old look-ahead cache ignored)
 
@@ -19,7 +19,7 @@ BACKTEST_CACHE = ANALYTICS_DIR / 'gold_bias_backtest_pit.json'   # v14: point-in
 def ledger():
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     with LEDGER.with_suffix('.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock_exclusive(lock)
         data = json.loads(LEDGER.read_text()) if LEDGER.exists() else {'version': 1, 'indicators': {}, 'technical': {}, 'goldBias': {}}
         data.setdefault('indicators', {})
         data.setdefault('technical', {})

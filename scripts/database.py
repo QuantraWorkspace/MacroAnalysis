@@ -15,9 +15,9 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from config import ROOT
+from config import DATA_HOME, LOCAL_DIR, ROOT
 # QUANTRA_DB_PATH lets tests and demo captures use a scratch database instead of data/quantra.db.
-DB_PATH = Path(os.environ['QUANTRA_DB_PATH']) if os.environ.get('QUANTRA_DB_PATH') else ROOT / 'data' / 'quantra.db'
+DB_PATH = Path(os.environ['QUANTRA_DB_PATH']) if os.environ.get('QUANTRA_DB_PATH') else DATA_HOME / 'data' / 'quantra.db'
 
 
 _INITIALIZED = set()
@@ -608,7 +608,7 @@ def migrate_existing_data(db_path=None):
                 print(f"[Migration] Note: {rel_path.name} migration skipped: {e}")
 
     # 2. Migrate Calendar
-    cal_file = ROOT / '.local' / 'calendar' / 'calendar.json'
+    cal_file = LOCAL_DIR / 'calendar' / 'calendar.json'
     if cal_file.exists():
         try:
             cal_data = json.loads(cal_file.read_text(encoding='utf-8'))
@@ -619,7 +619,7 @@ def migrate_existing_data(db_path=None):
             print(f"[Migration] Note: calendar.json migration skipped: {e}")
 
     # 3. Migrate Researched Events & Post-Mortems
-    research_dir = ROOT / '.local' / 'calendar' / 'research'
+    research_dir = LOCAL_DIR / 'calendar' / 'research'
     if research_dir.exists():
         for f in research_dir.glob('*.json'):
             try:
@@ -642,7 +642,7 @@ def migrate_existing_data(db_path=None):
         except Exception as error:
             warn('database', error)
 
-    forecasts_dir = ROOT / '.local' / 'forecasts'
+    forecasts_dir = LOCAL_DIR / 'forecasts'
     if forecasts_dir.exists():
         for f in forecasts_dir.glob('*.json'):
             try:

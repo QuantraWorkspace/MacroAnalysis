@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import json
 import sys
 
-from config import ACCURACY_MIN_N, GOLD_LIVE_MODEL_FILE, GOLD_V2_FEATURES, ROOT
+from config import ACCURACY_MIN_N, CACHE_DIR, GOLD_LIVE_MODEL_FILE, GOLD_V2_FEATURES, ROOT
 
 SIGN = lambda x: (x > 0) - (x < 0)  # noqa: E731
 
@@ -117,7 +117,7 @@ def v2_accuracy(summary):
 def cards():
     model = json.loads((ROOT / 'data' / 'gold_bias_model.json').read_text())
     try:
-        fx = json.loads((ROOT / '.local' / 'cache' / 'fx-scorecards.json').read_text())['payload']
+        fx = json.loads((CACHE_DIR / 'fx-scorecards.json').read_text())['payload']
     except (OSError, ValueError, KeyError):
         fx = {}
     try:

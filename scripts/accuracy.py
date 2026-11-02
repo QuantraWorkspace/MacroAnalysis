@@ -2,12 +2,12 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from urllib.parse import urlparse
-import fcntl
 import json
 import math
 import re
 
 from config import CALENDAR_DIR
+from file_lock import lock_exclusive
 LEDGER = CALENDAR_DIR / 'accuracy.json'
 
 # Direction hit rates are not shown as evidence of skill until this many independent calls have been graded.
@@ -36,7 +36,7 @@ def numeric(value):
 def ledger():
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     with LEDGER.with_suffix('.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock_exclusive(lock)
         data = json.loads(LEDGER.read_text()) if LEDGER.exists() else {'version': 1, 'events': {}}
         yield data
         temp = LEDGER.with_suffix('.tmp')

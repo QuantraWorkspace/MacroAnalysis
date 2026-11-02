@@ -1,13 +1,13 @@
 """Local watchlist preferences and a paper-only XAU/USD journal."""
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import fcntl
 import json
 import math
 import re
 import secrets
 
 from config import WORKSPACE_DIR
+from file_lock import lock_exclusive
 STORE = WORKSPACE_DIR / 'journal.json'
 TIMEFRAMES = ('5m', '15m', '1h', '4h', '1d')
 
@@ -37,7 +37,7 @@ def defaults():
 def locked():
     STORE.parent.mkdir(parents=True, exist_ok=True)
     with STORE.with_suffix('.lock').open('a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
+        lock_exclusive(lock)
         data=json.loads(STORE.read_text()) if STORE.exists() else defaults()
         yield data
         temp=STORE.with_suffix('.tmp');temp.write_text(json.dumps(data,allow_nan=False));temp.replace(STORE)
