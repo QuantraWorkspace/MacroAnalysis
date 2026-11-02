@@ -1,0 +1,19 @@
+name: Windows update test
+# Run by hand: install an older published release on Windows, let it update itself to the latest, check nothing was lost.
+on:
+  workflow_dispatch:
+    inputs:
+      from_version:
+        description: Older published version to start from, such as 1.0.2
+        required: true
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install old version and let it update
+        shell: pwsh
+        run: ./.github/windows_update_test.ps1 -FromVersion '${{ inputs.from_version }}'

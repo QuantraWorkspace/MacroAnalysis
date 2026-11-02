@@ -49,17 +49,22 @@ jobs:
       - name: Install and run on Windows
         shell: pwsh
         run: ./.github/windows_smoke.ps1
-      - name: Keep installer and logs
+      - name: Keep app logs
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairos-windows-logs
+          retention-days: 7
+          if-no-files-found: ignore
+          path: ~/AppData/Roaming/Kairos Macro Terminal/.local/logs/
+      - name: Keep installer
         uses: actions/upload-artifact@v4
         with:
           name: kairos-windows
           retention-days: 7
-          if-no-files-found: ignore
           path: |
             dist/KairosMacroTerminal-Setup-*
             dist/latest.yml
-            ~/AppData/Roaming/Kairos Macro Terminal/.local/logs/
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
