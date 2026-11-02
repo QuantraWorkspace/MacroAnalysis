@@ -15,7 +15,7 @@ Write-Host "Installed $((Get-Item $exePath).VersionInfo.ProductVersion)"
 $data = "$env:APPDATA\Kairos Macro Terminal"
 New-Item -ItemType Directory -Force "$data\.local\workspace" | Out-Null
 Set-Content "$data\.env" 'FRED_API_KEY=keep-this-key' -NoNewline
-$journal = '{"version":1,"preferences":{"marker":"keep-this-journal"},"trades":{}}'
+$journal = '{"version":1,"preferences":{"indicators":["cpi","jobs","treasury"],"goldTimeframe":"1h","releaseAlertMinutes":0,"marker":"keep-this-journal"},"trades":{}}'
 Set-Content "$data\.local\workspace\journal.json" $journal -NoNewline
 
 $app = Start-Process $exePath -PassThru
@@ -38,8 +38,8 @@ $deadline = (Get-Date).AddMinutes(3)
 do {
   Start-Sleep -Seconds 5
   $version = if (Test-Path $exePath) { (Get-Item $exePath).VersionInfo.ProductVersion } else { '' }
-} until (($version -and $version -ne $FromVersion) -or (Get-Date) -gt $deadline)
-if (-not $version -or $version -eq $FromVersion) { throw "Still on version '$version' after closing the app." }
+} until (($version -and [version]$version -gt [version]$FromVersion) -or (Get-Date) -gt $deadline)
+if (-not $version -or [version]$version -le [version]$FromVersion) { throw "Still on version '$version' after closing the app." }
 Write-Host "Updated $FromVersion -> $version"
 
 if ((Get-Content "$data\.env" -Raw) -notmatch 'keep-this-key') { throw 'The saved key was lost.' }
@@ -47,8 +47,13 @@ if ((Get-Content "$data\.local\workspace\journal.json" -Raw) -notmatch 'keep-thi
 Write-Host 'Saved key and journal survived.'
 
 Get-Process 'Kairos Macro Terminal' -ErrorAction SilentlyContinue | Stop-Process -Force
+$before = (Get-Content $log).Count
 $app2 = Start-Process $exePath -PassThru
 Start-Sleep -Seconds 20
 if ($app2.HasExited) { throw "The updated app quit by itself with exit code $($app2.ExitCode)." }
 Stop-Process -Id $app2.Id -Force
+$after = (Get-Content $log | Select-Object -Skip $before) -join "`n"
+Write-Host $after
+if ($after -notmatch '"scope":"app"') { throw 'The updated app did not log its start.' }
+if ($after -match '"level":"error"') { throw 'The updated app logged an error.' }
 Write-Host 'Update test passed.'
