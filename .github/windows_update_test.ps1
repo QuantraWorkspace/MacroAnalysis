@@ -41,6 +41,11 @@ do {
 } until (($version -and [version]$version -gt [version]$FromVersion) -or (Get-Date) -gt $deadline)
 if (-not $version -or [version]$version -le [version]$FromVersion) { throw "Still on version '$version' after closing the app." }
 Write-Host "Updated $FromVersion -> $version"
+# The new exe lands before the installer has finished copying the bundled Python; wait for the installer to exit
+$started = Get-Date
+$deadline = $started.AddMinutes(3)
+while ((Get-Process | Where-Object { $_.Path -like '*kairos-macro-terminal-updater*' }) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+Write-Host "Installer finished $([int]((Get-Date) - $started).TotalSeconds)s after the new exe appeared"
 
 if ((Get-Content "$data\.env" -Raw) -notmatch 'keep-this-key') { throw 'The saved key was lost.' }
 if ((Get-Content "$data\.local\workspace\journal.json" -Raw) -notmatch 'keep-this-journal') { throw 'The journal was lost.' }
