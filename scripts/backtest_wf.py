@@ -138,10 +138,8 @@ def fx_pairs_status():
                        f'{BACKTEST_TRAIN_MONTHS + BACKTEST_TEST_MONTHS} months of point-in-time scores. Recomputing past scores from revised data would be hindsight.')
 
 
-def main(argv):
-    from gold_bias_v2 import main as compare
-    return compare(argv)
-
-
 if __name__ == '__main__':
-    print(json.dumps(main(sys.argv)))
+    # CLI entry (feeds.json "backtest-wf"): the comparison lives in gold_bias_v2, which builds on this module.
+    # Imported only when run as a script, so the library has no import cycle with gold_bias_v2.
+    from gold_bias_v2 import main as compare
+    print(json.dumps(compare(sys.argv)))
