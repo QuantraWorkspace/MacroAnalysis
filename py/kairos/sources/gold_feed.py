@@ -5,7 +5,8 @@ app_accuracy uses fetch_market() directly so the two never import each other."""
 import json
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from http_util import open_url
 
 from candles import validate_input
 from config import TIMEOUT_GOLD, XAUS_CHART_URL, UA_XAUS
@@ -19,7 +20,7 @@ def fetch_market(timeframe):
     interval, seconds, span = INTERVALS[timeframe]
     params = urlencode(dict(symbol='xau', interval=interval, range=span))
     try:
-        with urlopen(Request(XAUS_CHART_URL + params, headers={'Accept': 'application/json', 'User-Agent': UA_XAUS}), timeout=TIMEOUT_GOLD) as response:
+        with open_url(Request(XAUS_CHART_URL + params, headers={'Accept': 'application/json', 'User-Agent': UA_XAUS}), timeout=TIMEOUT_GOLD) as response:
             raw = json.load(response)
     except Exception:
         raise ValueError('Free gold feed unavailable or timed out. Reconnect to retry.') from None

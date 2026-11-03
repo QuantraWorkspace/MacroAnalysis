@@ -46,7 +46,7 @@ class TechnicalAnalysisTests(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *args): pass
             def read(inner): return json.dumps({'candidates':[{'finishReason':'STOP', 'content':{'parts':[{'text':json.dumps(self.result)}]}}]}).encode()
-        with patch.object(ta, 'config', return_value={'key':'test', 'model':'test'}), patch.object(ta, 'urlopen', return_value=Response()), patch('gold_market_data.fetch_gold', side_effect=ValueError('offline')):
+        with patch.object(ta, 'config', return_value={'key':'test', 'model':'test'}), patch.object(ta, 'open_url', return_value=Response()), patch('gold_market_data.fetch_gold', side_effect=ValueError('offline')):
             result = ta.analyze(self.data)
             self.assertEqual(result['candleCount'], 30)
             self.assertEqual(result['asOf'], self.data['candles'][-1]['time'])
@@ -65,7 +65,7 @@ class TechnicalAnalysisTests(unittest.TestCase):
         def request(req, **kwargs):
             captured.append(json.loads(req.data))
             return Response()
-        with patch.object(ta,'config',return_value={'key':'test','model':'test'}), patch.object(ta,'urlopen',side_effect=request), patch('gold_market_data.fetch_gold',return_value={'closedCandles':bars}):
+        with patch.object(ta,'config',return_value={'key':'test','model':'test'}), patch.object(ta, 'open_url',side_effect=request), patch('gold_market_data.fetch_gold',return_value={'closedCandles':bars}):
             result = ta.analyze(self.data)
         cutoff = datetime.fromisoformat(self.data['candles'][-1]['time']) + timedelta(hours=1)
         self.assertLessEqual(datetime.fromisoformat(result['higherTimeframes'][0]['asOf'])+timedelta(hours=4), cutoff)

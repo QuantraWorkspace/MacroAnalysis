@@ -1,7 +1,8 @@
 """Optional Gemini text generation. Returns None when no key is configured (callers fall back to rules)."""
 import json
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from http_util import open_url
 
 from config import GEMINI_GENERATE_URL, TIMEOUT_GEMINI
 
@@ -14,7 +15,7 @@ def has_key():
         return False
 
 
-def generate_text(prompt, max_tokens=700, opener=urlopen):
+def generate_text(prompt, max_tokens=700, opener=open_url):
     from forecast import config
     settings = config()
     if not settings.get('key'):

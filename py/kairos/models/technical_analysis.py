@@ -4,7 +4,8 @@ import json
 from hashlib import sha256
 import sys
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from http_util import open_url
 from forecast import config
 from technical_structure import calculate, HIGHER, SECONDS
 from candles import validate_input  # noqa: F401 - re-exported
@@ -81,7 +82,7 @@ Do not give position sizing or guarantee outcomes.'''
     request = Request(GEMINI_GENERATE_URL.format(model=settings['model']),
                       data=json.dumps(body).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': settings['key']}, method='POST')
     try:
-        with urlopen(request, timeout=90) as response:
+        with open_url(request, timeout=90) as response:
             raw = json.load(response)
         candidate = raw['candidates'][0]
         if candidate.get('finishReason') != 'STOP':

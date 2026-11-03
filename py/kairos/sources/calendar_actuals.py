@@ -10,7 +10,8 @@ import json
 import math
 import re
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from http_util import open_url
 from zoneinfo import ZoneInfo
 
 
@@ -149,7 +150,7 @@ def released_actuals(coverage_start, now=None, currencies=('USD',)):
     url = source_url(coverage_start)
     request = Request(url, headers={'User-Agent': UA_FF_FEED, 'Accept': 'text/html'})
     try:
-        with urlopen(request, timeout=FETCH_TIMEOUT) as response:
+        with open_url(request, timeout=FETCH_TIMEOUT) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except (HTTPError, URLError, OSError, TimeoutError):
         raise ValueError('The actual-value provider is unavailable. Please try again later.') from None

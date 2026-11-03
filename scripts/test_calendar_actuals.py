@@ -101,7 +101,7 @@ class ActualsTests(unittest.TestCase):
             def read(inner, limit):
                 self.assertEqual(limit, actuals.MAX_RESPONSE_BYTES + 1)
                 return self.page([self.row]).encode()
-        with patch.object(actuals, 'urlopen', return_value=Response()) as fetch:
+        with patch.object(actuals, 'open_url', return_value=Response()) as fetch:
             rows = actuals.released_actuals(self.week, self.now)
             self.assertEqual(rows[0]['actual'], '0.6%')
             self.assertEqual(fetch.call_count, 1)
@@ -112,7 +112,7 @@ class ActualsTests(unittest.TestCase):
     def test_fetch_errors_are_clean_and_never_retried(self):
         for error in (URLError('sensitive upstream details'),
                       HTTPError('https://example.test', 403, 'blocked', {}, None)):
-            with self.subTest(error=error), patch.object(actuals, 'urlopen', side_effect=error) as fetch:
+            with self.subTest(error=error), patch.object(actuals, 'open_url', side_effect=error) as fetch:
                 with self.assertRaisesRegex(ValueError, '^The actual-value provider is unavailable'):
                     actuals.released_actuals(self.week, self.now)
                 self.assertEqual(fetch.call_count, 1)
@@ -122,7 +122,7 @@ class ActualsTests(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *args): pass
             def read(self, limit): return b'x' * limit
-        with patch.object(actuals, 'urlopen', return_value=Response()):
+        with patch.object(actuals, 'open_url', return_value=Response()):
             with self.assertRaisesRegex(ValueError, 'too large'):
                 actuals.released_actuals(self.week, self.now)
 

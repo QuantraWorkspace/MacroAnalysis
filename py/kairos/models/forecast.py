@@ -1,6 +1,7 @@
 """Server-side Gemini estimates, with immutable inputs and explicit benchmarks."""
 from datetime import date, datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from http_util import open_url
 from urllib.error import HTTPError, URLError
 import json
 import math
@@ -155,7 +156,7 @@ def call_gemini(ctx, settings):
             success = False
             for attempt in range(2):
                 try:
-                    with urlopen(request,timeout=TIMEOUT_GEMINI) as response:
+                    with open_url(request,timeout=TIMEOUT_GEMINI) as response:
                         raw=json.load(response)
                         success = True
                         break

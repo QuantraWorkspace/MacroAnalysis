@@ -119,8 +119,9 @@ def fetch_all():
 
     def fetch(spec):
         if spec['source'] == 'yahoo':
-            from urllib.request import Request, urlopen
-            with urlopen(Request(YAHOO_CHART_URL.format(spec['series']), headers={'User-Agent': UA_YAHOO}), timeout=20) as r:
+            from urllib.request import Request
+            from http_util import open_url
+            with open_url(Request(YAHOO_CHART_URL.format(spec['series']), headers={'User-Agent': UA_YAHOO}), timeout=20) as r:
                 return parse_yahoo_chart(r.read().decode())
         return parse_fred_csv(_get(FRED_CSV_URL.format(spec['series'])))
 

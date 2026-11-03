@@ -2,7 +2,8 @@
 from log_util import warn
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from http_util import open_url
 from urllib.error import HTTPError, URLError
 import copy
 import csv
@@ -90,7 +91,7 @@ def fetch_fred(series_id):
     url = FRED_CSV_URL.format(series_id)
     request = Request(url, headers={'User-Agent':UA_FRED_CSV, 'Accept':'text/csv'})
     try:
-        with urlopen(request, timeout=TIMEOUT_FRED) as response:
+        with open_url(request, timeout=TIMEOUT_FRED) as response:
             text = response.read(5_000_001).decode('utf-8-sig')
         if len(text) > 5_000_000:
             raise ValueError('Source response too large')

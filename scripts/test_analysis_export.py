@@ -50,7 +50,7 @@ class AnalysisExportTests(unittest.TestCase):
         # Any accidental provider refresh or research call fails the test immediately.
         self.forbidden = [self.start_patch(target, side_effect=AssertionError('Exports must use saved data only'))
                           for target in ('economic_calendar.research', 'economic_calendar.call_research',
-                                         'economic_calendar.calendar', 'economic_calendar.urlopen',
+                                         'economic_calendar.calendar', 'economic_calendar.open_url',
                                          'calendar_actuals.released_actuals')]
 
     def start_patch(self, target, **options):

@@ -270,11 +270,12 @@ def save_backtest_cache(result):
 def fetch_gold_monthly_points():
     """Monthly GC=F closes from Yahoo Finance (keyless chart API)."""
     from urllib.parse import urlencode
-    from urllib.request import Request, urlopen
+    from urllib.request import Request
+    from http_util import open_url
     params = urlencode(dict(interval='1mo', range='max'))
     url = 'https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?' + params
     request = Request(url, headers={'User-Agent': UA_ACCURACY, 'Accept': 'application/json'})
-    with urlopen(request, timeout=30) as response:
+    with open_url(request, timeout=30) as response:
         raw = json.loads(response.read(2_000_000).decode('utf-8'))
     result = raw['chart']['result'][0]
     stamps = result['timestamp']

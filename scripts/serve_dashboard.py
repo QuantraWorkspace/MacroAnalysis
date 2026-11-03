@@ -260,9 +260,9 @@ if __name__=='__main__':
     args=parser.parse_args()
     if args.open:
         import webbrowser
-        from urllib.request import urlopen
+        from http_util import open_url
         try:
-            with urlopen(f'http://{SERVER_HOST}:{args.port}/api/status',timeout=1) as response:
+            with open_url(f'http://{SERVER_HOST}:{args.port}/api/status',timeout=1) as response:
                 running=json.load(response)
             if 'csrf' in running and 'keyConfigured' in running:
                 webbrowser.open(f'http://{SERVER_HOST}:{args.port}')

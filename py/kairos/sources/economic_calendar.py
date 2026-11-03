@@ -3,7 +3,8 @@ from log_util import warn
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from http_util import open_url
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 import argparse
@@ -155,7 +156,7 @@ def calendar():
             return save_calendar(result) if result != cached else result
         try:
             req = Request(FEED_URL, headers={'User-Agent': UA_FF_FEED, 'Accept': 'application/json'})
-            with urlopen(req, timeout=15) as response:
+            with open_url(req, timeout=15) as response:
                 raw = response.read(2_000_001)
             if len(raw) > 2_000_000:
                 raise ValueError('Calendar response is too large.')
@@ -922,7 +923,7 @@ def call_research(event, context, settings, now):
                               data=json.dumps(payload).encode(), method='POST',
                               headers={'x-goog-api-key': key, 'Content-Type': 'application/json'})
                 try:
-                    with urlopen(req, timeout=90) as response:
+                    with open_url(req, timeout=90) as response:
                         raw = json.load(response)
                         search_used = payload is payload_search
                         break
@@ -1042,7 +1043,7 @@ Key lessons for forward-looking macro nowcasts and how quantitative weights shou
                               data=json.dumps(payload).encode(), method='POST',
                               headers={'x-goog-api-key': key, 'Content-Type': 'application/json'})
                 try:
-                    with urlopen(req, timeout=50) as res:
+                    with open_url(req, timeout=50) as res:
                         raw = json.loads(res.read())
                     if raw and raw.get('candidates'):
                         break
