@@ -5,12 +5,16 @@ here ever writes to stdout). install(): rotating file log at config.LOG_FILE wit
 records uncaught exceptions before the default handler prints them. Secrets in URLs are masked.
 """
 import logging
+import os
 from logging.handlers import RotatingFileHandler
 import re
 import sys
 
 _SECRET = re.compile(r'((?:api_key|key|token|password)=)[^&\s"\']+', re.I)
 _installed = False
+# Defaults for callers that do not pass settings; config passes its own values (the same numbers) on import.
+DEFAULT_MAX_BYTES = 1_000_000
+DEFAULT_BACKUPS = 3
 
 
 class _Mask(logging.Filter):
@@ -25,19 +29,18 @@ def logger(name='kairos'):
 
 
 def install(log_file=None, level=None, max_bytes=None, backups=None):
-    """Idempotent. Never raises: logging must not break a feed script."""
+    """Idempotent. Never raises: logging must not break a feed script. config calls this with LOG_FILE and its settings."""
     global _installed
     if _installed:
         return logger()
     try:
-        from .config import LOG_BACKUPS, LOG_FILE, LOG_LEVEL, LOG_MAX_BYTES
-        path = log_file or LOG_FILE
+        path = log_file
         path.parent.mkdir(parents=True, exist_ok=True)
-        h = RotatingFileHandler(path, maxBytes=max_bytes or LOG_MAX_BYTES, backupCount=backups or LOG_BACKUPS, encoding='utf-8')
+        h = RotatingFileHandler(path, maxBytes=max_bytes or DEFAULT_MAX_BYTES, backupCount=backups or DEFAULT_BACKUPS, encoding='utf-8')
         h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s [%(process)d] %(message)s'))
         h.addFilter(_Mask())
         root = logger()
-        root.setLevel(getattr(logging, (level or LOG_LEVEL).upper(), logging.INFO))
+        root.setLevel(getattr(logging, (level or os.environ.get('KAIROS_LOG_LEVEL', 'INFO')).upper(), logging.INFO))
         root.addHandler(h)
         root.propagate = False
         prev = sys.excepthook

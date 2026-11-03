@@ -291,9 +291,8 @@ GOLD_DAILY_TTL_H = 24
 # ---- logging (scripts/log_util.py) ----
 LOG_DIR = LOCAL_DIR / 'logs'
 LOG_FILE = LOG_DIR / 'python.log'
-LOG_MAX_BYTES = 1_000_000
-LOG_BACKUPS = 3
+from .log_util import DEFAULT_BACKUPS as LOG_BACKUPS, DEFAULT_MAX_BYTES as LOG_MAX_BYTES  # noqa: E402
 LOG_LEVEL = os.environ.get('KAIROS_LOG_LEVEL', 'INFO')
 if os.environ.get('KAIROS_NO_FILE_LOG') != '1':
     from . import log_util as _log_util
-    _log_util.install()
+    _log_util.install(log_file=LOG_FILE, level=LOG_LEVEL, max_bytes=LOG_MAX_BYTES, backups=LOG_BACKUPS)

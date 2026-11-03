@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 from .config import ENV_FILE, KEYCHAIN_SERVICE, MANAGED_KEYS
+from .env_file import env_file_value
 
 SECURITY = '/usr/bin/security'
 
@@ -86,7 +87,6 @@ def remove_key(name):
 
 
 def _in_env_file(name):
-    from .env_util import env_file_value
     return bool(env_file_value(name, ENV_FILE))
 
 
