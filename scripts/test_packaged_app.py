@@ -81,7 +81,8 @@ def test_user_data_survives_updates_by_living_outside_the_install(tmp_path):
 
 
 def test_no_script_builds_the_local_folder_from_the_install_root():
-    scripts = Path(__file__).parent.glob('*.py')
+    here = Path(__file__).resolve().parent
+    scripts = [*here.glob('*.py'), *(here.parent / 'py' / 'kairos').rglob('*.py')]   # scripts/ shims + moved modules
     offenders = [p.name for p in scripts if not p.name.startswith('test_') and p.name != 'analysis_export.py'
                  and "ROOT / '.local'" in p.read_text()]
     assert offenders == []
