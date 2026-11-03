@@ -1,36 +1,16 @@
-"""Shared daily-series helpers (FRED CSV via the last-good cache, XAUS gold)."""
-from datetime import date, datetime, timedelta, timezone
-import json
+"""Compatibility shim: the module now lives in py/kairos/models/series_util.py.
+`import series_util` returns that same module object, so attribute patches in tests and callers still apply;
+running this file runs the module as __main__."""
+import sys
+from pathlib import Path
 
-from config import FRED_CSV_URL, XAUS_CHART_URL
+_PY = str(Path(__file__).resolve().parents[1] / 'py')
+if _PY not in sys.path:
+    sys.path.insert(0, _PY)
 
-
-def fred_rows(series, days=None):
-    from feed_cache import with_cache
-    from fx_scorecards import _get, parse_fred_csv
-    rows, off = with_cache(f'cross-{series}', lambda: parse_fred_csv(_get(FRED_CSV_URL.format(series))) or (_ for _ in ()).throw(ValueError('empty')))
-    if days:
-        cutoff = (date.today() - timedelta(days=days)).isoformat()
-        rows = [r for r in rows if r[0] >= cutoff]
-    return rows, off
-
-
-def gold_daily():
-    from feed_cache import with_cache
-    from fx_scorecards import _get
-    raw, off = with_cache('cross-gold', lambda: json.loads(_get(XAUS_CHART_URL + 'symbol=xau&interval=1d&range=2y')))
-    return [(datetime.fromtimestamp(p['t'], timezone.utc).date().isoformat(), float(p['c'])) for p in raw.get('points', []) if p.get('c') is not None], off
-
-
-def asof(rows, day):
-    """Last value on or before day (rows sorted by date)."""
-    v = None
-    for d, x in rows:
-        if d > day:
-            break
-        v = x
-    return v
-
-
-def percentile(values, x):
-    return round(sum(1 for v in values if v <= x) / len(values) * 100) if values else None
+if __name__ == '__main__':
+    import runpy
+    runpy.run_module('kairos.models.series_util', run_name='__main__')
+else:
+    import kairos.models.series_util as _module
+    sys.modules[__name__] = _module
