@@ -21,7 +21,7 @@ function buildStyles() {
 
 async function main() {
   buildStyles();
-  let esbuild;
+  let esbuild: any;
   try {
     esbuild = require('esbuild');
   } catch (error) {

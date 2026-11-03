@@ -7,7 +7,7 @@ const util=require('node:util');
 const root=path.resolve(__dirname,'../..');
 const handlers=new Map();
 const fixture={preferences:{indicators:['cpi'],goldTimeframe:'1h',releaseAlertMinutes:0},trades:[],summary:{open:0,closed:0,netPnl:0}};
-let savedPayload;
+let savedPayload: any;
 function execFile(){}
 execFile[util.promisify.custom]=()=>{
   const promise=Promise.resolve({stdout:JSON.stringify(fixture),stderr:''});
@@ -41,7 +41,7 @@ function load(file){
 }
 load(path.join(root,'electron/main.js'));
 function preload(invoke){
-  let api;
+  let api: any;
   vm.runInNewContext(fs.readFileSync(path.join(root,'electron/preload.js'),'utf8'),{require:()=>({contextBridge:{exposeInMainWorld(name,value){api=value}},ipcRenderer:{invoke},shell:{}}),exports:{},process:{platform:'darwin',env:{}}});
   return api;
 }

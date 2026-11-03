@@ -29,7 +29,7 @@ async function renderAccuracy() {
         const eventId = $('accuracy-event').value;
         const actual = $('accuracy-actual').value;
         const sourceUrl = $('accuracy-source').value;
-        let saved;
+        let saved: any;
         if (window.electronAPI) saved = await window.electronAPI.recordActual(eventId, actual, sourceUrl);
         else {
           const status = await apiStatus();

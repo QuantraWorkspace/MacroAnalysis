@@ -73,7 +73,7 @@ function renderAlerts() {
         <p>${escape(a.body)}</p></li>`).join('')
     : '<li class="alert-empty">No alerts yet. Checks run on refresh and every 5 minutes while the app is open.</li>';
   const s = store.settings;
-  const set = (id: any, v: any) => { const el = $(id); if (el) el.type === 'checkbox' ? (el.checked = v) : (el.value = v); };
+  const set = (id: any, v: any) => { const el = $(id); if (el) { if (el.type === 'checkbox') el.checked = v; else el.value = v; } };
   Object.keys(s.enabled).forEach(k => set(`alert-on-${k}`, s.enabled[k]));
   set('alert-z', s.zThreshold); set('alert-pct-high', s.pctHigh); set('alert-pct-low', s.pctLow);
   set('alert-native', s.native); set('alert-quiet', s.quietHours.enabled); set('alert-quiet-start', s.quietHours.start); set('alert-quiet-end', s.quietHours.end);

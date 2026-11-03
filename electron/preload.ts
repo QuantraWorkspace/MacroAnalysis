@@ -6,7 +6,7 @@ const off = (channel: IpcChannel, handler: (...args: any[]) => void) => ipcRende
 
 // Reloading a renderer can load a new preload while the main process is older.
 // Probe an existing channel before invoking handlers introduced by updates.
-let runtimeCapabilities;
+let runtimeCapabilities: any;
 async function invokeCurrentHandler(capability: any, channel: any, payload?: any) {
   try {
     runtimeCapabilities ??= invoke('macro:get-setting', '__quantra_runtime_capabilities__').catch(() => null);

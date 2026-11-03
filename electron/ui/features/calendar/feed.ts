@@ -17,7 +17,7 @@ async function fetchCalendar() {
   if (calendarRequest) return calendarRequest;
   calendarRequest = (async () => {
     try {
-      let result;
+      let result: any;
       if (window.electronAPI) result = await withTimeout(window.electronAPI.getCalendar(), TIMEOUTS_MS.calendar, 'Calendar request timed out.');
       else {
         const response = await withTimeout(apiFetch('/api/calendar'), TIMEOUTS_MS.calendar, 'Calendar request timed out.');

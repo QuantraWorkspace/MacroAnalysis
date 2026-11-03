@@ -39,14 +39,14 @@ const schedule = {
   actualsFetchedAt: new Clock().toISOString(), actualsWarning: '',
   events: [event('a', 'Released CPI <img>', -60000, '0.3%'), event('b', 'Pending payrolls', -30000), event('c', 'Future release', 60000)]
 };
-const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
+const deferred = () => { let resolve: any; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const first = deferred();
 let calendarCalls = 0;
 let calendarResponse = () => first.promise;
-let researchResponse;
+let researchResponse: any;
 let researchCalls = 0;
 let savedResearchCalls = 0;
-let exportResponse;
+let exportResponse: any;
 const exportCalls = [];
 let fetchResponse = async () => { throw new Error('Unexpected web request'); };
 const research = { research: { predictedValue: '0.2%', actualValue: '9.9%', isPostRelease: true, groundingStatus: 'unverified', blocks: [{kind: 'paragraph', text: 'Fixture research claim.'}] } };

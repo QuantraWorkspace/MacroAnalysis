@@ -37,7 +37,7 @@ const sandbox = vm.createContext({
 });
 vm.runInContext(fs.readFileSync(path.join(temporary, 'electron', 'main.js'), 'utf8'), sandbox);
 function preload(invoke) {
-  let api;
+  let api: any;
   vm.runInNewContext(fs.readFileSync(path.join(temporary, 'electron', 'preload.js'), 'utf8'), {
     require: () => ({contextBridge: {exposeInMainWorld: (_name, value) => {api = value}}, ipcRenderer: {invoke}, shell: {}}),
     exports: {}, process: {platform: 'darwin'},

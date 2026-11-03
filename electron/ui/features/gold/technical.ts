@@ -205,7 +205,7 @@ function initTechnicalAnalysis() {
     $('ta-status').textContent = 'Finding market structure and points of interest…';
     try {
       const payload = {candles: closedCandles, timeframe: $('ta-timeframe').value};
-      let result;
+      let result: any;
       if (window.electronAPI?.analyzeTechnical) result = await window.electronAPI.analyzeTechnical(payload);
       else {
         const status = await apiStatus();

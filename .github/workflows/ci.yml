@@ -34,9 +34,8 @@ jobs:
       - name: Renderer verify
         run: npm run test:renderer
         env: *offline
-      - name: Lint (report-only)
-        continue-on-error: true
-        run: npm run lint; python -m ruff check scripts || true
+      - name: Lint (Biome + ruff, blocking)
+        run: npm run lint && npm run lint:py
       - name: Python tests
         run: python -m pytest -q scripts
         env: *offline

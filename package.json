@@ -19,7 +19,7 @@
     "package": "bash scripts/package_app.sh",
     "package:win": "bash scripts/package_windows.sh",
     "lint": "biome lint .",
-    "lint:py": "python3 -m ruff check scripts",
+    "lint:py": "python3 -m ruff check scripts py",
     "format:check": "biome format ."
   },
   "devDependencies": {

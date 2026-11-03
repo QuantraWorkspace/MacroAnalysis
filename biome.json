@@ -1,7 +1,37 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["electron/**/*.ts", "electron/**/*.css", "scripts/**/*.ts", "!electron/ui/vendor", "!**/*.d.ts"] },
-  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 140 },
-  "javascript": { "formatter": { "quoteStyle": "single" } },
-  "linter": { "enabled": true, "rules": { "recommended": true } }
+  "root": true,
+  "files": {
+    "includes": [
+      "electron/**/*.ts",
+      "electron/**/*.css",
+      "scripts/**/*.ts",
+      "!electron/ui/vendor",
+      "!**/*.d.ts",
+      "!electron/ui/style.css",
+      "!!packaging",
+      "!!dist"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 140
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noShadowRestrictedNames": "off",
+        "useIterableCallbackReturn": "off"
+      }
+    }
+  }
 }

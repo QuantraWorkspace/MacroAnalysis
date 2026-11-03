@@ -48,6 +48,7 @@ function analysisExportFilename(disposition: string, eventId: string, format: st
   const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
   const plain = disposition.match(/filename=(?:"([^"]+)"|([^;]+))/i);
   try { filename = encoded ? decodeURIComponent(encoded[1]) : plain ? (plain[1] || plain[2]).trim() : ''; } catch {}
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: strips control characters from a download file name
   filename = filename.replace(/[\\/\x00-\x1f\x7f]/g, '_').replace(/^\.+/, '').trim().slice(0, 180);
   return filename && filename.toLowerCase().endsWith(`.${format}`) ? filename : `economic-analysis-${eventId}.${format}`;
 }
