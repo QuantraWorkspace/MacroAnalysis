@@ -1,4 +1,4 @@
-import type { IpcChannel } from './shared/ipc-channels';
+import type { ElectronApi, IpcChannel } from './shared/ipc-channels';
 const { contextBridge, ipcRenderer, shell } = require('electron');
 const invoke = (channel: IpcChannel, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 const on = (channel: IpcChannel, handler: (...args: any[]) => void) => ipcRenderer.on(channel, handler);
@@ -18,7 +18,7 @@ async function invokeCurrentHandler(capability, channel, payload?) {
   }
 }
 
-contextBridge.exposeInMainWorld('electronAPI', {
+const api: ElectronApi = {
   isElectron: true,
   backendStatus: () => invoke('macro:backend-status'),
   onBackendStatus: (fn) => { const h = (_e, st) => fn(st); on('backend-status', h); return () => off('backend-status', h); },
@@ -68,5 +68,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     on('macro:data-updated', handler);
     return () => off('macro:data-updated', handler);
   }
-});
+};
+contextBridge.exposeInMainWorld('electronAPI', api);
 export {};

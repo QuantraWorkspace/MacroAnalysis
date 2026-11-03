@@ -32,3 +32,41 @@ export const IPC_CHANNELS = [
 ] as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[number];
+
+// The API the preload exposes as window.electronAPI. The preload object must satisfy this shape, so a renamed or
+// dropped method is a compile error. Results stay `any`: each handler returns its script's JSON or { error }.
+type Invoke<A extends unknown[] = []> = (...args: A) => Promise<any>;
+export interface ElectronApi {
+  isElectron: true;
+  platform: string;
+  backendStatus: Invoke;
+  onBackendStatus: (fn: (status: any) => void) => () => void;
+  log: (level: string, scope: string, message: string) => void;
+  getData: Invoke;
+  saveData: Invoke<[data: unknown]>;
+  refreshFred: Invoke;
+  getForecast: Invoke;
+  generateForecast: Invoke;
+  getGoldMarketData: Invoke<[timeframe: string]>;
+  analyzeTechnical: Invoke<[payload: unknown]>;
+  getWorkspace: Invoke;
+  saveWorkspace: Invoke<[payload: unknown]>;
+  getAnalytics: Invoke;
+  freezeGoldBias: Invoke<[payload?: unknown]>;
+  getAccuracy: Invoke;
+  recordActual: Invoke<[eventId: string, actual: string, sourceUrl: string]>;
+  getCalendar: Invoke;
+  getEventReactions: Invoke;
+  runFeed: Invoke<[name: string, args?: string[], input?: unknown]>;
+  getFxScorecards: Invoke<[refresh?: boolean]>;
+  notify: Invoke<[payload: unknown]>;
+  onAlertClicked: (callback: (id: string | null) => void) => void;
+  getEventResearch: Invoke<[eventId: string]>;
+  researchEvent: Invoke<[eventId: string]>;
+  exportEventAnalysis: Invoke<[eventId: string, format: 'xlsx' | 'pdf']>;
+  getSetting: Invoke<[key: string]>;
+  saveSetting: Invoke<[key: string, value: unknown]>;
+  getAllSettings: Invoke;
+  openExternal: (url: string) => Promise<void>;
+  onDataUpdated: (callback: (value: unknown) => void) => () => void;
+}
