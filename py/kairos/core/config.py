@@ -293,6 +293,7 @@ LOG_DIR = LOCAL_DIR / 'logs'
 LOG_FILE = LOG_DIR / 'python.log'
 from .log_util import DEFAULT_BACKUPS as LOG_BACKUPS, DEFAULT_MAX_BYTES as LOG_MAX_BYTES  # noqa: E402
 LOG_LEVEL = os.environ.get('KAIROS_LOG_LEVEL', 'INFO')
+from . import log_util as _log_util  # noqa: E402
+_log_util.DEFAULT_LOG_FILE = LOG_FILE      # install() without a log_file falls back to this
 if os.environ.get('KAIROS_NO_FILE_LOG') != '1':
-    from . import log_util as _log_util
     _log_util.install(log_file=LOG_FILE, level=LOG_LEVEL, max_bytes=LOG_MAX_BYTES, backups=LOG_BACKUPS)

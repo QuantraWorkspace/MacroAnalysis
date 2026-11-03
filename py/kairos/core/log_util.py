@@ -4,6 +4,7 @@ warn(): stderr line for best-effort steps (several scripts print JSON on stdout 
 here ever writes to stdout). install(): rotating file log at config.LOG_FILE with levels, plus a sys.excepthook that
 records uncaught exceptions before the default handler prints them. Secrets in URLs are masked.
 """
+import importlib
 import logging
 import os
 from logging.handlers import RotatingFileHandler
@@ -15,6 +16,7 @@ _installed = False
 # Defaults for callers that do not pass settings; config passes its own values (the same numbers) on import.
 DEFAULT_MAX_BYTES = 1_000_000
 DEFAULT_BACKUPS = 3
+DEFAULT_LOG_FILE = None        # config.LOG_FILE, registered by config when it loads
 
 
 class _Mask(logging.Filter):
@@ -28,13 +30,23 @@ def logger(name='kairos'):
     return logging.getLogger(name)
 
 
+def _default_log_file():
+    """config.LOG_FILE. config registers it when it loads; if config has not loaded yet, load it now. Loaded with
+    importlib at call time (not an import statement), so the module graph stays one-way: config -> log_util."""
+    if DEFAULT_LOG_FILE is None:
+        importlib.import_module(f'{__package__}.config')
+    return DEFAULT_LOG_FILE
+
+
 def install(log_file=None, level=None, max_bytes=None, backups=None):
     """Idempotent. Never raises: logging must not break a feed script. config calls this with LOG_FILE and its settings."""
     global _installed
     if _installed:
         return logger()
     try:
-        path = log_file
+        path = log_file or _default_log_file()
+        if _installed:              # loading config just now already installed the same log file
+            return logger()
         path.parent.mkdir(parents=True, exist_ok=True)
         h = RotatingFileHandler(path, maxBytes=max_bytes or DEFAULT_MAX_BYTES, backupCount=backups or DEFAULT_BACKUPS, encoding='utf-8')
         h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s [%(process)d] %(message)s'))
@@ -52,7 +64,7 @@ def install(log_file=None, level=None, max_bytes=None, backups=None):
         sys.excepthook = hook
         _installed = True
     except Exception as e:  # noqa: BLE001
-        print(f'[kairos] logging setup failed: {type(e).__name__}', file=sys.stderr)
+        print(f'[kairos] logging setup failed: {type(e).__name__}: {e}', file=sys.stderr)
     return logger()
 
 

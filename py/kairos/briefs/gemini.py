@@ -15,7 +15,8 @@ def has_key():
         return False
 
 
-def generate_text(prompt, max_tokens=700, opener=open_url):
+def generate_text(prompt, max_tokens=700, opener=None):
+    opener = opener or open_url        # resolved per call, so patching gemini.open_url applies
     from forecast import config
     settings = config()
     if not settings.get('key'):
