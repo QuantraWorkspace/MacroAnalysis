@@ -6,7 +6,6 @@ observations. Pure read: never fetches or edits data.
 from datetime import date, datetime, timezone
 import json
 import statistics
-import sys
 
 from config import (CACHE_DIR, HEALTH_AGING_FACTOR, HEALTH_FEED_TTL_H, HEALTH_GAP_FACTOR, HEALTH_GAP_LOOKBACK_DAYS,
                     HEALTH_GRACE_DAYS, HEALTH_OUTLIER_Z, HEALTH_PUBLICATION_LAG_DAYS, HEALTH_STALE_FACTOR, SERIES_ARCHIVE_DIR)

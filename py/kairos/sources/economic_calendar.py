@@ -949,7 +949,7 @@ def call_research(event, context, settings, now):
                 break
         if raw:
             break
-            
+
     if not raw:
         if hasattr(last_err, 'code') and last_err.code == 429:
             raise ValueError('Intelligent Engine quota or rate limit reached on all configured keys.')

@@ -14,7 +14,6 @@ from openpyxl import load_workbook
 from pypdf import PdfReader
 
 import analysis_export as exporter
-import economic_calendar as calendar
 
 
 class AnalysisExportTests(unittest.TestCase):

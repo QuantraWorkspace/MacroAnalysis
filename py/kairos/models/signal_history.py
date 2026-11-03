@@ -7,7 +7,6 @@ Each first-release point carries its publication date: [reference month, value, 
 only uses points released before the bias month starts.
 """
 
-from feed_cache import cached_or_fetch
 from gold_bias import DRIVERS, compute_from_series, vintage_cutoff, calendar_month
 from alfred import ALFRED_CHUNK_YEARS, AlfredAuthError, _alfred_obs, fetch_first_release, status  # noqa: F401 - re-exported
 

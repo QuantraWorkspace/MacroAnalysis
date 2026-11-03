@@ -16,7 +16,6 @@ Sharpe or max drawdown; otherwise v1 stays live and v2 is experimental.
 """
 from datetime import date, datetime, timedelta, timezone
 import json
-import math
 from statistics import fmean, stdev
 import sys
 

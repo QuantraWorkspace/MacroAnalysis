@@ -7,7 +7,6 @@ a key the rule-based explanation lists the same inputs. Cached per gold date.
 from datetime import datetime, timedelta, timezone
 import json
 import re
-import sys
 
 from config import CACHE_DIR, WHY_GOLD_DIR, WHY_GOLD_NEWS_H
 from live_data import atomic_json

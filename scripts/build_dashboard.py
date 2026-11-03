@@ -45,7 +45,7 @@ def build_archive():
     def offset_month(d, offset):
         ordinal = d.year * 12 + d.month - 1 + offset
         return date(ordinal // 12, ordinal % 12 + 1, 1).isoformat()
-    
+
     extracted = {}
     for sheet in dict.fromkeys(spec[3] for spec in SPECS):
         entries = []
@@ -60,7 +60,7 @@ def build_archive():
         counts = Counter(x[0][:7] for x in entries)
         assert all(n == 1 for n in counts.values()), f'Duplicate dates in {sheet}'
         extracted[sheet] = (sorted(entries), skipped)
-    
+
     wb.close()
     series = []
     for sid, group, name, sheet, transform, unit, decimals, url, note in SPECS:
@@ -84,7 +84,7 @@ def build_archive():
         series.append(dict(id=sid, group=group, name=name, sheet=sheet, transform=transform,
             unit=unit, decimals=decimals, url=url, note=note, points=points, step=step,
             skipped=skipped, gaps=gaps, rawStart=rows[0][0], rawEnd=rows[-1][0]))
-    
+
     return dict(source=SOURCE.name, mode="archive", built=date.today().isoformat(), series=series, latest=max(s["points"][-1][0] for s in series), earliest=min(s["points"][0][0] for s in series))
 
 def render(payload):

@@ -6,7 +6,6 @@ without a key (or on failure) a rule-based line is used.
 """
 from datetime import datetime, timedelta, timezone
 import json
-import sys
 
 from config import CACHE_DIR, SUMMARY_DIR, SUMMARY_IMPACTS, SUMMARY_LOOKBACK_H, SUMMARY_MAX_ITEMS
 from live_data import atomic_json

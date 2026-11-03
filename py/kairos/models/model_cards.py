@@ -7,7 +7,6 @@ rather than invented from scores.
 from collections import Counter
 from datetime import datetime, timezone
 import json
-import sys
 
 from config import ACCURACY_MIN_N, CACHE_DIR, GOLD_LIVE_MODEL_FILE, GOLD_V2_FEATURES, ROOT
 

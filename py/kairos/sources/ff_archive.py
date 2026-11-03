@@ -86,7 +86,7 @@ def refresh(now=None, get=http_get, actuals_fn=None, archive_dir=None):
 
 def backfill(weeks, now=None, actuals_fn=None, archive_dir=None):
     """Archive past weeks from the calendar page alone (it carries actual, forecast and previous)."""
-    from datetime import date, timedelta
+    from datetime import timedelta
     now = now or datetime.now(timezone.utc)
     d = archive_dir or FF_ARCHIVE_DIR
     if actuals_fn is None:

@@ -99,7 +99,7 @@ def test_news_error_reasons_are_specific():
 
 
 # ---- S items -------------------------------------------------------------
-from datetime import datetime, timezone, timedelta, date
+from datetime import datetime, timezone, date
 
 
 def test_cot_build_percentile_and_flags():

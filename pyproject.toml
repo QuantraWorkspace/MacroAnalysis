@@ -5,8 +5,12 @@ target-version = "py312"
 extend-exclude = ["node_modules", "dist", ".local"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
-ignore = ["E501"]
+# Blocking in CI. Errors, unused/undefined names, whitespace, bugbear and pyupgrade. Left out on purpose:
+# I (import order: reordering imports can change side effects such as config installing logging),
+# E401/E402/E701/E702/E731/E741 (layout style the codebase uses), B905 (adding zip(strict=) changes behaviour),
+# B007/B023 (left for a per-site review; fixing them can change closures), UP017/UP031 (style rewrites only).
+select = ["E4", "E7", "E9", "F", "W", "B", "UP"]
+ignore = ["E401", "E402", "E701", "E702", "E731", "E741", "B007", "B023", "B905", "UP017", "UP031"]
 
 [tool.ruff.format]
 quote-style = "preserve"

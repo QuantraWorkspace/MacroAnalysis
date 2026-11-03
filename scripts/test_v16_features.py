@@ -1,6 +1,5 @@
 """v16: python logging (rotation, masking, excepthook), heartbeat, data source parsers (fixtures, no network)."""
 import json
-import logging
 import subprocess
 import sys
 from pathlib import Path

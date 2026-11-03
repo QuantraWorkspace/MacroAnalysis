@@ -148,7 +148,7 @@ class CalendarTests(unittest.TestCase):
 
     def test_citations_use_utf8_offsets_and_reject_unsafe_urls(self):
         text = '## Drivers\nInflation’s trend matters.\n'
-        start = len('## Drivers\n'.encode())
+        start = len(b'## Drivers\n')
         meta = {'groundingChunks': [{'web': {'uri': 'https://www.bls.gov/cpi/', 'title': 'BLS'}}, {'web': {'uri': 'javascript:alert(1)'}}],
                 'groundingSupports': [{'segment': {'startIndex': start, 'endIndex': len(text.encode())}, 'groundingChunkIndices': [0, 1]}]}
         blocks, sources = ec.grounded_blocks(text, meta)
@@ -158,8 +158,8 @@ class CalendarTests(unittest.TestCase):
 
     def test_grounding_ids_are_preserved_with_background_links(self):
         text = '## Drivers\nPayrolls reported by BLS.\nNo evidence for this claim.\n'
-        start = len('## Drivers\n'.encode())
-        end = start + len('Payrolls reported by BLS.\n'.encode())
+        start = len(b'## Drivers\n')
+        end = start + len(b'Payrolls reported by BLS.\n')
         meta = {'groundingChunks': [{'web': {'uri': 'https://example.com/unused'}}, {'web': {'uri': 'https://www.bls.gov/news.release/empsit.nr0.htm', 'title': 'BLS release'}}],
                 'groundingSupports': [{'segment': {'startIndex': start, 'endIndex': end}, 'groundingChunkIndices': [1]}]}
         evidence = ec.research_evidence(text, meta, self.event)
