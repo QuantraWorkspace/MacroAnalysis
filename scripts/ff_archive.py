@@ -53,7 +53,7 @@ def merge(archive, schedule, actuals):
 
 
 def coverage_of(rows):
-    from economic_calendar import normalize
+    from calendar_events import normalize
     return normalize(rows)['coverageStart']
 
 

@@ -434,7 +434,7 @@ def ff_reference_month(release_iso):
 
 
 def jp_cpi_from_ff(events, title=JP_CPI_FF_TITLE):
-    from event_reaction import parse_number
+    from event_parsing import parse_number
     rows = {}
     for e in events:
         if e.get('currency') == 'JPY' and e.get('title') == title and parse_number(e.get('actual')) is not None:
@@ -592,7 +592,7 @@ def fetch_all(get=_get):
             continue
         try:
             if m['parser'] == 'fomc':
-                from event_reaction import parse_fomc
+                from event_parsing import parse_fomc
                 parser = parse_fomc
             else:
                 parser = m['parser']

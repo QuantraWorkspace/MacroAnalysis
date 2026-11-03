@@ -16,7 +16,7 @@ import sys
 
 from config import (SURPRISE_CLIP, SURPRISE_HALF_LIFE_DAYS, SURPRISE_IMPACT_WEIGHTS, SURPRISE_MIN_HISTORY, SURPRISE_STORE,
                     SURPRISE_WINDOWS_DAYS)
-from event_reaction import parse_number
+from event_parsing import parse_number
 
 INVERTED = re.compile(r'unemployment|jobless|claims|claimant', re.I)
 
@@ -113,7 +113,8 @@ def build(store, now=None):
 
 
 def main():
-    from economic_calendar import CACHE, read_json
+    from calendar_events import read_json
+    from config import CALENDAR_DIR as CACHE
     cal = read_json(CACHE / 'calendar.json') or {}
     store = save_events(cal.get('events'))
     try:

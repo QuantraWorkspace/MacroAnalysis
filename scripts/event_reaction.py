@@ -9,7 +9,6 @@ Past release dates come from (a) events this app has observed in the calendar fe
 Daily closes include all other news that day; this is descriptive, not causal.
 """
 from datetime import date, datetime, timedelta, timezone
-import calendar as cal
 import json
 import re
 
@@ -33,7 +32,7 @@ RULES = {
 from config import EVENT_REACTIONS_TTL_H, FOMC_URL, FRED_CSV_URL, XAUS_CHART_URL
 from http_util import http_get
 from series_registry import BROAD_USD
-MONTHS = {m: i for i, m in enumerate(cal.month_name) if m}
+from event_parsing import MONTHS, parse_fomc, parse_number  # noqa: F401 - re-exported
 
 
 def kind_of(title):
@@ -48,30 +47,6 @@ def label_of(kind):
     return next((label for key, label, _ in KINDS if key == kind), kind)
 
 
-def parse_fomc(html):
-    """Decision (second) day of each scheduled FOMC meeting, by year section."""
-    out = []
-    sections = re.split(r'(\d{4}) FOMC Meetings', html)
-    for i in range(1, len(sections) - 1, 2):
-        year = int(sections[i])
-        for month, days in re.findall(r'fomc-meeting__month[^>]*>\s*<strong>([^<]+)</strong>.*?fomc-meeting__date[^>]*>([^<]+)<', sections[i + 1], re.S):
-            spans_months = '/' in month
-            month = month.split('/')[-1].strip()
-            month = {'Apr': 'April', 'Oct': 'October', 'Jan': 'January', 'Feb': 'February', 'Mar': 'March', 'May': 'May', 'Jun': 'June', 'Jul': 'July', 'Aug': 'August', 'Sep': 'September', 'Nov': 'November', 'Dec': 'December'}.get(month, month)
-            if month not in MONTHS:
-                continue
-            last = re.findall(r'\d+', days)
-            if not last:
-                continue
-            day = int(last[-1])
-            month_no = MONTHS[month]
-            if not spans_months and '-' in days and int(last[0]) > day:   # meeting spans a month end, e.g. "30-1"
-                month_no = month_no % 12 + 1
-            try:
-                out.append(date(year, month_no, day).isoformat())
-            except ValueError:
-                continue
-    return sorted(set(out))
 
 
 def rule_dates(kind, start, end):
@@ -106,13 +81,6 @@ def daily_moves(rows):
     return {d: (v / p - 1) * 100 for (pd, p), (d, v) in zip(rows, rows[1:]) if p}
 
 
-def parse_number(text):
-    m = re.search(r'-?\d+(\.\d+)?', str(text or '').replace(',', ''))
-    if not m:
-        return None
-    value = float(m.group(0))
-    scale = {'K': 1e3, 'M': 1e6, 'B': 1e9}.get(str(text).strip()[-1:].upper(), 1)
-    return value * scale
 
 
 def surprise_sign(row):
@@ -190,7 +158,8 @@ def fetch_all():
     fomc = parse_fomc(_get(FOMC_URL))
     if not fomc:
         raise ValueError('FOMC calendar could not be parsed.')
-    from economic_calendar import CACHE, read_json
+    from calendar_events import read_json
+    from config import CALENDAR_DIR as CACHE
     history = read_json(CACHE / 'history.json') or {}
     return build(gold, usd, fomc, history)
 
