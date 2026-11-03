@@ -22,7 +22,7 @@ export function rankPairs(rows: PairScore[]) {
 }
 
 export function rankCurrencies(scores: Record<string, { score: number | null }>) {
-  return Object.entries(scores).filter(([, v]) => v?.score != null).sort((a, b) => b[1].score - a[1].score).map(([ccy, v]) => ({ ccy, score: v.score }));
+  return Object.entries(scores).filter(([, v]) => v?.score != null).sort((a, b) => (b[1].score as number) - (a[1].score as number)).map(([ccy, v]) => ({ ccy, score: v.score }));
 }
 
 export function daysUntil(isoDate: string, now: Date) {

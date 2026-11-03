@@ -31,7 +31,7 @@ export function levels(direction: 'long' | 'short', entry: number, meanMove: num
 }
 
 // Ideas: gold from the monthly bias, FX pairs from |pair score| >= minPairScore.
-export function tradeIdeas(gold, pairs, cross) {
+export function tradeIdeas(gold: any, pairs: any, cross: any) {
   const ideas = [];
   if (gold && (gold.bias === 'long' || ['bullish', 'bearish'].includes(gold.bias))) {
     const dir = gold.bias === 'bearish' ? 'short' : 'long';

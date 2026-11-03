@@ -7,7 +7,7 @@ const off = (channel: IpcChannel, handler: (...args: any[]) => void) => ipcRende
 // Reloading a renderer can load a new preload while the main process is older.
 // Probe an existing channel before invoking handlers introduced by updates.
 let runtimeCapabilities;
-async function invokeCurrentHandler(capability, channel, payload?) {
+async function invokeCurrentHandler(capability: any, channel: any, payload?: any) {
   try {
     runtimeCapabilities ??= invoke('macro:get-setting', '__quantra_runtime_capabilities__').catch(() => null);
     const capabilities = await runtimeCapabilities;
@@ -21,7 +21,7 @@ async function invokeCurrentHandler(capability, channel, payload?) {
 const api: ElectronApi = {
   isElectron: true,
   backendStatus: () => invoke('macro:backend-status'),
-  onBackendStatus: (fn) => { const h = (_e, st) => fn(st); on('backend-status', h); return () => off('backend-status', h); },
+  onBackendStatus: (fn) => { const h = (_e: any, st: any) => fn(st); on('backend-status', h); return () => off('backend-status', h); },
   log: (level, scope, message) => ipcRenderer.send(('macro:renderer-log' satisfies IpcChannel), { level, scope, message }),
   platform: process.platform,
 
@@ -64,7 +64,7 @@ const api: ElectronApi = {
 
   // Listeners
   onDataUpdated: (callback) => {
-    const handler = (_event, value) => callback(value);
+    const handler = (_event: any, value: any) => callback(value);
     on('macro:data-updated', handler);
     return () => off('macro:data-updated', handler);
   }

@@ -40,7 +40,7 @@ const DATA_HOME = process.env.KAIROS_DATA_DIR || PROJECT_DIR;
 // ---- logging -----------------------------------------------------------------------------
 let LOG_DIR = path.join(DATA_HOME, '.local', 'logs');
 let LOG_FILE = path.join(LOG_DIR, 'app.log');
-let minLevel = CONFIG.levels[(process.env.KAIROS_LOG_LEVEL || 'info').toLowerCase()] ?? CONFIG.levels.info;
+let minLevel = (CONFIG.levels as Record<string, number>)[(process.env.KAIROS_LOG_LEVEL || 'info').toLowerCase()] ?? CONFIG.levels.info;
 
 function rotate() {
   try {
@@ -54,7 +54,7 @@ function rotate() {
 
 const SECRET = /(api_key=|key=|token=|password=)[^&\s"']+/gi;
 function log(level: string, scope: string, message: unknown, extra?: unknown) {
-  const lv = CONFIG.levels[level] ?? CONFIG.levels.info;
+  const lv = (CONFIG.levels as Record<string, number>)[level] ?? CONFIG.levels.info;
   if (lv < minLevel) return;
   const text = (message instanceof Error ? `${message.message}\n${message.stack || ''}` : String(message)).replace(SECRET, '$1***');
   const line = JSON.stringify({ at: new Date().toISOString(), level, scope, msg: text, ...(extra ? { extra } : {}) }) + '\n';
@@ -67,21 +67,21 @@ function log(level: string, scope: string, message: unknown, extra?: unknown) {
 function captureConsole() {
   const map = { log: 'info', info: 'info', warn: 'warn', error: 'error', debug: 'debug' };
   for (const [fn, level] of Object.entries(map)) {
-    console[fn] = (...args) => log(level, 'main', args.map(a => (a instanceof Error ? `${a.message}\n${a.stack}` : typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    (console as any)[fn] = (...args: any[]) => log(level, 'main', args.map(a => (a instanceof Error ? `${a.message}\n${a.stack}` : typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
   }
 }
 
-function installCrashHandling(app, crashReporter) {
+function installCrashHandling(app: any, crashReporter: any) {
   try {
     crashReporter.start({ uploadToServer: false, compress: true });     // dumps stay in app.getPath('crashDumps')
   } catch (e) { log('warn', 'crash', e); }
   process.on('uncaughtException', err => log('error', 'main.uncaught', err));
   process.on('unhandledRejection', reason => log('error', 'main.unhandledRejection', reason instanceof Error ? reason : String(reason)));
-  app.on('render-process-gone', (_e, wc, details) => {
+  app.on('render-process-gone', (_e: any, wc: any, details: any) => {
     log('error', 'renderer.gone', `reason=${details.reason} exitCode=${details.exitCode}`);
     if (details.reason !== 'clean-exit' && !wc.isDestroyed()) setTimeout(() => { try { wc.reload(); } catch {} }, CONFIG.restartBaseMs);
   });
-  app.on('child-process-gone', (_e, details) => log('error', 'child.gone', `${details.type} reason=${details.reason} exitCode=${details.exitCode}`));
+  app.on('child-process-gone', (_e: any, details: any) => log('error', 'child.gone', `${details.type} reason=${details.reason} exitCode=${details.exitCode}`));
 }
 
 // ---- supervised python backend --------------------------------------------------------------
@@ -92,7 +92,7 @@ const listeners = new Set<(s: Status) => void>();
 const notify = () => listeners.forEach(fn => { try { fn({ ...backend }); } catch {} });
 
 function supervise(name: string, args: string[], opts: { cwd?: string; env?: Record<string, string> } = {}) {
-  let child = null, attempt = 0, stopped = false;
+  let child: any = null, attempt = 0, stopped = false;
   backend.children[name] = { running: false, restarts: 0, pid: null };
   const start = () => {
     if (stopped) return;
@@ -101,7 +101,7 @@ function supervise(name: string, args: string[], opts: { cwd?: string; env?: Rec
     log('info', `child.${name}`, `started pid=${child.pid}`);
     const startedAt = Date.now();
     child.stderr.on('data', (b: Buffer) => log('warn', `child.${name}`, b.toString().trim().slice(0, 2000)));
-    child.on('exit', (code, signal) => {
+    child.on('exit', (code: any, signal: any) => {
       backend.children[name] = { ...backend.children[name], running: false, pid: null };
       notify();
       if (stopped) return;
@@ -120,9 +120,9 @@ function supervise(name: string, args: string[], opts: { cwd?: string; env?: Rec
 function heartbeatOnce(): Promise<boolean> {
   return new Promise(resolve => {
     execFile(PYTHON, [path.join(PROJECT_DIR, 'scripts', 'heartbeat.py')], { cwd: path.join(PROJECT_DIR, 'scripts'), timeout: CONFIG.heartbeatTimeoutMs },
-      (err, stdout) => {
+      (err: any, stdout: any) => {
         let ok = false, why = null;
-        try { const r = JSON.parse(String(stdout).trim().split('\n').pop()); ok = r.ok === true; why = r.error || null; } catch { why = err ? err.message : 'no heartbeat output'; }
+        try { const r = JSON.parse(String(stdout).trim().split('\n').pop() as string); ok = r.ok === true; why = r.error || null; } catch { why = err ? err.message : 'no heartbeat output'; }
         if (ok) { backend.failures = 0; backend.lastOkAt = new Date().toISOString(); backend.lastError = null; }
         else { backend.failures += 1; backend.lastError = why || (err ? err.message : 'heartbeat failed'); log('warn', 'heartbeat', backend.lastError); }
         const childDown = Object.values(backend.children).some(c => !c.running);
@@ -141,6 +141,6 @@ function startHeartbeat() {
 function setLogDir(dir: string) { LOG_DIR = dir; LOG_FILE = path.join(dir, 'app.log'); }
 
 module.exports = { CONFIG, PROJECT_DIR, PYTHON, log, captureConsole, installCrashHandling, supervise, startHeartbeat, heartbeatOnce,
-  backendStatus: () => ({ ...backend }), onBackendStatus: fn => { listeners.add(fn); return () => listeners.delete(fn); }, setLogDir,
+  backendStatus: () => ({ ...backend }), onBackendStatus: (fn: any) => { listeners.add(fn); return () => listeners.delete(fn); }, setLogDir,
   _rotateForTest: rotate, _logFile: () => LOG_FILE };
 export {};

@@ -16,7 +16,7 @@ export function register(ctx: IpcContext) {
     return { shown: true };
   });
   handle('macro:backend-status', () => runtime.backendStatus());
-  ipcMain.on(('macro:renderer-log' satisfies IpcChannel), (_event, entry) => {
+  ipcMain.on(('macro:renderer-log' satisfies IpcChannel), (_event: any, entry: any) => {
     const level = ['debug', 'info', 'warn', 'error'].includes(entry?.level) ? entry.level : 'info';
     runtime.log(level, `renderer.${String(entry?.scope || 'ui').slice(0, 40)}`, String(entry?.message || '').slice(0, 4000));
   });

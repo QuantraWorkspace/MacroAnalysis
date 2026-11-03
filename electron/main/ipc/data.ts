@@ -61,14 +61,14 @@ export function register(ctx: IpcContext) {
       const pyScript = path.join(PROJECT_DIR, 'scripts', 'live_data.py');
       if (fs.existsSync(pyScript)) {
         try {
-          execFileAsync(PYTHON, [pyScript]).catch(e => console.log('Background py refresh note:', e.message));
+          execFileAsync(PYTHON, [pyScript]).catch((e: any) => console.log('Background py refresh note:', e.message));
         } catch (e) {
           // non-blocking
         }
       }
 
       return { success: true, foreign, refreshedAt: data.refreshedAt, savedDb, savedFile };
-    } catch (err) {
+    } catch (err: any) {
       console.error('[FRED] Refresh error:', err);
       return { success: false, error: err.message };
     }
@@ -94,7 +94,7 @@ export function register(ctx: IpcContext) {
 
       const saved = await writeJsonFile(getForecastFilePath(), result);
       return { success: true, forecast: result, saved };
-    } catch (err) {
+    } catch (err: any) {
       console.error('[Forecast] Error generating forecast:', err);
       return { success: false, error: err.message };
     }

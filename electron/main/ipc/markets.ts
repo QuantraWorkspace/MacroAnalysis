@@ -51,7 +51,7 @@ export function register(ctx: IpcContext) {
       const command = execFileAsync(PYTHON, [path.join(SCRIPTS_DIR, spec.script), ...list], { cwd: SCRIPTS_DIR, timeout: spec.timeoutMs, maxBuffer: 8000000 });
       command.child.stdin.end(input === undefined ? '' : JSON.stringify(input));
       return JSON.parse((await command).stdout);
-    } catch (err) {
+    } catch (err: any) {
       console.warn(`[feed] ${name} failed:`, err.message);
       return { error: 'Feed is unavailable or timed out.' };
     }

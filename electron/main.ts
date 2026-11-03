@@ -42,7 +42,7 @@ function saveSnapshot(data: unknown): Promise<boolean> {
 async function readJsonFile(filePath: string): Promise<any> {
   try {
     return JSON.parse(await fs.promises.readFile(filePath, 'utf-8'));
-  } catch (err) {
+  } catch (err: any) {
     if (err?.code !== 'ENOENT') console.warn(`[IO] Could not read JSON ${filePath}:`, err.message);
     return null;
   }
@@ -52,7 +52,7 @@ async function writeJsonFile(filePath: string, data: unknown): Promise<boolean> 
   try {
     await fs.promises.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8');
     return true;
-  } catch (err) {
+  } catch (err: any) {
     console.warn(`[IO] Could not write ${filePath}:`, err.message);
     return false;
   }
@@ -91,7 +91,7 @@ async function calendarCommand(action: string, eventId?: string, payload?: objec
   }
 }
 
-async function exportEventAnalysis(payload) {
+async function exportEventAnalysis(payload: any) {
   const { eventId, format } = payload || {};
   if (typeof eventId !== 'string' || !/^[a-f0-9]{24}$/.test(eventId)) return { error: 'Invalid calendar event.' };
   if (!['xlsx', 'pdf'].includes(format)) return { error: 'Choose Excel or PDF for the export.' };
@@ -126,7 +126,7 @@ try {
   // dotenv optional
 }
 
-let mainWindow = null;
+let mainWindow: any = null;
 
 // Paths for local persistence in user application directory
 function getUserDataDir() {
@@ -192,7 +192,7 @@ function readSettings() {
   return {};
 }
 
-function writeSettings(settings) {
+function writeSettings(settings: any) {
   try {
     const p = getSettingsFilePath();
     fs.writeFileSync(p, JSON.stringify(settings, null, 2), 'utf-8');
@@ -214,7 +214,7 @@ const DEFAULT_BENCHMARKS = {
 };
 
 // Fetch single FRED series via HTTPS
-async function fetchFredSeries(seriesId) {
+async function fetchFredSeries(seriesId: any) {
   const url = FRED_CSV_URL + encodeURIComponent(seriesId);
   const res = await net.fetch(url, {
     headers: {
@@ -248,8 +248,8 @@ async function fetchFredSeries(seriesId) {
   return rows;
 }
 
-async function fetchLatestFredPoint(seriesId, fallback) {
-  let lastError;
+async function fetchLatestFredPoint(seriesId: any, fallback: any) {
+  let lastError: any;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const rows = await fetchFredSeries(seriesId);
@@ -275,7 +275,7 @@ async function refreshForeignBenchmarks(previous: any = {}) {
   const entries = await Promise.all(Object.entries(series).map(async ([key, id]) => {
     const saved = previous[key];
     const fallback = saved && Number.isFinite(saved.value) && saved.date
-      ? saved : { ...DEFAULT_BENCHMARKS[key], source: 'default' };
+      ? saved : { ...DEFAULT_BENCHMARKS[key as keyof typeof DEFAULT_BENCHMARKS], source: 'default' };
     return [key, await fetchLatestFredPoint(id, fallback)];
   }));
   const result = Object.fromEntries(entries);
@@ -335,14 +335,14 @@ function startAutoUpdate() {
   if (!app.isPackaged || process.platform !== 'win32') return;
   const { autoUpdater } = require('electron-updater');
   autoUpdater.logger = null;
-  autoUpdater.on('error', e => runtime.log('warn', 'updater', e.message));
-  autoUpdater.on('update-not-available', info => runtime.log('info', 'updater', `up to date: v${info.version}`));
-  autoUpdater.on('update-available', info => runtime.log('info', 'updater', `downloading v${info.version}`));
-  autoUpdater.on('update-downloaded', info => {
+  autoUpdater.on('error', (e: any) => runtime.log('warn', 'updater', e.message));
+  autoUpdater.on('update-not-available', (info: any) => runtime.log('info', 'updater', `up to date: v${info.version}`));
+  autoUpdater.on('update-available', (info: any) => runtime.log('info', 'updater', `downloading v${info.version}`));
+  autoUpdater.on('update-downloaded', (info: any) => {
     runtime.log('info', 'updater', `downloaded v${info.version}`);
     new Notification({ title: 'Kairos update ready', body: `Version ${info.version} installs when you close the app.` }).show();
   });
-  const check = () => autoUpdater.checkForUpdates().catch(e => runtime.log('warn', 'updater', e.message));
+  const check = () => autoUpdater.checkForUpdates().catch((e: any) => runtime.log('warn', 'updater', e.message));
   check();
   setInterval(check, UPDATE_CHECK_MS);
 }
@@ -355,7 +355,7 @@ app.whenReady().then(() => {
   registerIpcHandlers();
   if (process.env.QUANTRA_IPC_SMOKE_TEST !== '1') createWindow();
   runtime.log('info', 'app', `start v${app.getVersion()} packaged=${app.isPackaged} project=${PROJECT_DIR}`);
-  runtime.onBackendStatus(st => BrowserWindow.getAllWindows().forEach(w => { try { w.webContents.send(('backend-status' satisfies IpcChannel), st); } catch {} }));
+  runtime.onBackendStatus((st: any) => BrowserWindow.getAllWindows().forEach((w: any) => { try { w.webContents.send(('backend-status' satisfies IpcChannel), st); } catch {} }));
   runtime.startHeartbeat();
   startAutoUpdate();
   // Optional local web API (browser mode on 127.0.0.1): supervised and restarted with backoff if it dies.
