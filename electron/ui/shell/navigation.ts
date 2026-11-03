@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { closeAnalysisModal } from '../features/calendar/analysis-modal';
 import { $ } from '../core/dom';
 import { renderSourceStatus } from '../core/sources';
@@ -25,16 +24,16 @@ const VIEW_META = {
   workspace:   { group: 'Review', label: 'My workspace',       key: '7' }
 };
 
-function switchView(targetView) {
+function switchView(targetView: any) {
   state.view = targetView;
   document.querySelectorAll('.nav-item').forEach(b => {
-    const active = b.dataset.view === targetView;
+    const active = (b as any).dataset.view === targetView;
     b.classList.toggle('active', active);
     if (active) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
   document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === `view-${targetView}`));
-  const meta = VIEW_META[targetView];
+  const meta = (VIEW_META as Record<string, any>)[targetView];
   if (meta) {
     $('crumb-group').textContent = meta.group;
     $('crumb-page').textContent = meta.label;
@@ -50,7 +49,7 @@ function switchView(targetView) {
 
 function initNavigation() {
   document.querySelectorAll('.nav-item').forEach(btn => {
-    btn.addEventListener('click', () => switchView(btn.dataset.view));
+    btn.addEventListener('click', () => switchView((btn as any).dataset.view));
   });
 
   // The sidebar status opens the Data sources panel at the bottom of Overview.
@@ -59,16 +58,16 @@ function initNavigation() {
     const panel = document.querySelector('.source-health-panel');
     if (panel) {
       revealTab(panel);
-      panel.open = true;
+      (panel as any).open = true;
       panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   });
 
   // Keyboard Shortcuts (1-7 for views in sidebar order, R for refresh, T for theme, ? for help)
   document.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+    if ((e.target as any).tagName === 'INPUT' || (e.target as any).tagName === 'SELECT' || (e.target as any).tagName === 'TEXTAREA') return;
 
-    const shortcutView = Object.keys(VIEW_META).find(view => VIEW_META[view].key === e.key);
+    const shortcutView = Object.keys(VIEW_META).find(view => (VIEW_META as Record<string, any>)[view].key === e.key);
     if (shortcutView) { e.preventDefault(); switchView(shortcutView); }
     if (e.key === 'r' || e.key === 'R') {
       if (!e.metaKey && !e.ctrlKey) {
@@ -107,7 +106,7 @@ function closeShortcutsModal() {
 function initShortcuts() {
   $('shortcuts-btn').addEventListener('click', openShortcutsModal);
   $('close-shortcuts-modal').addEventListener('click', closeShortcutsModal);
-  $('shortcuts-modal').addEventListener('click', e => {
+  $('shortcuts-modal').addEventListener('click', (e: any) => {
     if (e.target === $('shortcuts-modal')) closeShortcutsModal();
   });
 }

@@ -1,11 +1,10 @@
-// @ts-nocheck
 import { changeUnit, clamp, monthShift, number } from '../../core/format';
 import { state } from '../../core/state';
 
-function getLatestIndicatorPair(id) {
-  const s = DATA.series.find(x => x.id === id);
+function getLatestIndicatorPair(id: any) {
+  const s = DATA.series.find((x: any) => x.id === id);
   if (!s) return { curr: null, prev: null };
-  const pts = s.points.filter(p => p[0].slice(0, 7) <= state.cutoff);
+  const pts = s.points.filter((p: any) => p[0].slice(0, 7) <= state.cutoff);
   if (!pts.length) return { curr: null, prev: null };
   const curr = pts[pts.length - 1][1];
   const prev = pts.length > 1 ? pts[pts.length - 2][1] : null;
@@ -271,22 +270,22 @@ const scoreWeights={Growth:.25,Inflation:.35,Employment:.20,Monetary:.20};
 
 const scoreRules={ism:'(PMI − 50) ÷ 1.5',services:'(PMI − 50) ÷ 1.5',gdp:'(GDP annualized % − 2) × 2',sentiment:'(Index − 65) ÷ 4',permits:'(Permits in thousands − 1,450) ÷ 40',cpi:'(YoY % − 2) × 3',core_cpi:'(YoY % − 2) × 3',ppi:'(YoY % − 2) × 1.8',core_ppi:'(YoY % − 2) × 2.5',jobs:'(Payroll change in thousands − 110) ÷ 15',m2:'(YoY % − 4.5) × 1.6',fedfunds:'(Rate % − 2.25) × 2.2',treasury:'(Yield % − 2.5) × 2.4',fedassets:'(7.5 − Assets in trillions) × 2.5'};
 
-function scoreContribution(calc,item) {
-  return item.score * scoreWeights[item.group] * 10 / calc.indicators.filter(i=>i.group===item.group).length;
+function scoreContribution(calc: any,item: any) {
+  return item.score * (scoreWeights as Record<string, any>)[item.group] * 10 / calc.indicators.filter((i: any)=>i.group===item.group).length;
 }
 
-function summary(s) {
-  const points = s.points.filter(p => p[0].slice(0, 7) <= state.cutoff);
+function summary(s: any) {
+  const points = s.points.filter((p: any) => p[0].slice(0, 7) <= state.cutoff);
   const last = points.at(-1);
   if (!last) return { points, last: null, percentile: null, delta: null, history: [] };
   const prev = points.at(-2);
   const delta = prev && monthShift(prev[0], s.step).slice(0, 7) === last[0].slice(0, 7) ? last[1] - prev[1] : null;
   const historyStart = state.history === 'all' ? null : monthShift(last[0], -120).slice(0, 7);
-  const history = historyStart === null ? points : points.filter(p => p[0].slice(0, 7) > historyStart);
-  const percentile = (100 * history.filter(p => p[1] <= last[1]).length) / history.length;
+  const history = historyStart === null ? points : points.filter((p: any) => p[0].slice(0, 7) > historyStart);
+  const percentile = (100 * history.filter((p: any) => p[1] <= last[1]).length) / history.length;
   return { points, last, delta, percentile, history };
 }
 
-const deltaLabel = (s, d) => d === null ? 'Change unavailable' : `${Math.abs(d) < 1e-8 ? '→' : d > 0 ? '↑' : '↓'} ${number(Math.abs(d), s.decimals)} ${changeUnit(s)}`;
+const deltaLabel = (s: any, d: any) => d === null ? 'Change unavailable' : `${Math.abs(d) < 1e-8 ? '→' : d > 0 ? '↑' : '↓'} ${number(Math.abs(d), s.decimals)} ${changeUnit(s)}`;
 
 export { computeMacroCalculations, deltaLabel, getLatestIndicatorPair, scoreContribution, scoreRules, scoreWeights, summary };

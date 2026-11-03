@@ -1,9 +1,8 @@
-// @ts-nocheck
 import { calendarState } from '../features/calendar/state';
 import { $ } from './dom';
 import { escape, formatTimestamp } from './format';
 
-function sourceHealth(s) {
+function sourceHealth(s: any) {
   const latest = s.points?.at(-1);
   const retrieved = Date.parse(s.retrievedAt || '');
   const age = latest ? (Date.now() - Date.parse(latest[0])) / 86400000 : Infinity;
@@ -19,14 +18,14 @@ function sourceHealth(s) {
   return { label: 'Recently retrieved', state: 'good' };
 }
 
-function sourceBadge(s) {
+function sourceBadge(s: any) {
   const health = sourceHealth(s);
   return `<span class="source-status" data-state="${health.state}">${escape(health.label)}</span>`;
 }
 
 function renderSourceStatus() {
-  const flagged = DATA.series.filter(s => sourceHealth(s).state === 'warning');
-  const manual = DATA.series.filter(s => s.status === 'manual_snapshot');
+  const flagged = DATA.series.filter((s: any) => sourceHealth(s).state === 'warning');
+  const manual = DATA.series.filter((s: any) => s.status === 'manual_snapshot');
   const macro = `Macro data · ${DATA.series.length} indicators · ${flagged.length} need attention · ${manual.length} manual snapshots · retrieved ${formatTimestamp(DATA.refreshedAt)}`;
   for (const id of ['overview-source-status', 'indicators-source-status']) {
     if ($(id)) {
@@ -42,7 +41,7 @@ function renderSourceStatus() {
   }
   if ($('fx-source-status')) $('fx-source-status').textContent = 'Indicative XAUS gold feed · US macro readings follow the selected cutoff.';
   if ($('calendar-source-status')) {
-    const actualsState = {current: 'checked · delayed updates', stale: 'cached / stale', unavailable: 'unavailable'}[calendarState.data?.actualsStatus] || calendarState.data?.actualsStatus || 'limited coverage';
+    const actualsState = ({current: 'checked · delayed updates', stale: 'cached / stale', unavailable: 'unavailable'} as Record<string, string>)[calendarState.data?.actualsStatus] || calendarState.data?.actualsStatus || 'limited coverage';
     const actuals = `${calendarState.data?.actualsSource || 'Released values'}: ${actualsState}`;
     const actualsTime = calendarState.data?.actualsFetchedAt ? ` · values checked ${formatTimestamp(calendarState.data.actualsFetchedAt)}` : '';
     const warning = [calendarState.data?.actualsWarning, calendarState.data?.warning, calendarState.refreshError].filter(Boolean).join(' · ');
@@ -53,7 +52,7 @@ function renderSourceStatus() {
         : 'Calendar · waiting for provider';
     $('calendar-source-status').dataset.state = calendarState.data?.error ? 'error' : (calendarState.data?.stale || warning) ? 'warning' : '';
   }
-  if ($('source-health-content')) $('source-health-content').innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages. Next-release dates are estimated from each series' usual publication lag and can shift with holidays.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Next release (approx.)</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map(s => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || '—')}</td><td>${s.release ? `${escape(s.release.expectedRelease)}${s.release.state !== 'current' ? ` · <strong>${escape(s.release.state)}</strong>` : ''}` : '—'}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || '') ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || 'Source')} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join('')}</tbody></table></div>`;
+  if ($('source-health-content')) $('source-health-content').innerHTML = `<p class="accuracy-note">Reference periods identify observations, not publication dates. Retrieval times show when the app downloaded or verified data. Historical views use revised observations, not historical release vintages. Next-release dates are estimated from each series' usual publication lag and can shift with holidays.</p><div class="accuracy-scroll"><table class="accuracy-table"><thead><tr><th>Indicator</th><th>Status</th><th>Latest reference period</th><th>Next release (approx.)</th><th>Retrieved / verified</th><th>Source</th></tr></thead><tbody>${DATA.series.map((s: any) => `<tr><td>${escape(s.name)}</td><td>${sourceBadge(s)}</td><td>${escape(s.points?.at(-1)?.[0] || '—')}</td><td>${s.release ? `${escape(s.release.expectedRelease)}${s.release.state !== 'current' ? ` · <strong>${escape(s.release.state)}</strong>` : ''}` : '—'}</td><td>${escape(formatTimestamp(s.retrievedAt))}</td><td>${/^https:\/\//.test(s.url || '') ? `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.provider || 'Source')} · ${escape(s.seriesId || s.id)}</a>` : escape(s.provider || DATA.source)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 export { renderSourceStatus, sourceBadge, sourceHealth };

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { getSavedEventResearch, hasSavedEventResearch } from './research';
 import { extractActualValue, extractGoldDirection, extractPredictedValue, extractPredictionOutcome, extractWhyWrong, predictionOutcomeTone } from './research-format';
 import { calendarState, eventResearchCache } from './state';
@@ -91,7 +90,7 @@ async function exportAnalysis(format: 'xlsx' | 'pdf') {
       }
       showToast(`Download started: ${filename}`, 'success', 'Analysis exported');
     }
-  } catch (error) {
+  } catch (error: any) {
     showToast(error.message || 'The analysis could not be exported.', 'error', 'Export failed');
   } finally {
     exportingAnalysisFormat = null;
@@ -126,7 +125,7 @@ function formatAnalysisParagraph(text: string, citationsHtml: string = ''): stri
     const references = index === parts.length - 1 ? citationsHtml : '';
     if (part.kind === 'paragraph') return `<p class="analysis-paragraph">${inline(part.text || '')}${references}</p>`;
     const tag = part.kind === 'ordered' ? 'ol' : 'ul';
-    return `<${tag} class="analysis-text-list">${part.items.map((item, itemIndex) => `<li>${inline(item)}${itemIndex === part.items.length - 1 ? references : ''}</li>`).join('')}</${tag}>`;
+    return `<${tag} class="analysis-text-list">${part.items!.map((item, itemIndex) => `<li>${inline(item)}${itemIndex === part.items!.length - 1 ? references : ''}</li>`).join('')}</${tag}>`;
   }).join('');
 }
 
@@ -391,7 +390,7 @@ async function openAnalysisModal(eventId: string) {
       }
 
       if (Array.isArray(r.backgroundSources) && r.backgroundSources.length) {
-        sectionsHtml += `<section class="analysis-section-card"><div class="section-title"><i data-lucide="book-open"></i><span>Background reading · not verified claim support</span></div><div class="analysis-citation-list">${r.backgroundSources.filter(s => s && /^https:\/\//i.test(s.url)).map(s => `<a class="analysis-citation-link" href="${escape(s.url)}" target="_blank" rel="noopener noreferrer"><span class="analysis-citation-copy"><span class="analysis-citation-title">${escape(s.title || s.url)}</span><span class="analysis-citation-url">${escape(s.url)}</span></span><i data-lucide="external-link"></i></a>`).join('')}</div></section>`;
+        sectionsHtml += `<section class="analysis-section-card"><div class="section-title"><i data-lucide="book-open"></i><span>Background reading · not verified claim support</span></div><div class="analysis-citation-list">${r.backgroundSources.filter((s: any) => s && /^https:\/\//i.test(s.url)).map((s: any) => `<a class="analysis-citation-link" href="${escape(s.url)}" target="_blank" rel="noopener noreferrer"><span class="analysis-citation-copy"><span class="analysis-citation-title">${escape(s.title || s.url)}</span><span class="analysis-citation-url">${escape(s.url)}</span></span><i data-lucide="external-link"></i></a>`).join('')}</div></section>`;
       }
 
       bodyEl.innerHTML = sectionsHtml || '<p style="color: var(--text-muted);">No detailed report returned.</p>';
@@ -446,7 +445,7 @@ function initAnalysisModal() {
   if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeAnalysisModal);
   const analysisModal = $('analysis-detail-modal');
   if (analysisModal) {
-    analysisModal.addEventListener('click', e => {
+    analysisModal.addEventListener('click', (e: any) => {
       if (e.target === analysisModal) closeAnalysisModal();
     });
   }

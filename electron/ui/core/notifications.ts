@@ -1,4 +1,3 @@
-// @ts-nocheck
 import Toastify from 'toastify-js';
 import { $ } from './dom';
 import { escape, sanitizeEngineText } from './format';
@@ -109,7 +108,7 @@ function showToast(message: string, typeOrIcon: string = 'info', title?: string)
   }, duration);
 }
 
-const logToMain = (level, scope, message) => { try { window.electronAPI?.log?.(level, scope, message); } catch {} };
+const logToMain = (level: any, scope: any, message: any) => { try { window.electronAPI?.log?.(level, scope, message); } catch {} };
 
 function initErrorHandlers() {
   window.addEventListener('error', (event) => {

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { renderAccuracy } from './accuracy';
 import { fetchCalendar } from './feed';
 import { eventKind } from './event-day';
@@ -52,7 +51,7 @@ async function renderCalendar(refresh = false) {
 
   // Upcoming only is optional; the default view keeps released values visible.
   if (state.calUpcomingOnly) {
-    events = events.filter(ev => {
+    events = events.filter((ev: any) => {
       if (ev.timeKnown) {
         return new Date(ev.date).getTime() > nowMs;
       }
@@ -61,19 +60,19 @@ async function renderCalendar(refresh = false) {
     });
   }
   if (state.calReleasedOnly) {
-    events = events.filter(ev => ev.timeKnown
+    events = events.filter((ev: any) => ev.timeKnown
       && new Date(ev.date).getTime() <= nowMs
       && String(ev.actual ?? '').trim() !== '');
   }
 
   if (state.calPeriod === 'today') {
-    events = events.filter(ev => {
+    events = events.filter((ev: any) => {
       const evDateET = ev.dateET || ev.date.slice(0, 10);
       const evLocal = new Date(ev.date).toLocaleDateString('en-CA');
       return evDateET === todayET || evDateET === todayLocal || evDateET === todayUTC || evLocal === todayLocal;
     });
   } else if (state.calPeriod === 'tomorrow') {
-    events = events.filter(ev => {
+    events = events.filter((ev: any) => {
       const evDateET = ev.dateET || ev.date.slice(0, 10);
       const evLocal = new Date(ev.date).toLocaleDateString('en-CA');
       return evDateET === tmrwET || evDateET === tmrwLocal || evDateET === tmrwUTC || evLocal === tmrwLocal;
@@ -82,17 +81,17 @@ async function renderCalendar(refresh = false) {
 
   // Filter by Impact
   if (state.calImpact === 'high') {
-    events = events.filter(ev => ev.impact === 'High');
+    events = events.filter((ev: any) => ev.impact === 'High');
   } else if (state.calImpact === 'med-high') {
-    events = events.filter(ev => ev.impact === 'High' || ev.impact === 'Medium');
+    events = events.filter((ev: any) => ev.impact === 'High' || ev.impact === 'Medium');
   } else if (state.calImpact === 'low') {
-    events = events.filter(ev => ev.impact === 'Low');
+    events = events.filter((ev: any) => ev.impact === 'Low');
   }
 
   // Filter by Search Query
   const q = state.calSearch.trim().toLowerCase();
   if (q) {
-    events = events.filter(ev => ev.title.toLowerCase().includes(q) || ev.impact.toLowerCase().includes(q));
+    events = events.filter((ev: any) => ev.title.toLowerCase().includes(q) || ev.impact.toLowerCase().includes(q));
   }
 
   if (!events.length) {
@@ -100,7 +99,7 @@ async function renderCalendar(refresh = false) {
     return refreshed;
   }
 
-  const html = events.map(ev => {
+  const html = events.map((ev: any) => {
     const d = new Date(ev.date);
     const actual = String(ev.actual ?? '').trim();
     const actualSourceUrl = ev.actualSourceUrl || ev.sourceUrl || '';
@@ -173,7 +172,7 @@ async function renderCalendar(refresh = false) {
   }
 
   // Check cached event research
-  events.forEach(async ev => {
+  events.forEach(async (ev: any) => {
     if (eventResearchCache.has(ev.id)) {
       updateResearchCell(ev.id, eventResearchCache.get(ev.id), false);
       return;
@@ -194,7 +193,7 @@ function initCalendarControls() {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#cal-period-filters button').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        state.calPeriod = btn.dataset.period;
+        state.calPeriod = (btn as any).dataset.period;
         renderCalendar();
       });
     });
@@ -230,7 +229,7 @@ function initCalendarControls() {
       });
     }
   
-    $('calendar-search').addEventListener('input', e => {
+    $('calendar-search').addEventListener('input', (e: any) => {
       state.calSearch = e.target.value;
       renderCalendar();
     });
@@ -242,7 +241,7 @@ function initCalendarControls() {
         const refreshed = await renderCalendar(true);
         if (!refreshed) throw new Error(calendarState.refreshError || calendarState.data?.error || 'Calendar refresh failed.');
         showToast(calendarState.data.stale || calendarState.data.actualsWarning ? 'Calendar checked. Some source data is delayed or unavailable; see the source status.' : 'Calendar checked for available release values.', 'info', 'Economic calendar');
-      } catch (err) {
+      } catch (err: any) {
         showToast(err.message, 'error', 'Economic calendar');
       } finally {
         button.disabled = false;

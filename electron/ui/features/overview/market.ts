@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Market-implied context from free FRED series (scripts/market_context.py). Descriptive only.
 import { $ } from '../../core/dom';
 import { escape, formatTimestamp, number, signed } from '../../core/format';
@@ -9,14 +8,14 @@ const GOLD_LINK = {
   breakeven_10y: 'Inflation expectations; feeds into real yields.',
 };
 
-function tone(z) {
+function tone(z: any) {
   if (z == null) return '';
   if (z >= 1.5) return 'High vs 5y';
   if (z <= -1.5) return 'Low vs 5y';
   return 'Normal range';
 }
 
-function card(m) {
+function card(m: any) {
   const decimals = m.unit === 'index' && Math.abs(m.value) > 20 ? 1 : m.unit === 'k' ? 0 : 2;
   const unit = m.unit === 'index' ? '' : m.unit === 'k' ? 'k' : m.unit === 'pp' ? ' pp' : '%';
   if (m.status === 'refresh_failed' || m.value == null) {
@@ -35,7 +34,7 @@ function card(m) {
       <div><dt>Pctile</dt><dd>${m.percentile == null ? '—' : `${number(m.percentile, 0)}`}</dd></div>
     </dl>
     <p class="mc-meta">As of ${escape(m.date)} · ${escape(m.frequency)} · rising = ${escape(m.rising.toLowerCase())}</p>
-    ${GOLD_LINK[m.id] ? `<p class="mc-gold">${escape(GOLD_LINK[m.id])}</p>` : ''}
+    ${(GOLD_LINK as Record<string, any>)[m.id] ? `<p class="mc-gold">${escape((GOLD_LINK as Record<string, any>)[m.id])}</p>` : ''}
     <a class="mc-link" href="${escape(m.url)}" target="_blank" rel="noopener noreferrer">FRED · ${escape(m.seriesId)}</a>
   </article>`;
 }

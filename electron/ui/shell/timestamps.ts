@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { calendarState } from '../features/calendar/state';
 import { $ } from '../core/dom';
 import { formatTimestamp } from '../core/format';

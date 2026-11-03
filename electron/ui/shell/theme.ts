@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { renderDetail } from '../features/indicators/view';
 import { $ } from '../core/dom';
 import { showToast } from '../core/notifications';
@@ -18,7 +17,7 @@ function initTheme() {
   });
 }
 
-function setTheme(theme, notify = true) {
+function setTheme(theme: any, notify = true) {
   state.theme = theme;
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('quantra_theme', theme);

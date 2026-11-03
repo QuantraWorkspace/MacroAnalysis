@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { $ } from '../../core/dom';
 import { escape } from '../../core/format';
 
@@ -31,19 +30,19 @@ const PLAYBOOKS = {
 
 const BIAS_ACRONYMS = new Set(['USD', 'FX', '10Y/30Y']);
 
-function biasLabel(bias) {
+function biasLabel(bias: any) {
   const words = String(bias).split(' ').map(word => BIAS_ACRONYMS.has(word) ? word : word.toLowerCase());
   if (words[0] && !BIAS_ACRONYMS.has(words[0])) words[0] = words[0].charAt(0).toUpperCase() + words[0].slice(1);
   return words.join(' ');
 }
 
-function playbookFor(regimeId) {
-  return PLAYBOOKS[regimeId] || PLAYBOOKS.reflation;
+function playbookFor(regimeId: any) {
+  return (PLAYBOOKS as Record<string, any>)[regimeId] || PLAYBOOKS.reflation;
 }
 
-function renderPlaybooks(regimeId) {
+function renderPlaybooks(regimeId: any) {
   const cards = playbookFor(regimeId);
-  $('playbook-cards').innerHTML = cards.map(c => `
+  $('playbook-cards').innerHTML = cards.map((c: any) => `
     <div class="playbook-card">
       <div class="playbook-card-header">
         <div class="playbook-asset">${c.asset}</div>

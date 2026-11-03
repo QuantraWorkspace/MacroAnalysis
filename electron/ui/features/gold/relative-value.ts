@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { $ } from '../../core/dom';
 import { dateLabel, escape, fmt, monthName, number } from '../../core/format';
 import { showToast } from '../../core/notifications';
@@ -11,7 +10,7 @@ import { freezeLiveGoldBias, liveGoldBias, goldLivePayload } from './live';
 
 const V2_LABEL = { MOM_LF: '12-month momentum, long or cash', TREND_or_RYUSD_LF: 'Trend or falling real yield and dollar, long or cash', V2_COMPOSITE_LS: 'Driver composite, long or short' };
 
-function liveModelHtml(d) {
+function liveModelHtml(d: any) {
   if (!d?.available) return `<span class="fx-chip" data-state="error">v2 unavailable</span> ${escape(d?.reason || 'Not built yet')}`;
   const k = d.decision.v2Model, m = d.models[k], c = d.current[k] || {};
   const stance = c.pos == null ? (c.net == null ? 'Unavailable' : c.net > 0 ? 'Long' : c.net < 0 ? 'Short' : 'Flat') : c.pos ? 'Long gold' : 'Cash (no long signal)';
@@ -42,10 +41,10 @@ function renderExogenous() {
 
   const vintage = bias.vintage || bias.month;
   const driverRows = GOLD_BIAS_DRIVERS.map(id => {
-    const source = DATA.series.find(s => s.id === id);
+    const source = DATA.series.find((s: any) => s.id === id);
     const tip = id === 'tips' ? tipsBenchmark() : null;
     if (!source && !tip) return '';
-    const pts = source ? source.points.filter(p => p[0].slice(0, 7) <= vintage) : [];
+    const pts = source ? source.points.filter((p: any) => p[0].slice(0, 7) <= vintage) : [];
     const last = pts.length ? pts[pts.length - 1] : null;
     const prev = pts.length > 1 ? pts[pts.length - 2] : null;
     const delta = last && prev ? last[1] - prev[1] : null;

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { $ } from '../../core/dom';
 import { dateLabel, escape, number } from '../../core/format';
 import { showToast } from '../../core/notifications';
@@ -34,7 +33,7 @@ function renderCockpit() {
   const regimeTag = (calc.regimeName.split(':')[0] || 'Regime').trim();
   const regimePlaybook = playbookFor(calc.regimeId);
   [['fx', 'Foreign Exchange'], ['rates', 'Fixed Income']].forEach(([key, assetName]) => {
-    const entry = regimePlaybook.find(card => card.asset.includes(assetName));
+    const entry = regimePlaybook.find((card: any) => card.asset.includes(assetName));
     if (!entry) return;
     $(`kpi-${key}-val`).textContent = biasLabel(entry.bias);
     $(`kpi-${key}-pill`).textContent = `${regimeTag} playbook`;
@@ -62,7 +61,7 @@ function renderCockpit() {
   renderDailyBriefing();
 }
 
-function renderScorecardTable(calc) {
+function renderScorecardTable(calc: any) {
   const groupOrder = ['Growth', 'Inflation', 'Employment', 'Monetary'];
   let html = '';
   const q = state.scorecardSearch.trim().toLowerCase();
@@ -70,9 +69,9 @@ function renderScorecardTable(calc) {
   groupOrder.forEach(grp => {
     if (state.scorecardGroup !== 'all' && state.scorecardGroup !== grp) return;
 
-    let items = calc.indicators.filter(x => x.group === grp);
+    let items = calc.indicators.filter((x: any) => x.group === grp);
     if (q) {
-      items = items.filter(x => x.name.toLowerCase().includes(q) || x.comment.toLowerCase().includes(q) || x.state.toLowerCase().includes(q));
+      items = items.filter((x: any) => x.name.toLowerCase().includes(q) || x.comment.toLowerCase().includes(q) || x.state.toLowerCase().includes(q));
     }
     if (!items.length) return;
 
@@ -85,8 +84,8 @@ function renderScorecardTable(calc) {
       </td>
     </tr>`;
 
-    items.forEach(item => {
-      const source = DATA.series.find(s => s.id === item.id);
+    items.forEach((item: any) => {
+      const source = DATA.series.find((s: any) => s.id === item.id);
       const readings = source && summary(source);
       const contribution = scoreContribution(calc, item);
       const health = source ? sourceHealth(source) : null;
@@ -116,8 +115,8 @@ function renderScorecardTable(calc) {
       <tr class="scorecard-detail-row" id="sc-detail-${item.id}" hidden>
         <td colspan="4">
           <dl class="sc-detail">
-            <div><dt>Formula</dt><dd>${escape(scoreRules[item.id] || '—')} · clamped −10…+10</dd></div>
-            <div><dt>USD contribution</dt><dd>${contribution >= 0 ? '+' : ''}${number(contribution, 2)} USD points · ${number(scoreWeights[item.group] * 100, 0)}% group weight</dd></div>
+            <div><dt>Formula</dt><dd>${escape((scoreRules as Record<string, any>)[item.id] || '—')} · clamped −10…+10</dd></div>
+            <div><dt>USD contribution</dt><dd>${contribution >= 0 ? '+' : ''}${number(contribution, 2)} USD points · ${number((scoreWeights as Record<string, any>)[item.group] * 100, 0)}% group weight</dd></div>
             <div><dt>Insight</dt><dd>${escape(item.comment)}</dd></div>
             <div><dt>Source</dt><dd>${source ? sourceBadge(source) : '—'}</dd></div>
           </dl>
@@ -135,7 +134,7 @@ function renderScorecardTable(calc) {
   // Click row -> switch to Observatory & select indicator
   document.querySelectorAll('.scorecard-row-interactive').forEach(row => {
     row.addEventListener('click', () => {
-      state.selected = row.dataset.id;
+      state.selected = (row as any).dataset.id;
       switchView('observatory');
     });
   });
@@ -146,7 +145,7 @@ function renderScorecardTable(calc) {
       event.stopPropagation();
       const open = toggle.getAttribute('aria-expanded') !== 'true';
       toggle.setAttribute('aria-expanded', String(open));
-      $(toggle.getAttribute('aria-controls')).hidden = !open;
+      $(toggle.getAttribute('aria-controls') as string).hidden = !open;
     });
   });
 }
@@ -187,7 +186,7 @@ function initCockpitControls() {
     }
   
     // Scorecard Search & Group Filters
-    $('scorecard-search').addEventListener('input', e => {
+    $('scorecard-search').addEventListener('input', (e: any) => {
       state.scorecardSearch = e.target.value;
       const calc = computeMacroCalculations();
       renderScorecardTable(calc);
@@ -197,7 +196,7 @@ function initCockpitControls() {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.scorecard-filter-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        state.scorecardGroup = btn.dataset.grp;
+        state.scorecardGroup = (btn as any).dataset.grp;
         const calc = computeMacroCalculations();
         renderScorecardTable(calc);
       });
@@ -208,7 +207,7 @@ function initCockpitControls() {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.regime-switch-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        state.playbookRegime = btn.dataset.regime;
+        state.playbookRegime = (btn as any).dataset.regime;
         const calc = computeMacroCalculations();
         renderPlaybooks(state.playbookRegime === 'actual' ? calc.regimeId : state.playbookRegime);
       });

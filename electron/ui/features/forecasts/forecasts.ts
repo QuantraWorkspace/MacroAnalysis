@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { renderAnalytics } from '../analytics/dashboard';
 import { $ } from '../../core/dom';
 import { dateLabel, escape, fmt, number, sanitizeEngineText } from '../../core/format';
@@ -8,17 +7,17 @@ import { renderExogenous } from '../gold/relative-value';
 import { updateAllTimestamps } from '../../shell/timestamps';
 import { apiFetch, apiPost } from '../../data/api';
 
-function showForecast(result) {
+function showForecast(result: any) {
   service.forecast = result;
   updateAllTimestamps();
   if (state.view === 'exogenous') renderExogenous();
   if (!result) return;
 
   if (state.view === 'accuracy') renderAnalytics();
-  const rows = result.predictions.map(p => {
-    const s = DATA.series.find(x => x.id === p.id);
+  const rows = result.predictions.map((p: any) => {
+    const s = DATA.series.find((x: any) => x.id === p.id);
     if (!s) return '';
-    const actual = s.points.find(x => x[0] === p.target_date);
+    const actual = s.points.find((x: any) => x[0] === p.target_date);
     return `
       <tr>
         <td><strong>${escape(p.name)}</strong><span class="date-sub">${dateLabel(p.target_date)}</span></td>
@@ -101,7 +100,7 @@ function initForecastControls() {
           showToast('Data refreshed', 'success', 'Data Sync Complete');
           setTimeout(() => location.reload(), 600);
         }
-      } catch (err) {
+      } catch (err: any) {
         showToast(`Refresh error: ${err.message}`, 'error', 'FRED Sync Error');
       } finally {
         $('refresh').disabled = false;
@@ -134,7 +133,7 @@ function initForecastControls() {
             throw new Error(data.error || 'Forecast failed.');
           }
         }
-      } catch (err) {
+      } catch (err: any) {
         showToast(err.message, 'error', 'Intelligent Engine Error');
       } finally {
         $('predict').disabled = false;

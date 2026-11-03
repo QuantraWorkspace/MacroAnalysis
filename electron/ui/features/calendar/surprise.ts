@@ -1,8 +1,7 @@
-// @ts-nocheck
 import { number } from '../../core/format';
 
-function calendarSurprise(actual, consensus) {
-  function parse(value) {
+function calendarSurprise(actual: any, consensus: any) {
+  function parse(value: any) {
     const m=String(value || '').trim().match(/^(\$)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*([KMBT%]?)$/i);
     if (!m || m[1] && m[3]==='%') return null;
     const suffix=m[3].toUpperCase(),scale={K:1e3,M:1e6,B:1e9,T:1e12}[suffix] || 1;

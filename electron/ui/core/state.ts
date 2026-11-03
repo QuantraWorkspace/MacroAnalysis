@@ -31,9 +31,9 @@ const service = {
   csrf: '',
   model: '',
   busy: false,
-  forecast: null
+  forecast: null as any
 };
 
-const terminalInsights = { gold: null, technical: null, goldError: '' };
+const terminalInsights: { gold: any; technical: any; goldError: string } = { gold: null, technical: null, goldError: '' };
 
 export { groups, service, state, terminalInsights };

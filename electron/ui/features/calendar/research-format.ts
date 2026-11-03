@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { escape } from '../../core/format';
 
 function extractPredictedValue(r: any): string {

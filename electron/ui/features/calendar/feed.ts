@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { every } from '../../core/timers';
 import { calendarState } from './state';
 import { runAlertCheck } from '../alerts/center';
@@ -11,7 +10,7 @@ import { updateAllTimestamps } from '../../shell/timestamps';
 import { INTERVALS_MS, TIMEOUTS_MS } from '../../core/config';
 import { apiFetch } from '../../data/api';
 
-let calendarRequest = null;
+let calendarRequest: any = null;
 let refreshCalendar: () => void;
 
 async function fetchCalendar() {
@@ -31,7 +30,7 @@ async function fetchCalendar() {
       if (!result.offline) saveLastGood('calendar', result);
       calendarState.offline = result.offline ? offlineText(result.cachedAt || result.fetchedAt, 'provider unreachable') : '';
       return true;
-    } catch (err) {
+    } catch (err: any) {
       calendarState.refreshError = `Refresh failed: ${err.message}. Showing the last received data.`;
       if (!calendarState.data || calendarState.data.error) {
         const cached = loadLastGood('calendar');
@@ -44,7 +43,7 @@ async function fetchCalendar() {
       const banner = document.getElementById('calendar-offline');
       if (banner) {
         banner.hidden = !calendarState.offline;
-        document.getElementById('calendar-offline-text').textContent = calendarState.offline || '';
+        document.getElementById('calendar-offline-text')!.textContent = calendarState.offline || '';
       }
       updateAllTimestamps();
       renderDailyBriefing();

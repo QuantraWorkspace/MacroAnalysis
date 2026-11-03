@@ -1,4 +1,4 @@
-const calendarState: { data: any; refreshError: string; renderPending: boolean } = {
+const calendarState: { data: any; refreshError: string; renderPending: boolean; offline?: string } = {
   data: null,
   refreshError: '',
   renderPending: false

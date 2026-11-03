@@ -1,11 +1,10 @@
-// @ts-nocheck
 import { $ } from '../../core/dom';
 import { clamp } from '../../core/format';
 import { state } from '../../core/state';
 import { computeMacroCalculations } from '../macro/calculations';
 import { CHART_COLORS } from '../../core/config';
 
-function renderQuadrantChart(gx, iy) {
+function renderQuadrantChart(gx: any, iy: any) {
   const root = $('quadrant-chart');
   if (!root) return;
 
@@ -21,8 +20,8 @@ function renderQuadrantChart(gx, iy) {
   const midX = w / 2;
   const midY = h / 2;
 
-  const toX = val => midX + (clamp(val, -10, 10) / 10) * (midX - pad);
-  const toY = val => midY - (clamp(val, -10, 10) / 10) * (midY - pad);
+  const toX = (val: any) => midX + (clamp(val, -10, 10) / 10) * (midX - pad);
+  const toY = (val: any) => midY - (clamp(val, -10, 10) / 10) * (midY - pad);
 
   const ptX = toX(gx);
   const ptY = toY(iy);

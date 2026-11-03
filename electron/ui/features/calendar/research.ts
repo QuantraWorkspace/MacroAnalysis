@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { extractActualValue, extractGoldDirection, extractPredictedValue, extractPredictionOutcome, predictionOutcomeTone } from './research-format';
 import { activeEventResearch, calendarState, eventResearchCache } from './state';
 import { $ } from '../../core/dom';
@@ -24,7 +23,7 @@ function updateResearchCell(eventId: string, researchData: any, highlight: boole
   const isPostRelease = !!(r.isPostRelease || actualVal);
 
   if (statusCell) {
-    const event = calendarState.data?.events?.find(ev => ev.id === eventId);
+    const event = calendarState.data?.events?.find((ev: any) => ev.id === eventId);
     const released = event?.timeKnown
       ? Date.parse(event.date) <= Date.now()
       : !!event?.dateET && event.dateET < new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
@@ -140,7 +139,7 @@ async function getSavedEventResearch(eventId: string) {
   return response.json();
 }
 
-async function analyzeEvent(eventId) {
+async function analyzeEvent(eventId: any) {
   if (activeEventResearch.has(eventId)) return;
   activeEventResearch.add(eventId);
   const cell = $(`research-cell-${eventId}`);
@@ -173,7 +172,7 @@ async function analyzeEvent(eventId) {
     updateResearchCell(eventId, res, true);
     researchCallbacks.refreshAccuracy();
     showToast(isPast ? 'Post-release error analysis completed' : 'Intelligent analysis completed', 'success', 'Intelligent Engine');
-  } catch (err) {
+  } catch (err: any) {
     if (cell) cell.innerHTML = `<span style="color: var(--bearish); font-size: var(--fs-meta);">Error: ${escape(err.message)}</span>`;
     if (predCell) predCell.innerHTML = '<span style="color: var(--bearish); font-family: var(--font-mono); font-size: var(--fs-body);">—</span>';
     if (goldCell) goldCell.innerHTML = '<span style="color: var(--bearish); font-family: var(--font-mono); font-size: var(--fs-body);">—</span>';
