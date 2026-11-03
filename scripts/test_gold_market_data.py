@@ -2,6 +2,7 @@ import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
+import gold_feed
 import gold_market_data as gm
 
 class GoldFeedTests(unittest.TestCase):
@@ -15,7 +16,7 @@ class GoldFeedTests(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self,*args): pass
             def read(self): return json.dumps(raw).encode()
-        with patch.object(gm, 'urlopen', return_value=Response()) as request:
+        with patch.object(gold_feed, 'urlopen', return_value=Response()) as request:
             result = gm.fetch_gold(timeframe)
             self.assertNotIn('apikey', request.call_args[0][0].full_url)
             return result
@@ -48,7 +49,7 @@ class GoldFeedTests(unittest.TestCase):
 
     def test_invalid_timeframe_and_network_failure(self):
         with self.assertRaises(ValueError): gm.fetch_gold('bad')
-        with patch.object(gm, 'urlopen', side_effect=Exception('offline')):
+        with patch.object(gold_feed, 'urlopen', side_effect=Exception('offline')):
             with self.assertRaisesRegex(ValueError,'unavailable'):gm.fetch_gold('1h')
 
 if __name__ == '__main__':unittest.main()

@@ -353,8 +353,8 @@ def report(data=None):
                 current = calendar_month()
                 pending = any(month < current and row.get('actualBias') is None for month, row in store['goldBias'].items())
         if pending:
-            from gold_market_data import fetch_gold
-            fetch_gold('1d')  # observe_market scores completed gold-bias months
+            from gold_feed import fetch_market
+            observe_market(fetch_market('1d'))  # scores completed gold-bias months
     except Exception:
         pass
     if LEDGER.exists():
