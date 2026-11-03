@@ -160,7 +160,7 @@ def test_monthly_dates_values_by_publication_month():
 
 
 def test_first_release_chunks_when_too_many_vintages(monkeypatch):
-    import signal_history as s
+    import alfred as s    # fetch_first_release lives in alfred.py (re-exported by signal_history)
     from datetime import date
     calls = []
 

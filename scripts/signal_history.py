@@ -6,10 +6,10 @@ Gold: month-end GC=F closes built from daily data (gold_series), complete months
 Each first-release point carries its publication date: [reference month, value, released], and gold_bias.latest_pair
 only uses points released before the bias month starts.
 """
-import json
 
 from feed_cache import cached_or_fetch
 from gold_bias import DRIVERS, compute_from_series, vintage_cutoff, calendar_month
+from alfred import ALFRED_CHUNK_YEARS, AlfredAuthError, _alfred_obs, fetch_first_release, status  # noqa: F401 - re-exported
 
 GOLD_MONTHLY_TTL_H = 24
 ALFRED_TTL_H = 24
@@ -49,61 +49,16 @@ def _monthly(rows, transform, gaps=None):
     return out
 
 
-ALFRED_CHUNK_YEARS = 4    # ALFRED caps vintage dates per request (~2000); daily series need chunked real-time windows
 
 
-class AlfredAuthError(ValueError):
-    pass
 
 
-def _alfred_obs(params, get):
-    from urllib.error import HTTPError
-    from urllib.parse import urlencode
-    from config import ALFRED_OBS_URL
-    from env_util import env_value
-    from fx_scorecards import _get
-    q = dict(params, api_key=env_value('FRED_API_KEY'), file_type='json', output_type=4)
-    try:
-        raw = json.loads((get or _get)(ALFRED_OBS_URL + '?' + urlencode(q)))
-    except HTTPError as e:
-        body = ''
-        try:
-            body = e.read(2000).decode('utf-8', 'ignore')
-        except Exception:  # noqa: BLE001
-            pass
-        if 'api_key' in body or e.code in (401, 403):
-            raise AlfredAuthError('ALFRED rejected the FRED_API_KEY (check the key in API keys).') from None
-        raise ValueError(f"ALFRED HTTP {e.code} for {params['series_id']}" + (' (too many vintages)' if 'vintage dates' in body else '') + '.') from None
-    except Exception as e:  # noqa: BLE001 - the URL carries the key, so report the type only
-        raise ValueError(f"ALFRED download failed for {params['series_id']} ({type(e).__name__}).") from None
-    return [dict(date=o['date'], value=float(o['value']), released=o.get('realtime_start')) for o in raw.get('observations', []) if o.get('value') not in (None, '.')]
 
 
-def fetch_first_release(series_id, start='2003-01-01', get=None, today=None):
-    """ALFRED initial-release values only (output_type=4), full history. Returns [{date, value}]; never exposes the key.
-    Falls back to chunked windows (observations and real-time both inside the chunk) when one request has too many vintages."""
-    from datetime import date
-    try:
-        return _alfred_obs(dict(series_id=series_id, observation_start=start, realtime_start='1776-07-04', realtime_end='9999-12-31'), get)
-    except AlfredAuthError:
-        raise                                   # never hide a bad key behind the chunked fallback
-    except ValueError:
-        pass
-    today = today or date.today()
-    out, y = [], int(start[:4])
-    while y <= today.year:
-        hi = min(y + ALFRED_CHUNK_YEARS, today.year + 1)
-        obs_end = f'{hi - 1}-12-31'
-        rt_end = min(date(hi, 3, 31), today).isoformat()      # first releases of late-December obs land in the next year
-        out += _alfred_obs(dict(series_id=series_id, observation_start=f'{y}-01-01', observation_end=obs_end,
-                                realtime_start=f'{y}-01-01', realtime_end=rt_end), get)
-        y = hi
-    return out
 
 
 def alfred_series():
     """First-release driver series from ALFRED. Returns (series_list, per-driver provenance) or (None, reason)."""
-    from alfred import status
     from feed_cache import cached_or_fetch
     from live_data import FRED
     if not status()['available']:
