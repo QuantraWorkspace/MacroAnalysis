@@ -2,12 +2,13 @@
 import { $ } from '../../core/dom';
 import { escape, formatTimestamp, monthName, number } from '../../core/format';
 import { switchView } from '../../shell/navigation';
+import { apiJson } from '../../data/api';
 
 async function renderAnalytics() {
   const container = $('analytics-content');
   if (!container) return;
   try {
-    const result = window.electronAPI ? await window.electronAPI.getAnalytics() : await (await fetch('/api/analytics')).json();
+    const result = window.electronAPI ? await window.electronAPI.getAnalytics() : await apiJson('/api/analytics');
     if (result.error) throw new Error(result.error);
     const metric = value => value === null || value === undefined ? '—' : number(value, 3);
     const c = result.calendar, m = result.indicators, t = result.technical;

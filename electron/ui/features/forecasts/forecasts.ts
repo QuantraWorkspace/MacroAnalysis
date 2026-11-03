@@ -6,6 +6,7 @@ import { showToast } from '../../core/notifications';
 import { service, state } from '../../core/state';
 import { renderExogenous } from '../gold/relative-value';
 import { updateAllTimestamps } from '../../shell/timestamps';
+import { apiFetch, apiPost } from '../../data/api';
 
 function showForecast(result) {
   service.forecast = result;
@@ -63,14 +64,14 @@ async function connectService() {
   }
 
   try {
-    const response = await fetch('/api/status');
+    const response = await apiFetch('/api/status');
     const r = await response.json();
     Object.assign(service, { connected: true, keyConfigured: r.keyConfigured, csrf: r.csrf, model: 'Intelligent Engine' });
     $('connection-status').innerHTML = `<span style="color: var(--bullish);">● Connected to Backend · Intelligent Engine</span>`;
     $('refresh').disabled = false;
     $('predict').disabled = !r.keyConfigured;
 
-    const fRes = await fetch('/api/forecast');
+    const fRes = await apiFetch('/api/forecast');
     const f = await fRes.json();
     if (f.forecast) showForecast(f.forecast);
   } catch {
@@ -95,7 +96,7 @@ function initForecastControls() {
             throw new Error(res.error || 'Refresh failed');
           }
         } else {
-          const res = await fetch('/api/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf } });
+          const res = await apiPost('/api/refresh', service.csrf);
           if (!res.ok) throw new Error('Web refresh failed');
           showToast('Data refreshed', 'success', 'Data Sync Complete');
           setTimeout(() => location.reload(), 600);
@@ -124,7 +125,7 @@ function initForecastControls() {
             throw new Error(res.error || 'Forecast generation failed.');
           }
         } else {
-          const res = await fetch('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf } });
+          const res = await apiPost('/api/forecast', service.csrf);
           const data = await res.json();
           if (data.forecast) {
             showForecast(data.forecast);

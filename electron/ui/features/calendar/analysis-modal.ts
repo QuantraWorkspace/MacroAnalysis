@@ -6,6 +6,7 @@ import { $ } from '../../core/dom';
 import { escape, sanitizeEngineText } from '../../core/format';
 import { showToast } from '../../core/notifications';
 import { service } from '../../core/state';
+import { apiFetch, apiPost } from '../../data/api';
 
 let activeAnalysisEventId: string | null = null;
 
@@ -67,15 +68,11 @@ async function exportAnalysis(format: 'xlsx' | 'pdf') {
       showToast(`Saved ${result.filename || `analysis.${format}`}`, 'success', 'Analysis exported');
     } else {
       if (!service.csrf) {
-        const statusResponse = await fetch('/api/status');
+        const statusResponse = await apiFetch('/api/status');
         if (!statusResponse.ok) throw new Error('The local server is unavailable.');
         service.csrf = (await statusResponse.json()).csrf || '';
       }
-      const response = await fetch('/api/event-analysis/export', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf },
-        body: JSON.stringify({ eventId, format })
-      });
+      const response = await apiPost('/api/event-analysis/export', service.csrf, { eventId, format });
       if (!response.ok) {
         const error = await response.json().catch(() => null);
         throw new Error(error?.error || 'The analysis could not be exported.');

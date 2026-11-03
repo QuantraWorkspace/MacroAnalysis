@@ -3,6 +3,7 @@
 import { $ } from '../core/dom';
 import { formatTimestamp } from '../core/format';
 import { BACKEND } from '../core/config';
+import { apiFetch } from './api';
 
 const TEXT = { ok: 'Backend OK', degraded: 'Backend degraded', down: 'Backend down', starting: 'Backend starting…' };
 
@@ -31,7 +32,7 @@ export function initBackendStatus() {
   let failures = 0;
   const poll = async () => {
     try {
-      const r = await fetch('/api/heartbeat', { cache: 'no-store' });
+      const r = await apiFetch('/api/heartbeat', { cache: 'no-store' });
       const d = await r.json();
       failures = d.ok ? 0 : failures + 1;
       paint({ state: d.ok ? 'ok' : failures >= BACKEND.failuresBeforeDown ? 'down' : 'degraded', lastOkAt: d.ok ? new Date().toISOString() : null, lastError: d.error || null, python: d.python });

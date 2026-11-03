@@ -5,6 +5,7 @@ import { service, state } from '../../core/state';
 
 const GOLD_BIAS_DRIVERS = ['tips', 'usd', 'fedfunds', 'treasury', 'cpi', 'core_cpi', 'm2'];
 import MODEL from '../../../../data/gold_bias_model.json';
+import { apiPost } from '../../data/api';
 
 // Weights, anchors, thresholds and boosts are shared with scripts/gold_bias.py.
 const DIRECTION_THRESHOLD = MODEL.thresholds.direction;
@@ -186,11 +187,7 @@ async function freezeGoldBiasSnapshot(bias) {
     if (window.electronAPI?.freezeGoldBias) {
       await window.electronAPI.freezeGoldBias(payload);
     } else if (service.connected && service.csrf) {
-      await fetch('/api/gold-bias/freeze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf },
-        body: JSON.stringify(payload)
-      });
+      await apiPost('/api/gold-bias/freeze', service.csrf, payload);
     }
   } catch (e) {}
 }

@@ -8,6 +8,7 @@ import { loadLastGood, offlineText, saveLastGood, withTimeout } from '../../data
 import { computeMacroCalculations } from '../macro/calculations';
 import { daysUntil, pairScores, rankCurrencies, rankPairs } from './pairs';
 import { TIMEOUTS_MS } from '../../core/config';
+import { apiJson } from '../../data/api';
 
 let fx = null;
 let note = '';
@@ -33,7 +34,7 @@ export async function loadFx(force = false) {
     try {
       const result = window.electronAPI?.getFxScorecards
         ? await withTimeout(window.electronAPI.getFxScorecards(force), TIMEOUTS_MS.fxScorecards, 'FX data timed out.')
-        : await withTimeout(fetch(`/api/fx-scorecards${force ? '?refresh=1' : ''}`).then(r => r.json()), TIMEOUTS_MS.fxScorecards, 'FX data timed out.');
+        : await withTimeout(apiJson(`/api/fx-scorecards${force ? '?refresh=1' : ''}`), TIMEOUTS_MS.fxScorecards, 'FX data timed out.');
       if (result?.error || !result?.currencies) throw new Error(result?.error || 'FX data unavailable.');
       fx = result; note = '';
       saveLastGood('fx-scorecards', result);

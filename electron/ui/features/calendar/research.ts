@@ -4,6 +4,7 @@ import { activeEventResearch, calendarState, eventResearchCache } from './state'
 import { $ } from '../../core/dom';
 import { escape } from '../../core/format';
 import { showToast } from '../../core/notifications';
+import { apiFetch } from '../../data/api';
 
 function updateResearchCell(eventId: string, researchData: any, highlight: boolean = false) {
   const cell = $(`research-cell-${eventId}`);
@@ -134,7 +135,7 @@ async function getSavedEventResearch(eventId: string) {
   if (window.electronAPI) {
     return window.electronAPI.getEventResearch ? window.electronAPI.getEventResearch(eventId) : null;
   }
-  const response = await fetch(`/api/event-research?eventId=${encodeURIComponent(eventId)}`);
+  const response = await apiFetch(`/api/event-research?eventId=${encodeURIComponent(eventId)}`);
   if (!response.ok) throw new Error('Saved analysis could not be loaded.');
   return response.json();
 }

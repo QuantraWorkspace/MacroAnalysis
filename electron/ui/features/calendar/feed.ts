@@ -9,6 +9,7 @@ import { state } from '../../core/state';
 import { renderDailyBriefing } from '../overview/briefing';
 import { updateAllTimestamps } from '../../shell/timestamps';
 import { INTERVALS_MS, TIMEOUTS_MS } from '../../core/config';
+import { apiFetch } from '../../data/api';
 
 let calendarRequest = null;
 let refreshCalendar: () => void;
@@ -20,7 +21,7 @@ async function fetchCalendar() {
       let result;
       if (window.electronAPI) result = await withTimeout(window.electronAPI.getCalendar(), TIMEOUTS_MS.calendar, 'Calendar request timed out.');
       else {
-        const response = await withTimeout(fetch('/api/calendar'), TIMEOUTS_MS.calendar, 'Calendar request timed out.');
+        const response = await withTimeout(apiFetch('/api/calendar'), TIMEOUTS_MS.calendar, 'Calendar request timed out.');
         result = await response.json();
         if (!response.ok) throw new Error(result?.error || 'Calendar refresh failed.');
       }

@@ -6,6 +6,7 @@ import { state, terminalInsights } from '../../core/state';
 import { renderExogenous } from './relative-value';
 import { renderDailyBriefing } from '../overview/briefing';
 import { TIMEOUTS_MS } from '../../core/config';
+import { apiPostJson, apiStatus } from '../../data/api';
 
 function initTechnicalAnalysis() {
   let candles = [];
@@ -78,9 +79,9 @@ function initTechnicalAnalysis() {
   });
   async function requestTechnical(path, payload, desktopMethod) {
     if (window.electronAPI?.[desktopMethod]) return withTimeout(window.electronAPI[desktopMethod](path === '/api/gold-market-data' ? payload.timeframe : payload), path === '/api/gold-market-data' ? 35000 : 140000, 'Gold feed timed out.');
-    const status = await withTimeout(fetch('/api/status').then(r => r.json()), TIMEOUTS_MS.localServer, 'Local server not responding.');
-    if (path === '/api/gold-market-data') return withTimeout(fetch(path, {method:'POST', headers:{'Content-Type':'application/json', 'X-Macro-Token':status.csrf}, body:JSON.stringify(payload)}).then(r => r.json()), 35000, 'Gold feed timed out.');
-    return (await fetch(path, {method:'POST', headers:{'Content-Type':'application/json', 'X-Macro-Token':status.csrf}, body:JSON.stringify(payload)})).json();
+    const status = await withTimeout(apiStatus(), TIMEOUTS_MS.localServer, 'Local server not responding.');
+    if (path === '/api/gold-market-data') return withTimeout(apiPostJson(path, status.csrf, payload), 35000, 'Gold feed timed out.');
+    return apiPostJson(path, status.csrf, payload);
   }
   async function refreshGold() {
     if (!live || fetching) return;
@@ -207,8 +208,8 @@ function initTechnicalAnalysis() {
       let result;
       if (window.electronAPI?.analyzeTechnical) result = await window.electronAPI.analyzeTechnical(payload);
       else {
-        const status = await (await fetch('/api/status')).json();
-        result = await (await fetch('/api/technical-analysis', {method:'POST', headers:{'Content-Type':'application/json', 'X-Macro-Token':status.csrf}, body:JSON.stringify(payload)})).json();
+        const status = await apiStatus();
+        result = await apiPostJson('/api/technical-analysis', status.csrf, payload);
       }
       if (result.error) throw new Error(result.error);
       if (revision !== currentRevision) return;

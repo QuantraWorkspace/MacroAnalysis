@@ -2,10 +2,11 @@
 // Run a whitelisted data script (scripts/feeds.json) in Electron or browser mode, with last-good fallback.
 import { FEED_TIMEOUT_MS } from '../core/config';
 import { loadLastGood, offlineText, saveLastGood, withTimeout } from './offline';
+import { apiPost, apiStatus } from './api';
 
 async function browserFeed(name, args, input) {
-  const status = await (await fetch('/api/status')).json();
-  const res = await fetch('/api/feed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': status.csrf }, body: JSON.stringify({ name, args, input }) });
+  const status = await apiStatus();
+  const res = await apiPost('/api/feed', status.csrf, { name, args, input });
   return res.json();
 }
 

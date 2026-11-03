@@ -10,6 +10,7 @@ import { state, terminalInsights } from '../../core/state';
 import { deltaLabel, summary } from '../macro/calculations';
 import { switchView } from '../../shell/navigation';
 import { INTERVALS_MS } from '../../core/config';
+import { apiJson, apiPostJson, apiStatus } from '../../data/api';
 
 let workspaceData = null;
 
@@ -22,8 +23,8 @@ const remindedReleases = new Set();
 async function workspaceRequest(payload?) {
   const result = window.electronAPI
     ? await (payload ? window.electronAPI.saveWorkspace(payload) : window.electronAPI.getWorkspace())
-    : payload ? await (await fetch('/api/workspace', { method:'POST',headers:{'Content-Type':'application/json','X-Macro-Token':(await (await fetch('/api/status')).json()).csrf},body:JSON.stringify(payload) })).json()
-    : await (await fetch('/api/workspace')).json();
+    : payload ? await apiPostJson('/api/workspace', (await apiStatus()).csrf, payload)
+    : await apiJson('/api/workspace');
   if (result.error) throw new Error(result.error);
   return result;
 }
@@ -69,7 +70,7 @@ async function renderWorkspace() {
   container.textContent='Loading saved preferences and paper trades…';
   try {
     workspaceData=await workspaceRequest();
-    const analytics=window.electronAPI ? await window.electronAPI.getAnalytics() : await (await fetch('/api/analytics')).json();
+    const analytics=window.electronAPI ? await window.electronAPI.getAnalytics() : await apiJson('/api/analytics');
     workspaceSnapshots=analytics.error ? [] : analytics.technical.events;
     const preferences=workspaceData.preferences;
     container.innerHTML=`<section class="workspace-section"><h3>Saved watchlist</h3><form id="watchlist-form"><fieldset class="watchlist-picker"><legend>Macro indicators</legend>${DATA.series.map(s=>`<label><input type="checkbox" name="watchIndicator" value="${escape(s.id)}" ${preferences.indicators.includes(s.id) ? 'checked' : ''}>${escape(s.name)}</label>`).join('')}</fieldset><div class="workspace-fields"><label>Gold chart timeframe<select id="workspace-gold-timeframe">${['5m','15m','1h','4h','1d'].map(tf=>`<option value="${tf}" ${tf===preferences.goldTimeframe ? 'selected' : ''}>${tf}</option>`).join('')}</select></label><label>High-impact release reminders<select id="workspace-release-alert">${[0,5,15,30,60].map(minutes=>`<option value="${minutes}" ${minutes===preferences.releaseAlertMinutes ? 'selected' : ''}>${minutes ? `${minutes} minutes before` : 'Off'}</option>`).join('')}</select></label></div><p class="accuracy-note">Reminders appear inside the app while it is open, using the available calendar schedule. They pause when the schedule is stale. No background notification service is enabled.</p><button class="btn-secondary" type="submit">Save preferences</button><p id="watchlist-save-status" role="status"></p></form></section>

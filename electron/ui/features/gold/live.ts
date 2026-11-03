@@ -4,6 +4,7 @@
 import { runFeed } from '../../data/feed';
 import { service } from '../../core/state';
 import { computeGoldMonthlyBias } from './bias';
+import { apiPost } from '../../data/api';
 
 const V2_RULE_LABEL = {
   TREND_or_RYUSD_LF: 'Trend or falling real yield & dollar',
@@ -59,7 +60,7 @@ export async function freezeLiveGoldBias() {
   try {
     if (window.electronAPI?.freezeGoldBias) await window.electronAPI.freezeGoldBias(body);
     else if (service.connected && service.csrf) {
-      await fetch('/api/gold-bias/freeze', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': service.csrf }, body: JSON.stringify(body) });
+      await apiPost('/api/gold-bias/freeze', service.csrf, body);
     }
   } catch {}
 }

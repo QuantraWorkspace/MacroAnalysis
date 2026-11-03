@@ -2,6 +2,7 @@
 import { $ } from '../../core/dom';
 import { escape, formatTimestamp, number } from '../../core/format';
 import { showToast } from '../../core/notifications';
+import { apiJson, apiPostJson, apiStatus } from '../../data/api';
 
 async function renderAccuracy() {
   const container = $('accuracy-content');
@@ -9,7 +10,7 @@ async function renderAccuracy() {
   try {
     const result = window.electronAPI
       ? await window.electronAPI.getAccuracy()
-      : await (await fetch('/api/accuracy')).json();
+      : await apiJson('/api/accuracy');
     if (result.error) throw new Error(result.error);
     const metric = (v, unit) => v === null || v === undefined ? '—' : `${number(v, 3)} ${escape(unit || '')}`;
     const pending = result.events.filter(r => r.actual === null && Date.parse(r.scheduledAt) <= Date.now());
@@ -32,8 +33,8 @@ async function renderAccuracy() {
         let saved;
         if (window.electronAPI) saved = await window.electronAPI.recordActual(eventId, actual, sourceUrl);
         else {
-          const status = await (await fetch('/api/status')).json();
-          saved = await (await fetch('/api/accuracy/actual', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Macro-Token': status.csrf }, body: JSON.stringify({eventId, actual, sourceUrl}) })).json();
+          const status = await apiStatus();
+          saved = await apiPostJson('/api/accuracy/actual', status.csrf, {eventId, actual, sourceUrl});
         }
         if (saved.error) throw new Error(saved.error);
         showToast('Actual recorded. Accuracy updated.', 'success');
