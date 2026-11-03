@@ -59,4 +59,5 @@ electron/runtime.js
 packaging/generated/
 dist/
 electron/shared/*.js
+electron/main/**/*.js
 electron/ui/style.css

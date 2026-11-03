@@ -19,6 +19,7 @@
     "electron/main.ts",
     "electron/preload.ts",
     "electron/runtime.ts",
+    "electron/main/**/*.ts",
     "electron/shared/**/*.ts"
   ]
 }
