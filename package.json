@@ -10,7 +10,7 @@
     "build:electron": "tsc -p tsconfig.json",
     "typecheck:renderer": "tsc -p tsconfig.renderer.json",
     "build:renderer": "npm run typecheck:renderer && node --experimental-strip-types scripts/build_renderer.ts",
-    "test:renderer": "npm run build:scripts && npm run build:renderer && node .local/scripts/verify_calendar_ui.js && node .local/scripts/verify_insights.js && node .local/scripts/verify_alerts.js && node .local/scripts/verify_fx.js && node .local/scripts/verify_bias_parity.js && node .local/scripts/verify_trading.js && npm run build:electron && node .local/scripts/verify_runtime.js && node .local/scripts/verify_schedule.js",
+    "test:renderer": "npm run build:scripts && npm run build:renderer && node .local/scripts/verify_calendar_ui.js && node .local/scripts/verify_insights.js && node .local/scripts/verify_alerts.js && node .local/scripts/verify_fx.js && node .local/scripts/verify_bias_parity.js && node .local/scripts/verify_trading.js && npm run build:electron && node .local/scripts/verify_electron_ipc.js && node .local/scripts/verify_runtime.js && node .local/scripts/verify_schedule.js",
     "prestart": "npm run build",
     "start": "electron .",
     "dev": "npm start",
@@ -48,6 +48,7 @@
       "electron/runtime.js",
       "electron/preload.js",
       "electron/shared/**/*.js",
+      "electron/main/**/*.js",
       "package.json"
     ],
     "extraResources": [
