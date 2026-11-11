@@ -1,0 +1,273 @@
+/* --------------------------------------------------------------------------
+   CLEAN UI: fewer surfaces, quieter separation, stronger hierarchy
+   -------------------------------------------------------------------------- */
+:root, [data-theme="dark"] {
+  --bg: #0b0d10;
+  --bg-surface: #0f1216;
+  --bg-card: transparent;
+  --bg-card-solid: #11151a;
+  --bg-card-hover: #171c22;
+  --bg-inset: #11151a;
+  --border: rgba(215, 224, 235, .10);
+  --border-subtle: rgba(215, 224, 235, .06);
+  --border-hover: rgba(215, 224, 235, .18);
+  --border-card: transparent;
+  --border-light: rgba(215, 224, 235, .16);
+  --text-main: #e4e8ed;
+  --text-secondary: #a7afb9;
+  --text-muted: #78828e;
+  --text-faint: #59636f;
+  --text-highlight: #f7f8fa;
+  --accent-blue: #88aef7;
+  --accent-cyan: #9abaff;
+  --accent-cyan-bg: rgba(154, 186, 255, .10);
+  --accent-cyan-border: rgba(154, 186, 255, .28);
+  --accent: #88aef7;
+  --accent-text: #b7caff;
+  --accent-tint-1: rgba(154, 186, 255, .04);
+  --accent-tint-2: rgba(154, 186, 255, .08);
+  --accent-tint-3: rgba(154, 186, 255, .14);
+  --shadow-card: none;
+  --card-gap: 24px;
+  --section-gap: 24px;
+  --card-pad: 0px;
+}
+
+[data-theme="light"] {
+  --bg: #f7f8fa;
+  --bg-surface: #ffffff;
+  --bg-card: transparent;
+  --bg-card-solid: #ffffff;
+  --bg-card-hover: #eef2f7;
+  --bg-inset: #eef2f7;
+  --border: rgba(20, 32, 48, .12);
+  --border-subtle: rgba(20, 32, 48, .07);
+  --border-hover: rgba(20, 32, 48, .20);
+  --border-card: transparent;
+  --text-main: #17202b;
+  --text-secondary: #4b5969;
+  --text-muted: #718096;
+  --text-faint: #9aa6b5;
+  --text-highlight: #0d1622;
+  --accent-blue: #426fc4;
+  --accent-cyan: #426fc4;
+  --accent: #426fc4;
+}
+
+body {
+  background: var(--bg);
+}
+
+.sidebar {
+  background: var(--bg-surface);
+  border-right: 0;
+}
+
+.topbar {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.side-brand {
+  padding: 20px 16px 24px;
+}
+
+.brand-glyph {
+  border: 0;
+  background: transparent;
+}
+
+.side-nav {
+  padding: 0 12px 16px;
+}
+
+.nav-group + .nav-group {
+  margin-top: 20px;
+}
+
+.nav-item {
+  height: 34px;
+  border-radius: 7px;
+}
+
+.nav-item.active,
+.nav-item[aria-current="page"] {
+  background: var(--accent-tint-2);
+}
+
+.nav-item.active::before,
+.nav-item[aria-current="page"]::before {
+  left: -12px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+}
+
+.side-status {
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  width: calc(100% - 32px);
+  margin: 0 16px;
+  padding: 16px 0 0;
+}
+
+main {
+  padding: 28px 32px 48px;
+}
+
+.section-top-bar {
+  margin-bottom: 28px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.panel,
+.card,
+.kpi-card,
+.home-tile,
+.detail-panel,
+.playbook-section,
+.ta-chart-panel,
+.ta-insights-panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.panel {
+  overflow: visible;
+}
+
+.panel-header,
+.ta-panel-heading {
+  min-height: 0;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.panel-body,
+.panel > [id$="-content"],
+#watchlist-content,
+#workspace-content,
+#analytics-content {
+  padding: 0;
+}
+
+.panel > [id$="-content"] > .table-wrap,
+.panel > [id$="-content"] > table,
+.panel > [id$="-content"] > .fx-table-wrap {
+  margin: 0;
+}
+
+.view-section > .panel + .panel,
+.view-section > section + section {
+  margin-top: 32px;
+}
+
+.kpi-grid,
+.cockpit-grid {
+  gap: 32px;
+}
+
+.kpi-card {
+  padding: 0;
+}
+
+.view-tabs,
+[data-tablist],
+.tab-bar {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.toolbar,
+.ta-toolbar,
+.whatif-bar {
+  padding: 0 0 16px;
+  margin-bottom: 24px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+}
+
+.btn-secondary,
+.btn {
+  background: transparent;
+  border-color: var(--border);
+}
+
+.btn-secondary:hover:not(:disabled),
+.btn:hover:not(:disabled) {
+  background: var(--overlay-2);
+  border-color: var(--border-hover);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  background: var(--bg-inset);
+  border-color: transparent;
+  border-radius: 6px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-tint-1);
+}
+
+table thead th {
+  border-bottom-color: var(--border);
+  background: transparent;
+}
+
+table tbody tr {
+  border-bottom-color: var(--border-subtle);
+}
+
+table tbody tr:hover {
+  background: var(--accent-tint-1);
+}
+
+.quadrant-svg-wrap,
+.quadrant-details-card,
+.scorecard-search-wrap,
+.analytics-summary article,
+.watchlist-card,
+.ta-zone {
+  background: var(--bg-inset);
+  border: 0;
+  border-radius: 8px;
+}
+
+.scorecard-search-wrap {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.briefing-grid article {
+  border-color: var(--border-subtle);
+}
+
+.data-source-strip,
+.briefing-context,
+.briefing-note,
+.ta-feed-strip,
+.ta-insight-status {
+  border-color: var(--border-subtle);
+}
+
+@media (max-width: 760px) {
+  main {
+    padding: 22px 18px 36px;
+  }
+
+  .kpi-grid,
+  .cockpit-grid {
+    gap: 24px;
+  }
+}

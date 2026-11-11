@@ -39,6 +39,15 @@ cp -R "$WIN/src/electron/ui" "$WIN/kairos/electron/ui"
 find "$WIN/kairos" \( -name '*.ts' -o -name 'test_*.py' -o -name 'conftest.py' -o -name 'quantra.db*' \) -delete
 find "$WIN/kairos" -name '__pycache__' -type d -prune -exec rm -rf {} +
 
+# Private build only (KAIROS_BUNDLE_ENV=1): ships this machine's .env as seed.env, which the app copies into the user's
+# data folder on first run. Anyone with the installer can read the keys, so it is named -private; never publish it.
+EXTRA=()
+if [ "${KAIROS_BUNDLE_ENV:-}" = 1 ]; then
+  [ -f .env ] || { echo "KAIROS_BUNDLE_ENV=1 but there is no .env" >&2; exit 1; }
+  cp .env "$WIN/kairos/seed.env"
+  EXTRA=('-c.nsis.artifactName=KairosMacroTerminal-Setup-${version}-private.exe')
+fi
+
 printf '{\n  "projectDir": "kairos",\n  "python": "python/python.exe",\n  "userData": true\n}\n' > packaging/generated/kairos-project.json
 npm run build:electron
-CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --win nsis --x64 --publish never "$@"
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --win nsis --x64 --publish never ${EXTRA[@]+"${EXTRA[@]}"} "$@"

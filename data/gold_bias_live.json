@@ -1,7 +1,7 @@
 {
   "live": "v2",
   "v2Model": "TREND_or_RYUSD_LF",
-  "decidedAt": "2026-11-01T08:50:23+00:00",
+  "decidedAt": "2026-11-10T13:28:21+00:00",
   "decision": {
     "live": "v2",
     "ship": true,

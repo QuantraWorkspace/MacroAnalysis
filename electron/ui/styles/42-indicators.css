@@ -273,3 +273,16 @@
   color: var(--text-highlight);
 }
 
+
+/* Indicator names, forecast section, filters */
+.indicator-name-btn { font-size: var(--fs-value); font-weight: 500; }
+.value-main { font-size: var(--fs-value); font-weight: 600; }
+.accuracy-panel { margin-top: var(--sp-5); margin-bottom: 0; padding: var(--sp-4) var(--sp-4); background: var(--bg-card); }
+.accuracy-panel summary { color: var(--text-secondary); font-size: var(--fs-body); font-weight: 500; }
+.accuracy-panel[open] summary { color: var(--text-highlight); margin-bottom: var(--sp-4); }
+.forecast-section { margin-top: var(--sp-5); margin-bottom: 0; background: var(--bg-card); }
+.forecast-section > summary { color: var(--text-secondary); font-size: var(--fs-value); font-weight: 500; cursor: pointer; }
+.forecast-section[open] > summary { margin-bottom: var(--sp-5); color: var(--text-highlight); }
+.forecast-header .badge-pill { display: none; }
+.forecast-section .forecast-header h3 { font-size: var(--fs-title); font-weight: 600; }
+.filters-strip .filter-btn { font-weight: 500; }

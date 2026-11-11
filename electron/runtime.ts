@@ -36,6 +36,12 @@ if (process.platform === 'win32') process.env.PYTHONUTF8 = '1';   // Windows def
 // Updates replace the install folder, so an installed build keeps user data in the per-user app data folder.
 if (PACKAGED.userData && !process.env.KAIROS_DATA_DIR) process.env.KAIROS_DATA_DIR = require('electron').app.getPath('userData');
 const DATA_HOME = process.env.KAIROS_DATA_DIR || PROJECT_DIR;
+// A private build (package_windows.sh with KAIROS_BUNDLE_ENV=1) ships the builder's .env as seed.env. It becomes the
+// user's .env on first run and never replaces one that is already there.
+const SEED_ENV = path.join(PROJECT_DIR, 'seed.env');
+if (PACKAGED.userData && fs.existsSync(SEED_ENV) && !fs.existsSync(path.join(DATA_HOME, '.env'))) {
+  try { fs.mkdirSync(DATA_HOME, { recursive: true }); fs.copyFileSync(SEED_ENV, path.join(DATA_HOME, '.env')); } catch {}
+}
 
 // ---- logging -----------------------------------------------------------------------------
 let LOG_DIR = path.join(DATA_HOME, '.local', 'logs');

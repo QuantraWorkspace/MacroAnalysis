@@ -109,7 +109,7 @@
       <button id="cmdk-open" class="btn-secondary" title="Command bar (⌘K / Ctrl+K)">⌘K</button>
       <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
         <svg id="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg>
-        <span>Refresh</span>
+        <span>Refresh data</span>
       </button>
       <button id="alerts-btn" aria-label="Alerts" aria-haspopup="dialog" aria-expanded="false" aria-controls="alerts-panel" class="btn-icon alerts-btn" title="Alerts">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -352,7 +352,7 @@
       <div class="section-top-bar">
         <div class="page-intro"><h2 class="page-title">Markets &amp; news</h2>
           <p class="page-subtitle">Cross-asset context, economic surprises, central bank and market headlines, and a daily brief. Free sources; gaps shown as unavailable.</p></div>
-        <div class="panel-actions"><span id="mk-status" class="mc-meta"></span><button type="button" class="btn-secondary" id="mk-refresh">Refresh</button></div>
+        <div class="panel-actions"><span id="mk-status" class="mc-meta"></span><button type="button" class="btn-icon" id="mk-refresh" title="Refresh markets &amp; news" aria-label="Refresh markets &amp; news"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg></button></div>
       </div>
       <div data-tablist></div>
       <section data-tab="brief" class="panel" aria-label="Morning brief"><div class="ta-panel-heading"><h3>Morning brief</h3><span>Auto-built daily at 07:00 local</span></div><div id="mk-brief-content"></div></section>
@@ -370,7 +370,7 @@
       <div class="section-top-bar">
         <div class="page-intro"><h2 class="page-title">Trading desk</h2>
           <p class="page-subtitle">Model ideas from gold bias v2 and FX macro gaps, position sizing and your local trade journal. Nothing here is investment advice.</p></div>
-        <div class="panel-actions"><button type="button" class="btn-secondary" id="tr-refresh">Refresh</button></div>
+        <div class="panel-actions"><button type="button" class="btn-icon" id="tr-refresh" title="Refresh trading desk" aria-label="Refresh trading desk"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg></button></div>
       </div>
       <div data-tablist></div>
       <section data-tab="ideas" class="panel" aria-label="Trade ideas"><div class="ta-panel-heading"><h3>Trade ideas</h3><span>Model output · not advice</span></div><div id="tr-ideas-content"></div></section>
@@ -394,7 +394,7 @@
           <h2 class="page-title">FX strength &amp; central banks</h2>
           <p class="page-subtitle">Macro scorecards for the majors, pair gaps and policy tracker. Free official / OECD data; gaps shown as unavailable.</p>
         </div>
-        <div class="panel-actions"><span id="fx-view-status" class="mc-meta"></span><button type="button" class="btn-secondary" id="fx-refresh">Refresh FX data</button></div>
+        <div class="panel-actions"><span id="fx-view-status" class="mc-meta"></span><button type="button" class="btn-icon" id="fx-refresh" title="Refresh FX data" aria-label="Refresh FX data"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg></button></div>
       </div>
       <div data-tablist></div>
       <section data-tab="strength" class="panel" aria-label="Currency strength"><div class="ta-panel-heading"><h3>Currency strength</h3><span>USD framework applied per currency</span></div><div id="fx-strength-content"></div></section>
@@ -667,12 +667,12 @@
     </section>
 
     <section id="view-accuracy" class="view-section" aria-label="Accuracy dashboard">
-      <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">Accuracy dashboard</h2><p>Frozen predictions, observed outcomes, and clear measurement coverage.</p></div><button id="refresh-analytics" class="btn-secondary">Refresh outcomes</button></div>
+      <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">Accuracy dashboard</h2><p>Frozen predictions, observed outcomes, and clear measurement coverage.</p></div><button class="btn-icon" id="refresh-analytics" title="Refresh outcomes" aria-label="Refresh outcomes"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg></button></div>
       <div id="analytics-content" class="panel" aria-live="polite">Open this view to load saved outcomes.</div>
     </section>
     <section id="view-pro" class="view-section" aria-label="Risk and models" data-tabs="health:Data health,models:Model cards,backtest:Walk-forward backtest,risk:Portfolio risk,import:Broker import,keys:API keys">
       <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">Risk &amp; models</h2><p>Data health, model cards with honest accuracy, walk-forward backtest, portfolio risk and read-only broker import.</p></div>
-        <div class="panel-actions"><span id="pro-status" class="mc-meta"></span><button type="button" class="btn-secondary" id="pro-refresh">Refresh</button></div></div>
+        <div class="panel-actions"><span id="pro-status" class="mc-meta"></span><button type="button" class="btn-icon" id="pro-refresh" title="Refresh risk &amp; models" aria-label="Refresh risk &amp; models"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg></button></div></div>
       <div data-tablist></div>
       <section data-tab="health" class="panel" aria-label="Data health"><div class="ta-panel-heading"><h3>Data health</h3><span>Freshness · gaps · outliers</span></div><div id="pro-health-content"></div></section>
       <section data-tab="models" class="panel" aria-label="Model cards"><div class="ta-panel-heading"><h3>Model cards</h3><span>Inputs · method · limits · accuracy</span></div><div id="pro-models-content"></div></section>
@@ -682,17 +682,8 @@
       <section data-tab="keys" class="panel" aria-label="API keys"><div class="ta-panel-heading"><h3>API keys</h3><span>macOS keychain</span></div><div id="pro-keys-content"></div></section>
     </section>
     <section id="view-workspace" class="view-section" aria-label="Watchlist and paper-trading journal">
-      <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">My workspace</h2><p>Save your watchlist and review simulated XAU/USD decisions.</p></div><button id="refresh-workspace" class="btn-secondary">Refresh workspace</button></div><div id="workspace-content" class="panel" aria-live="polite">Open this view to load your workspace.</div>
+      <div class="section-top-bar"><div class="page-intro"><h2 class="page-title">My workspace</h2><p>Save your watchlist and review simulated XAU/USD decisions.</p></div><button class="btn-icon" id="refresh-workspace" title="Refresh workspace" aria-label="Refresh workspace"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg></button></div><div id="workspace-content" class="panel" aria-live="polite">Open this view to load your workspace.</div>
     </section>
-    <!-- Footer -->
-    <footer style="margin-top: 48px; padding-top: var(--sp-5); border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: var(--fs-body); color: var(--text-muted); flex-wrap: wrap; gap: var(--sp-3);">
-      <div>
-        <strong>KAIROS</strong> · Macro Terminal
-      </div>
-      <div>
-        Economic data · Relative value · Event research
-      </div>
-    </footer>
   </main>
   </div>
   </div>

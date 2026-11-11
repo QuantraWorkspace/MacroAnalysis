@@ -1,0 +1,18 @@
+/* --------------------------------------------------------------------------
+   ACCURACY ANALYTICS, RISK & MODELS
+   -------------------------------------------------------------------------- */
+.heatmap td.heat-cell { text-align: center; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.heat-cell[data-heat="1"] { background: var(--accent-tint-2); }
+.heat-cell[data-heat="2"] { background: var(--accent-tint-3); }
+.heat-cell[data-heat="3"] { background: var(--accent-strong); color: var(--kairos-ice); }
+.heat-cb { color: var(--kairos-ice); font-weight: 700; }
+/* v12 risk & models */
+.model-card { padding: var(--sp-4) 0; border-bottom: 1px solid var(--border); }
+.model-card:last-child { border-bottom: 0; }
+.model-card h5 { font-size: var(--fs-meta); font-weight: 600; color: var(--text-muted); margin: var(--sp-3) 0 var(--sp-2); }
+.model-card ul { margin: 0; padding-left: var(--sp-5); line-height: var(--lh-body); font-size: var(--fs-body); }
+.model-card-grid { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr 2fr; gap: var(--card-gap); }
+.model-card-grid p { line-height: var(--lh-body); font-size: var(--fs-body); margin: 0; }
+.key-form { display: flex; gap: var(--sp-2); align-items: center; }
+.key-form input { min-width: 220px; padding: var(--sp-2); border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-inset); color: inherit; font-size: var(--fs-body); }
+.key-form button { white-space: nowrap; }

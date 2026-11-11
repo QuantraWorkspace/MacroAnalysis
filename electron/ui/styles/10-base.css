@@ -1,0 +1,49 @@
+/* --------------------------------------------------------------------------
+   BASE: reset, document, form elements, links, focus, figures, motion
+   -------------------------------------------------------------------------- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-body);
+  line-height: var(--lh-body);
+  font-feature-settings: "cv11" 1, "ss01" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+p, li, dd, td { line-height: var(--lh-body); }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--overlay-5); border-radius: var(--radius-xs); }
+
+button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; outline: none; }
+button { cursor: pointer; user-select: none; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+
+a { color: var(--accent-cyan); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+
+/* Figures: tabular lining numerals wherever numbers line up; mono where they are read as data */
+.num, td, kbd, .value, [data-num], .update-val, .world-clock, .kpi-value, .home-tile-value, .fx-score { font-variant-numeric: tabular-nums lining-nums; font-feature-settings: var(--num-features); }
+svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+
+.bullish, .positive, .up { color: var(--bullish); }
+.bearish, .down { color: var(--bearish); }
+[data-dir="1"] { color: var(--bullish); }
+[data-dir="-1"] { color: var(--bearish); }
+.nowrap { white-space: nowrap; }
+
+/* View transitions */
+.view-section.active, .view-section:not([hidden]) { animation: kairos-fade-in var(--dur-med) var(--ease); }
+@keyframes kairos-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
