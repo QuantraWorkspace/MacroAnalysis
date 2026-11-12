@@ -33,7 +33,9 @@ export function selectTab(view: string, tab: string, { focus = false, persist = 
     if (active && focus) button.focus();
   });
   section.querySelectorAll<HTMLElement>('[data-tab]').forEach(panel => {
-    panel.classList.toggle('tab-hidden', panel.dataset.tab !== tab);
+    const visible = panel.dataset.tab === tab || (tab === 'summary' && panel.hasAttribute('data-tab-summary'));
+    panel.classList.toggle('tab-hidden', !visible);
+    panel.setAttribute('aria-labelledby', `tab-${view}-${visible ? tab : panel.dataset.tab}`);
   });
   if (persist) {
     try { localStorage.setItem(STORE + view, tab); } catch {}
@@ -70,6 +72,12 @@ export function initTabs() {
     list.setAttribute('role', 'tablist');
     list.setAttribute('aria-label', `${section.getAttribute('aria-label') || view} sections`);
     list.innerHTML = '';
+    const panels = [...section.querySelectorAll<HTMLElement>('[data-tab]')];
+    panels.forEach((panel, index) => {
+      if (!panel.id) panel.id = `panel-${view}-${index}`;
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', `tab-${view}-${panel.dataset.tab}`);
+    });
     tabs.forEach(t => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -77,13 +85,11 @@ export function initTabs() {
       button.id = `tab-${view}-${t.id}`;
       button.dataset.tabId = t.id;
       button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', panels.filter(panel => panel.dataset.tab === t.id
+        || (t.id === 'summary' && panel.hasAttribute('data-tab-summary'))).map(panel => panel.id).join(' '));
       button.textContent = t.label;
       button.addEventListener('click', () => selectTab(view, t.id));
       list.appendChild(button);
-    });
-    section.querySelectorAll<HTMLElement>('[data-tab]').forEach(panel => {
-      panel.setAttribute('role', 'tabpanel');
-      panel.setAttribute('aria-labelledby', `tab-${view}-${panel.dataset.tab}`);
     });
     list.addEventListener('keydown', (event: KeyboardEvent) => {
       const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];

@@ -4,6 +4,8 @@ import { state } from '../../core/state';
 import { computeMacroCalculations } from '../macro/calculations';
 import { CHART_COLORS } from '../../core/config';
 
+let resizeObserver: ResizeObserver | undefined;
+
 function renderQuadrantChart(gx: any, iy: any) {
   const root = $('quadrant-chart');
   if (!root) return;
@@ -15,8 +17,20 @@ function renderQuadrantChart(gx: any, iy: any) {
   }
 
   const w = root.clientWidth || 400;
-  const h = 420;
-  const pad = 42;
+  if (!resizeObserver && typeof ResizeObserver !== 'undefined') {
+    let lastWidth = root.clientWidth;
+    resizeObserver = new ResizeObserver(() => {
+      const width = root.clientWidth;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      if (width > 0) renderQuadrantChart(state.simActive ? state.simGrowth : undefined, state.simActive ? state.simInfl : undefined);
+    });
+    resizeObserver.observe(root);
+  }
+  const compact = w < 560;
+  const h = 320;
+  const pad = w < 360 ? 18 : compact ? 30 : 38;
+  const labelSize = w < 360 ? 10 : compact ? 12 : 14;
   const midX = w / 2;
   const midY = h / 2;
 
@@ -33,7 +47,7 @@ function renderQuadrantChart(gx: any, iy: any) {
   const prevY = toY(prevIy);
 
   root.innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" style="display:block;">
+    <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" role="img" aria-label="Growth and inflation regime matrix. Growth score ${gx.toFixed(1)}, inflation score ${iy.toFixed(1)}${state.simActive ? ', simulated scenario' : ''}." style="display:block;">
       <defs>
         <radialGradient id="ptGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="${CHART_COLORS.accent}" stop-opacity="0.9"/>
@@ -47,23 +61,23 @@ function renderQuadrantChart(gx: any, iy: any) {
       <!-- Quadrant Background Zones -->
       <!-- Q2: Stagflation (Top Left) -->
       <rect x="${pad}" y="${pad}" width="${midX - pad}" height="${midY - pad}" style="fill:var(--bearish-bg)" rx="4" />
-      <text x="${pad + 12}" y="${pad + 20}" fill="var(--bearish)" font-size="15" font-weight="700">Q2 · Stagflation</text>
-      <text x="${pad + 12}" y="${pad + 38}" fill="var(--text-muted)" font-size="12">Growth decelerating · Inflation sticky</text>
+      <text x="${pad + 12}" y="${pad + 20}" fill="var(--bearish)" font-size="${labelSize}" font-weight="600">Q2 · Stagflation</text>
+      ${compact ? '' : `<text x="${pad + 12}" y="${pad + 38}" fill="var(--text-muted)" font-size="11">Growth cooling · Inflation rising</text>`}
 
       <!-- Q1: Reflation (Top Right) -->
       <rect x="${midX}" y="${pad}" width="${midX - pad}" height="${midY - pad}" style="fill:var(--bullish-bg)" rx="4" />
-      <text x="${w - pad - 12}" y="${pad + 20}" text-anchor="end" fill="var(--bullish)" font-size="15" font-weight="700">Q1 · Reflation</text>
-      <text x="${w - pad - 12}" y="${pad + 38}" text-anchor="end" fill="var(--text-muted)" font-size="12">Growth expanding · Pricing power</text>
+      <text x="${w - pad - 12}" y="${pad + 20}" text-anchor="end" fill="var(--bullish)" font-size="${labelSize}" font-weight="600">Q1 · Reflation</text>
+      ${compact ? '' : `<text x="${w - pad - 12}" y="${pad + 38}" text-anchor="end" fill="var(--text-muted)" font-size="11">Growth expanding · Pricing power</text>`}
 
       <!-- Q3: Deflation (Bottom Left) -->
       <rect x="${pad}" y="${midY}" width="${midX - pad}" height="${midY - pad}" style="fill:var(--overlay-2)" rx="4" />
-      <text x="${pad + 12}" y="${h - pad - 26}" fill="var(--accent-purple)" font-size="15" font-weight="700">Q3 · Deflation</text>
-      <text x="${pad + 12}" y="${h - pad - 10}" fill="var(--text-muted)" font-size="12">Contraction · Aggressive easing</text>
+      <text x="${pad + 12}" y="${h - pad - 26}" fill="var(--accent-purple)" font-size="${labelSize}" font-weight="600">Q3 · Deflation</text>
+      ${compact ? '' : `<text x="${pad + 12}" y="${h - pad - 10}" fill="var(--text-muted)" font-size="11">Contraction · Inflation easing</text>`}
 
       <!-- Q4: Goldilocks (Bottom Right) -->
       <rect x="${midX}" y="${midY}" width="${midX - pad}" height="${midY - pad}" style="fill:var(--accent-tint-2)" rx="4" />
-      <text x="${w - pad - 12}" y="${h - pad - 26}" text-anchor="end" fill="var(--accent-cyan)" font-size="15" font-weight="700">Q4 · Goldilocks</text>
-      <text x="${w - pad - 12}" y="${h - pad - 10}" text-anchor="end" fill="var(--text-muted)" font-size="12">Growth robust · Inflation easing</text>
+      <text x="${w - pad - 12}" y="${h - pad - 26}" text-anchor="end" fill="var(--accent-cyan)" font-size="${labelSize}" font-weight="600">Q4 · Goldilocks</text>
+      ${compact ? '' : `<text x="${w - pad - 12}" y="${h - pad - 10}" text-anchor="end" fill="var(--text-muted)" font-size="11">Growth robust · Inflation easing</text>`}
 
       <!-- Center Crosshair Axes -->
       <line x1="${pad}" y1="${midY}" x2="${w - pad}" y2="${midY}" stroke="var(--chart-crosshair)" stroke-width="1.5" stroke-dasharray="3 3"/>

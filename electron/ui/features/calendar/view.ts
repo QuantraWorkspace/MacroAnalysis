@@ -9,6 +9,23 @@ import { escape, formatTimestamp } from '../../core/format';
 import { showToast } from '../../core/notifications';
 import { state } from '../../core/state';
 
+function renderCalendarSummary(events: any[] | null, nowMs = Date.now()) {
+  const total = $('cal-stat-total');
+  if (!total) return;
+  const released = (ev: any) => ev.timeKnown && new Date(ev.date).getTime() <= nowMs && String(ev.actual ?? '').trim() !== '';
+  total.textContent = events ? String(events.length) : '—';
+  $('cal-stat-impact').textContent = events ? String(events.filter(ev => ev.impact === 'High').length) : '—';
+  $('cal-stat-released').textContent = events ? String(events.filter(released).length) : '—';
+  const next = events?.filter(ev => ev.timeKnown && new Date(ev.date).getTime() > nowMs)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
+  $('cal-stat-next').textContent = next
+    ? new Date(next.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    : '—';
+  $('cal-stat-next-label').textContent = next
+    ? `${new Date(next.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${next.title}`
+    : events ? 'No upcoming releases in this selection' : 'Calendar unavailable';
+}
+
 async function renderCalendar(refresh = false) {
   const tbody = $('calendar-rows');
   if (!tbody) return false;
@@ -25,6 +42,7 @@ async function renderCalendar(refresh = false) {
   if (!$('accuracy-form')?.contains?.(document.activeElement)) renderAccuracy();
 
   if (calendarState.data.error) {
+    renderCalendarSummary(null);
     tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; color: var(--bearish); padding: var(--sp-6);">Error: ${escape(calendarState.data.error)}</td></tr>`;
     return false;
   }
@@ -93,6 +111,8 @@ async function renderCalendar(refresh = false) {
   if (q) {
     events = events.filter((ev: any) => ev.title.toLowerCase().includes(q) || ev.impact.toLowerCase().includes(q));
   }
+
+  renderCalendarSummary(events, nowMs);
 
   if (!events.length) {
     tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: var(--sp-6);">No scheduled events matching current filters.</td></tr>';

@@ -66,6 +66,7 @@ function initNavigation() {
   // Keyboard Shortcuts (1-7 for views in sidebar order, R for refresh, T for theme, ? for help)
   document.addEventListener('keydown', e => {
     if ((e.target as any).tagName === 'INPUT' || (e.target as any).tagName === 'SELECT' || (e.target as any).tagName === 'TEXTAREA') return;
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).isContentEditable) return;
 
     const shortcutView = Object.keys(VIEW_META).find(view => (VIEW_META as Record<string, any>)[view].key === e.key);
     if (shortcutView) { e.preventDefault(); switchView(shortcutView); }

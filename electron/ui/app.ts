@@ -60,7 +60,7 @@ initTheme();
 initDetails();
 initTabs();
 // The regime chart measures its container, so redraw it when its tab becomes visible.
-onTabChange((view, tab) => { if (view === 'cockpit' && tab === 'regime') renderCockpit(); });
+onTabChange((view, tab) => { if (view === 'cockpit' && (tab === 'regime' || tab === 'summary')) renderCockpit(); });
 initNavigation();
 initTechnicalAnalysis();
 initCockpitControls();

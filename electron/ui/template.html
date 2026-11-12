@@ -88,6 +88,7 @@
           <small class="backend-line" id="side-backend" data-state="" role="status" aria-live="polite">Backend: checking…</small>
         </span>
       </button>
+      <div class="side-footer"><span>Research workspace</span><kbd>? Help</kbd></div>
     </aside>
 
   <div class="app-main">
@@ -106,7 +107,7 @@
         <div class="clock-item"><strong>New York</strong><span class="time-val" id="clock-ny">--:--</span></div>
         <div class="clock-item"><strong>London</strong><span class="time-val" id="clock-lon">--:--</span></div>
       </div>
-      <button id="cmdk-open" class="btn-secondary" title="Command bar (⌘K / Ctrl+K)">⌘K</button>
+      <button id="cmdk-open" class="btn-secondary" aria-label="Search views and actions" title="Command bar (⌘K / Ctrl+K)"><span class="command-label">Search workspace</span><kbd>⌘K</kbd></button>
       <button id="refresh" class="btn-secondary" title="Download latest FRED updates (Hotkey: R)">
         <svg id="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg>
         <span>Refresh data</span>
@@ -223,14 +224,12 @@
         </div>
       </div>
 
-      <section data-tab="summary" class="panel next-event-panel" aria-label="Next big event"><div class="ta-panel-heading"><h3>Next big event</h3><span>USD high impact</span></div><div id="next-event-content"></div></section>
-      <section data-tab="summary" class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
       <section data-tab="market" class="panel market-context-panel" aria-label="Market context"><div class="ta-panel-heading"><h3>Market context</h3><span>Free FRED · no key</span></div><div id="market-context-content"></div></section>
       <section data-tab="watchlist" class="panel saved-watchlist" aria-label="Saved watchlist"><div class="ta-panel-heading"><h3>Your watchlist</h3><span>Saved locally</span></div><div id="watchlist-content"></div></section>
       <!-- Cockpit Main Split Grid -->
       <div class="cockpit-grid">
         <!-- Left: Interactive Macro Regime Quadrant Matrix -->
-        <div class="panel" data-tab="regime">
+        <div class="panel" data-tab="regime" data-tab-summary>
           <div class="panel-header">
             <div>
               <h3 class="panel-title"><i data-lucide="target" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> Growth & inflation</h3>
@@ -279,7 +278,7 @@
         </div>
 
         <!-- Right: USD scorecard -->
-        <div class="panel" data-tab="scorecard">
+        <div class="panel" data-tab="scorecard" data-tab-summary>
           <div class="panel-header">
             <div>
               <h3 class="panel-title"><i data-lucide="clipboard-list" style="width: 15px; height: 15px; color: var(--accent-cyan);"></i> USD scorecard</h3>
@@ -293,7 +292,7 @@
           <div class="scorecard-search-wrap">
             <div class="search-input-box">
               <i data-lucide="search" style="width: 13px; height: 13px; color: var(--text-muted);"></i>
-              <input type="text" id="scorecard-search" placeholder="Filter drivers (e.g. CPI, PMI, Fed Funds)...">
+              <input type="search" id="scorecard-search" aria-label="Filter USD scorecard drivers" placeholder="Search macro drivers…">
             </div>
             <div class="scorecard-filters">
               <button class="scorecard-filter-btn active" data-grp="all">All</button>
@@ -321,6 +320,9 @@
           </div>
         </div>
       </div>
+
+      <section data-tab="summary" class="panel next-event-panel" aria-label="Next big event"><div class="ta-panel-heading"><h3>Next big event</h3><span>USD high impact</span></div><div id="next-event-content"></div></section>
+      <section data-tab="summary" class="panel daily-briefing" aria-label="Daily briefing"><div class="ta-panel-heading"><h3>Daily briefing</h3><div id="briefing-actions" class="panel-actions"></div></div><div id="daily-briefing-content"></div></section>
 
       <!-- Tactical Asset Playbook -->
       <div class="playbook-section" data-tab="playbook">
@@ -582,9 +584,12 @@
       </div>
       <div id="calendar-source-status" class="data-source-strip" role="status"></div>
       <div id="calendar-offline" class="offline-banner" role="alert" hidden><span id="calendar-offline-text"></span><button type="button" id="calendar-retry" class="btn-secondary">Retry now</button></div>
-
-
-
+      <div id="calendar-summary" class="calendar-summary" aria-label="Summary of filtered calendar events" role="status" aria-live="polite">
+        <article><span class="calendar-stat-label">Scheduled releases</span><strong id="cal-stat-total">—</strong><small>Matching your filters</small></article>
+        <article class="calendar-stat-impact"><span class="calendar-stat-label">High impact</span><strong id="cal-stat-impact">—</strong><small>Market-moving releases</small></article>
+        <article class="calendar-stat-released"><span class="calendar-stat-label">Actuals received</span><strong id="cal-stat-released">—</strong><small>Published release values</small></article>
+        <article class="calendar-stat-next"><span class="calendar-stat-label">Next scheduled</span><strong id="cal-stat-next">—</strong><small id="cal-stat-next-label">Waiting for the calendar</small></article>
+      </div>
       <div class="panel">
         <div class="calendar-toolbar">
           <!-- Calendar Period & Impact Filters -->
