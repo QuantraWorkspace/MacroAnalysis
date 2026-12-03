@@ -1,25 +1,36 @@
-/* Workstation refinement: shared surfaces, hierarchy and density across the terminal. */
+/* Workstation refinement: shared surfaces, hierarchy and density across the terminal.
+   Palette: deep ink canvas, navy panels, one electric-blue accent (analytics-app look). */
 :root, [data-theme="dark"] {
-  --bg: #0b1018; --bg-surface: #101620; --bg-card: #121b27; --bg-card-solid: #121b27;
-  --bg-card-hover: #1b293b; --bg-inset: #0e1621;
-  --border: #253143; --border-subtle: #1e2a3a; --border-card: var(--border); --border-hover: #3b4f68; --border-light: #32445a;
-  --text-main: #dae3ef; --text-secondary: #a8b8cd; --text-muted: #8c9db4; --text-faint: #697c95; --text-highlight: #f2f6fc;
-  --accent-blue: #3578ed; --accent-cyan: #80b4ff; --accent-cyan-bg: rgba(76,143,249,.12); --accent-cyan-border: rgba(110,169,255,.3);
+  --bg: #070a15; --bg-surface: #060913; --bg-card: #0d1324; --bg-card-solid: #0d1324;
+  --bg-card-hover: #131b31; --bg-inset: #0a0f1d;
+  --border: #1b2233; --border-subtle: #151c2b; --border-card: var(--border); --border-hover: #2a3550; --border-light: #2a3550;
+  --text-main: #d7dcec; --text-secondary: #a7bee6; --text-muted: #8492c4; --text-faint: #5f6d99; --text-highlight: #f2f5fc;
+  --accent-blue: #1570e0; --accent-cyan: #1b92ff; --accent-cyan-bg: rgba(27,146,255,.12); --accent-cyan-border: rgba(27,146,255,.42);
   --accent: var(--accent-blue); --accent-text: var(--accent-cyan);
-  --accent-tint-1: rgba(76,143,249,.05); --accent-tint-2: rgba(76,143,249,.12); --accent-tint-3: rgba(76,143,249,.2);
-  --fs-body: 13px; --fs-prose: 14px; --fs-meta: 11px; --fs-label: 11px; --fs-micro: 10px; --fs-value: 14px;
-  --fs-title: 18px; --fs-h1: 26px; --fs-page: 26px; --fs-display: 30px; --fs-kpi: 22px; --fs-hero: 36px;
-  --sidebar-w: 224px; --sidebar-w-collapsed: 64px; --topbar-h: 58px; --control-h: 34px; --panel-head-h: 56px;
-  --card-pad: 20px; --card-gap: 18px; --section-gap: 24px; --cell-pad-y: 10px; --cell-pad-x: 14px; --row-h: 42px;
-  --radius-card: 10px; --radius-control: 6px; --radius-tag: 4px; --shadow-card: 0 2px 8px rgba(0,0,0,.07);
+  --accent-tint-1: rgba(27,146,255,.05); --accent-tint-2: rgba(27,146,255,.14); --accent-tint-3: rgba(27,146,255,.24);
+  --bullish: #34d399; --bullish-bg: rgba(52,211,153,.1); --bullish-border: rgba(52,211,153,.32);
+  --bearish: #f87171; --bearish-bg: rgba(248,113,113,.1); --bearish-border: rgba(248,113,113,.34);
+  --neutral: #f5b94a; --neutral-bg: rgba(245,185,74,.08); --neutral-border: rgba(245,185,74,.3);
+  --chart-grid: rgba(132,146,196,.09);
+  --fs-body: 13px; --fs-prose: 14px; --fs-meta: 11px; --fs-label: 11px; --fs-micro: 11px; --fs-value: 14px;
+  --fs-title: 18px; --fs-h1: 24px; --fs-page: 24px; --fs-display: 30px; --fs-kpi: 22px; --fs-hero: 34px;
+  --sidebar-w: 224px; --sidebar-w-collapsed: 64px; --topbar-h: 56px; --control-h: 32px; --panel-head-h: 52px;
+  --card-pad: 18px; --card-gap: 14px; --section-gap: 20px; --cell-pad-y: 10px; --cell-pad-x: 14px; --row-h: 40px;
+  --radius-card: 12px; --radius-control: 8px; --radius-tag: 6px; --shadow-card: none;
+  --card-glow: radial-gradient(circle at 12% 0%, rgba(27,146,255,.07), transparent 46%);
 }
 [data-theme="light"] {
-  --bg: #f2f5f9; --bg-surface: #fff; --bg-card: #fff; --bg-card-solid: #fff; --bg-card-hover: #edf3fc; --bg-inset: #f6f8fc;
-  --border: #dce4ef; --border-subtle: #e8edf4; --border-hover: #a8bad1; --border-light: #c8d4e4;
-  --text-main: #233249; --text-secondary: #4c607a; --text-muted: #60738c; --text-faint: #8495aa; --text-highlight: #142239;
-  --accent-blue: #2463d5; --accent-cyan: #245fc5; --accent-cyan-bg: rgba(36,99,213,.07); --accent-cyan-border: rgba(36,99,213,.22);
-  --accent-tint-1: rgba(36,99,213,.035); --accent-tint-2: rgba(36,99,213,.08); --accent-tint-3: rgba(36,99,213,.15);
-  --shadow-card: 0 2px 8px rgba(28,48,80,.035);
+  --bg: #f7f9ff; --bg-surface: #f1f4fb; --bg-card: #fff; --bg-card-solid: #fff; --bg-card-hover: #eef3fd; --bg-inset: #f4f7fd;
+  --border: #dce3ef; --border-subtle: #e8edf6; --border-hover: #c3cee0; --border-light: #c9d4e6;
+  --text-main: #0b1220; --text-secondary: #3d4a63; --text-muted: #5b6882; --text-faint: #8a97b3; --text-highlight: #0b163f;
+  --accent-blue: #1570e0; --accent-cyan: #1366c4; --accent-cyan-bg: rgba(21,112,224,.08); --accent-cyan-border: rgba(21,112,224,.32);
+  --accent-tint-1: rgba(21,112,224,.035); --accent-tint-2: rgba(21,112,224,.1); --accent-tint-3: rgba(21,112,224,.16);
+  --bullish: #0b8a6a; --bullish-bg: rgba(5,150,105,.1); --bullish-border: rgba(5,150,105,.25);
+  --bearish: #dc4b4b; --bearish-bg: rgba(220,75,75,.08); --bearish-border: rgba(220,75,75,.25);
+  --neutral: #8a5a00; --neutral-bg: rgba(217,119,6,.08); --neutral-border: rgba(217,119,6,.25);
+  --chart-grid: rgba(15,23,42,.06);
+  --shadow-card: 0 1px 2px rgba(11,22,63,.04), 0 12px 32px -14px rgba(11,22,63,.14);
+  --card-glow: linear-gradient(145deg, rgba(19,102,196,.035), transparent 42%);
 }
 /* Navigation and utility bar. */
 .sidebar { border-right: 1px solid var(--border); }
@@ -247,3 +258,119 @@ body .view-section .cal-table td { padding-top: 15px; padding-bottom: 15px; }
   .calendar-summary strong { font-size: 24px; }
   .calendar-summary .calendar-stat-next strong { font-size: 18px; }
 }
+
+/* ==========================================================================
+   Analytics-app finish: soft-tint active states, sentence-case labels,
+   pill tabs, quiet notices, and Geist Mono reserved for figures.
+   ========================================================================== */
+html, body { font-feature-settings: normal; letter-spacing: -.003em; }
+
+/* Shell: darker rail, tinted (not outlined) active item, sentence-case groups. */
+.sidebar { background: var(--bg-surface); border-right-color: var(--border); }
+.brand-title { letter-spacing: .12em; font-weight: 700; }
+.brand-tag { color: var(--text-faint); }
+.nav-group-label { padding: 0 12px 8px; color: var(--text-faint); font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.nav-item { height: 36px; border: 0; border-radius: 8px; color: var(--text-muted); font-size: 13px; font-weight: 500; }
+.nav-item + .nav-item { margin-top: 2px; }
+.nav-item:hover { background: var(--overlay-2); color: var(--text-main); }
+.nav-item.active, .nav-item[aria-current="page"] { background: var(--accent-tint-2); border: 0; color: var(--accent-cyan); }
+.side-status { border-color: var(--border); background: var(--bg-card); border-radius: 10px; }
+.topbar { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom-color: var(--border); }
+#cmdk-open { border-radius: 8px; background: var(--bg-card); }
+#refresh { background: var(--accent-blue); border-color: transparent; color: #fff; font-weight: 600; border-radius: 8px; }
+#refresh:hover:not(:disabled) { background: #1366c4; }
+
+/* Page header. */
+.page-title { font-weight: 600; letter-spacing: -.03em; color: var(--text-highlight); }
+.page-intro p, .page-subtitle { color: var(--text-muted); }
+
+/* Surfaces: navy panels, faint top-left glow, no drop shadow in dark. */
+.panel, .card, .kpi-card, .home-tile, .detail-panel, .playbook-section, .ta-chart-panel, .ta-insights-panel, .calendar-summary article {
+  background: var(--card-glow), var(--bg-card); border-color: var(--border);
+}
+.panel .panel, .panel .card { background: var(--bg-inset); }
+.panel-header, .ta-panel-heading { border-bottom-color: var(--border); }
+.panel-title, .panel-header h3, .ta-panel-heading h3 { font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
+
+/* Labels read as words, not shouted codes. */
+.kpi-label, .home-tile-label, .stat-label, .stat-strip dt, .fx-hero > span, .hero-gold-stats dt, .calendar-stat-label,
+.ta-panel-heading span, .panel-header > span:last-child:not(:first-child) {
+  color: var(--text-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+.hero-gold-stats dt { font-size: 11px; }
+
+/* Figures in Geist Mono; names and words stay in Onest. */
+.home-tile-value.mover-name, .home-tile-value.is-unavailable, .kpi-value.is-text { font-family: var(--font-sans); font-weight: 600; letter-spacing: -.02em; white-space: normal; }
+.home-tile-value { font-size: 22px; font-weight: 500; letter-spacing: -.02em; }
+.kpi-hero-value, .calendar-summary strong { font-weight: 500; }
+
+/* Tabs: segmented pills with a tinted active state. */
+.view-tabs, [data-tablist], .tab-bar { gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.view-tab, [data-tablist] button, .tab-bar button {
+  min-height: 32px; margin: 0; padding: 0 14px; border: 0; border-radius: 8px;
+  color: var(--text-muted); font-size: 13px; font-weight: 500;
+}
+.view-tab:hover, [data-tablist] button:hover, .tab-bar button:hover { background: var(--overlay-2); color: var(--text-main); }
+.view-tab.active, .view-tab[aria-selected="true"], [data-tablist] button[aria-selected="true"], .tab-bar button[aria-selected="true"] {
+  background: var(--accent-tint-2); color: var(--accent-cyan); border: 0; box-shadow: inset 0 0 0 1px var(--accent-cyan-border);
+}
+
+/* Filter chips and segmented controls share the same pill vocabulary. */
+.filter-btn, .scorecard-filter-btn, .regime-switch-btn { border-radius: 8px; border-color: var(--border); background: var(--bg-card); color: var(--text-secondary); font-weight: 500; }
+.filter-btn:hover, .scorecard-filter-btn:hover, .regime-switch-btn:hover { border-color: var(--border-hover); color: var(--text-main); }
+.filter-btn.active, .scorecard-filter-btn.active, .regime-switch-btn.active { background: var(--accent-tint-2); border-color: var(--accent-cyan-border); color: var(--accent-cyan); }
+#cal-period-filters { background: var(--bg-inset); border-color: var(--border); border-radius: 10px; }
+#cal-period-filters .filter-btn { border: 0; background: transparent; border-radius: 7px; }
+#cal-period-filters .filter-btn.active { background: var(--accent-tint-2); color: var(--accent-cyan); box-shadow: inset 0 0 0 1px var(--accent-cyan-border); }
+
+/* Buttons and inputs. */
+.btn-secondary, .btn { background: var(--bg-card); border-color: var(--border); border-radius: 8px; color: var(--text-main); font-weight: 500; }
+.btn-secondary:hover:not(:disabled), .btn:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--border-hover); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { background: var(--bg-inset); border-color: var(--border); border-radius: 8px; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-cyan); }
+.toolbar, .ta-toolbar { background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+
+/* Badges: soft tinted chips with a hairline of their own colour. */
+.badge, .badge-pill, .kpi-pill, .source-status, .playbook-bias, .regime-badge, .ta-feed-badge, .status-badge, .impact-badge, .tag, .pill, .fx-chip {
+  padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 500;
+}
+.tag-up, .source-status[data-state="good"], .ta-feed-badge[data-state="live"], .fx-chip[data-state="ok"] { box-shadow: inset 0 0 0 1px var(--bullish-border); }
+.tag-down, .ta-feed-badge[data-state="stale"], .fx-chip[data-state="error"] { box-shadow: inset 0 0 0 1px var(--bearish-border); }
+.tag-warn, .source-status[data-state="warning"], .fx-chip[data-state="warning"], .fx-chip[data-state="warn"], .fx-chip[data-state="interim"], .ta-feed-badge[data-state="offline"] { box-shadow: inset 0 0 0 1px var(--neutral-border); }
+.tag-accent, .source-status[data-state="manual"] { box-shadow: inset 0 0 0 1px var(--accent-cyan-border); }
+
+/* Notices: quiet strip with a status dot instead of a full amber bar. */
+.data-source-strip { position: relative; padding: 9px 14px 9px 30px; border-color: var(--border); border-radius: 10px; background: var(--bg-card); color: var(--text-muted); }
+.data-source-strip::before { content: ""; position: absolute; left: 14px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--text-faint); }
+.data-source-strip[data-state="warning"] { border-color: var(--neutral-border); background: var(--neutral-bg); color: var(--text-secondary); }
+.data-source-strip[data-state="warning"]::before { background: var(--neutral); box-shadow: 0 0 0 3px var(--neutral-bg); }
+
+/* Tables: no header band, sentence-case headers, hairline rows, blue hover tint. */
+body .view-section table th,
+.fx-table th, .accuracy-table th, .indicators-table th, .ed-table th, .scorecard-table th, .cal-table th {
+  background: var(--bg-card); color: var(--text-faint); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+body .view-section table thead th { background: var(--bg-card); color: var(--text-faint); font-size: 12px; letter-spacing: 0; }
+body .view-section table td { border-bottom-color: var(--border-subtle); }
+body .view-section table tbody tr:hover td, .cal-row:hover { background: var(--accent-tint-1); }
+body .view-section .cal-table td { padding-top: 12px; padding-bottom: 12px; }
+
+/* Overview hero: the one place with a stronger glow, tinted by the call. */
+.hero-gold { border-color: var(--border); background: radial-gradient(circle at 0% 0%, var(--accent-tint-2), transparent 60%), var(--bg-card); }
+.hero-gold::before { width: 2px; opacity: .9; }
+.hero-gold[data-call="cash"] { background: radial-gradient(circle at 0% 0%, rgba(245,185,74,.1), transparent 60%), var(--bg-card); }
+.hero-gold[data-call="long"] { background: radial-gradient(circle at 0% 0%, var(--bullish-bg), transparent 60%), var(--bg-card); }
+.hero-gold-call { font-weight: 650; letter-spacing: -.035em; }
+
+/* Command palette. */
+.cmdk-box { background: var(--bg-card); border-color: var(--border-hover); }
+
+/* Calendar toolbar: one type size across pills, select, toggles and actions; no zebra rows. */
+#cal-period-filters .filter-btn { min-height: 30px; padding: 4px 14px; font-size: 13px; font-weight: 500; }
+.filter-select, #cal-impact-select { font-size: 13px; font-weight: 500; }
+.cal-row:nth-child(even) { background: transparent; }
+:root, [data-theme] { --num-features: "tnum" 1, "lnum" 1; }
+/* Column headers are words: always Onest, even over numeric columns. */
+body .view-section table th, body .view-section table thead th, table th { font-family: var(--font-sans); }
+/* Dense chip clusters (FX inputs) keep a tint only; outlines there read as noise. */
+.fx-chip, .fx-chip[data-state] { box-shadow: none; }
