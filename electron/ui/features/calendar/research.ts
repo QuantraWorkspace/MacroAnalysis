@@ -96,7 +96,10 @@ function updateResearchCell(eventId: string, researchData: any, highlight: boole
     }
   }
 
-  if (predCell && r.groundingStatus !== 'grounded') predCell.insertAdjacentHTML('beforeend', '<small style="display:block;color:var(--text-muted)">Unverified analysis</small>');
+  if (predCell && r.groundingStatus !== 'grounded') {
+    const why = r.searchUnavailable === 'quota' ? ' · no search quota' : r.searchUnavailable ? ' · search unavailable' : '';
+    predCell.insertAdjacentHTML('beforeend', `<small style="display:block;color:var(--text-muted)" title="${escape(r.evidenceWarning || '')}">Unverified analysis${why}</small>`);
+  }
 
   // 3. Update Action button column
   if (cell) {

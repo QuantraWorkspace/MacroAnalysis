@@ -778,7 +778,17 @@ def extract_dynamic_sources(text, event):
     return get_authoritative_sources_for_event(event, text)
 
 
-def research_evidence(text, metadata, event):
+# Why a report has no live sources, in words the reader can act on.
+SEARCH_UNAVAILABLE = {
+    'quota': ("Web search was not used: your Gemini API key has no web search quota left (Google answered 429). "
+              "This report is the model's own analysis without live sources, so treat it as unverified. "
+              "To get source-cited reports, enable billing for the key's project in Google AI Studio."),
+    'rejected': 'Web search was not used: Google rejected the search request for this model. Treat this report as unverified analysis.',
+    'unreachable': 'Web search was not used: the search request could not reach Google. Treat this report as unverified analysis.',
+}
+
+
+def research_evidence(text, metadata, event, search_used=None, search_unavailable=None):
     blocks, sources = grounded_blocks(text, metadata)
     supported = {sid for b in blocks for sid in b.get('citations', [])}
     # IDs stay stable: adding background links must never renumber grounding references.
@@ -787,7 +797,15 @@ def research_evidence(text, metadata, event):
     background = [source for source in extract_dynamic_sources(text, event) if safe_url(source.get('url')) and source['url'] not in urls]
     return dict(blocks=blocks, sources=sources, backgroundSources=background,
                 evidenceVersion=1, groundingStatus='grounded' if supported else 'unverified',
-                evidenceWarning=None if supported else 'Live source support is unavailable. Treat this report as unverified analysis.')
+                evidenceWarning=None if supported else ungrounded_warning(search_used, search_unavailable))
+
+
+def ungrounded_warning(search_used, search_unavailable):
+    if search_unavailable in SEARCH_UNAVAILABLE:
+        return SEARCH_UNAVAILABLE[search_unavailable]
+    if search_used:
+        return 'Web search ran, but no statement in this report could be matched to a source. Treat it as unverified analysis.'
+    return 'Live source support is unavailable. Treat this report as unverified analysis.'
 
 
 def safe_saved_report(saved):
@@ -894,72 +912,70 @@ Key uncertainties, data revisions, and contrary signals from primary sources.
     return prompt, contents
 
 
-def call_research(event, context, settings, now):
-    model = settings.get('model') or 'gemini-flash-lite-latest'
-    models_to_try = [model]
-    for fb in ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']:
-        if fb not in models_to_try:
-            models_to_try.append(fb)
+RESEARCH_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']
+GEMINI_ERRORS = {400: 'Intelligent Engine rejected the request. Please check your API key.',
+                 401: 'Intelligent Engine authentication failed. Check your API key.',
+                 403: 'Intelligent Engine access was denied. Check the project key and access.',
+                 404: 'The configured Intelligent Engine model is unavailable.',
+                 503: 'Intelligent Engine is busy. Please try again shortly.'}
 
-    prompt, base_contents = build_research_request(event, context, now)
-    payload_search = {'systemInstruction': {'parts': [{'text': prompt}]},
-                      'contents': base_contents,
-                      'tools': [{'google_search': {}}], 'generationConfig': {'maxOutputTokens': 8000}}
-    payload_direct = {'systemInstruction': {'parts': [{'text': prompt}]},
-                      'contents': base_contents,
-                      'generationConfig': {'maxOutputTokens': 8000}}
-    raw = None
-    search_used = False
+
+def generate_report(prompt, contents, settings, timeout):
+    """Ask Gemini for a report: with Google Search on every key first, then without search.
+
+    Returns (raw response, model, search_used, search_unavailable). search_unavailable says why search was not
+    used ('quota', 'rejected', 'unreachable') so the report can tell the reader instead of failing silently.
+    """
+    models = [settings.get('model') or RESEARCH_MODELS[0]]
+    models += [m for m in RESEARCH_MODELS if m not in models]
+    keys = settings.get('keys') or [settings.get('key')]
+    base = {'systemInstruction': {'parts': [{'text': prompt}]}, 'contents': contents,
+            'generationConfig': {'maxOutputTokens': 8000}}
+    search_unavailable = None
     last_err = None
-    keys_to_try = settings.get('keys') or [settings.get('key')]
-    used_model = model
-
-    # Try models and payloads: search grounding first, then direct analysis for free-tier
-    for m in models_to_try:
-        used_model = m
-        for payload in (payload_search, payload_direct):
-            for key in keys_to_try:
-                req = Request(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent',
+    for model in models:
+        for with_search in (True, False):
+            payload = {**base, 'tools': [{'google_search': {}}]} if with_search else base
+            for key in keys:
+                req = Request(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
                               data=json.dumps(payload).encode(), method='POST',
                               headers={'x-goog-api-key': key, 'Content-Type': 'application/json'})
                 try:
-                    with open_url(req, timeout=90) as response:
+                    with open_url(req, timeout=timeout) as response:
                         raw = json.load(response)
-                        search_used = payload is payload_search
-                        break
+                    return raw, model, with_search, None if with_search else search_unavailable
                 except HTTPError as error:
                     last_err = error
-                    # If search tool gives 429 quota exhausted or 400 rejected on free tier, skip directly to direct payload
-                    if payload is payload_search and error.code in (400, 429):
-                        break
+                    if with_search and error.code == 429:
+                        search_unavailable = 'quota'
+                        continue                  # another key may still have search quota
+                    if with_search and error.code == 400:
+                        search_unavailable = 'rejected'
+                        break                     # this model refuses search: answer without it
                     if error.code == 429:
-                        continue # Try next API key
+                        continue                  # next key
                     if error.code in (404, 503):
-                        break # Try next fallback model
-                    messages = {400: 'Intelligent Engine rejected the request. Please check your API key.',
-                                401: 'Intelligent Engine authentication failed. Check your API key.',
-                                403: 'Intelligent Engine access was denied. Check the project key and access.',
-                                404: 'The configured Intelligent Engine model is unavailable.',
-                                503: 'Intelligent Engine is busy. Please try again shortly.'}
-                    raise ValueError(messages.get(error.code, f'Intelligent Engine research failed (HTTP {error.code}).')) from None
+                        break                     # next payload, then the next fallback model
+                    raise ValueError(GEMINI_ERRORS.get(error.code, f'Intelligent Engine research failed (HTTP {error.code}).')) from None
                 except (URLError, TimeoutError, OSError) as error:
                     last_err = error
+                    if with_search:
+                        search_unavailable = 'unreachable'
                     break
-            if raw:
-                break
-        if raw:
-            break
+    if getattr(last_err, 'code', None) == 429:
+        raise ValueError('Intelligent Engine quota or rate limit reached on all configured keys.')
+    raise ValueError('Intelligent Engine research request failed.')
 
-    if not raw:
-        if hasattr(last_err, 'code') and last_err.code == 429:
-            raise ValueError('Intelligent Engine quota or rate limit reached on all configured keys.')
-        raise ValueError('Intelligent Engine research request failed.')
+
+def call_research(event, context, settings, now):
+    prompt, base_contents = build_research_request(event, context, now)
+    raw, used_model, search_used, search_unavailable = generate_report(prompt, base_contents, settings, timeout=90)
     candidate = (raw.get('candidates') or [{}])[0]
     if candidate.get('finishReason') != 'STOP':
         raise ValueError('Intelligent Engine did not finish the report. No new research was saved.')
     text = ''.join(p.get('text', '') for p in candidate.get('content', {}).get('parts', []) if not p.get('thought'))
     metadata = candidate.get('groundingMetadata', {})
-    evidence = research_evidence(text, metadata, event)
+    evidence = research_evidence(text, metadata, event, search_used, search_unavailable)
     blocks = evidence['blocks']
     queries = metadata.get('webSearchQueries', [])
 
@@ -970,16 +986,10 @@ def call_research(event, context, settings, now):
     return {**evidence, 'searchQueries': queries,
             'searchSuggestionsHtml': metadata.get('searchEntryPoint', {}).get('renderedContent', ''),
             'model': used_model, 'predictedValue': pred_val, 'goldDirection': gold_dir,
-            'searchUsed': search_used, 'promptVersion': PROMPT_VERSION}
+            'searchUsed': search_used, 'searchUnavailable': search_unavailable, 'promptVersion': PROMPT_VERSION}
 
 
 def call_post_release_research(event, prior_saved, context, settings, now):
-    model = settings.get('model') or 'gemini-flash-lite-latest'
-    models_to_try = [model]
-    for fb in ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash']:
-        if fb not in models_to_try:
-            models_to_try.append(fb)
-
     event_title = event.get('title', 'USD Economic Event')
     consensus = event.get('consensus', 'N/A')
     previous = event.get('previous', 'N/A')
@@ -1024,39 +1034,9 @@ Key lessons for forward-looking macro nowcasts and how quantitative weights shou
 '''
 
     base_contents = [{'role': 'user', 'parts': [{'text': json.dumps({'researchTimestamp': now.isoformat(), 'event': event, 'priorPrediction': prior_pred, 'localIndicators': context})}]}]
-    payload_search = {'systemInstruction': {'parts': [{'text': prompt}]},
-                      'contents': base_contents,
-                      'tools': [{'google_search': {}}], 'generationConfig': {'maxOutputTokens': 8000}}
-    payload_direct = {'systemInstruction': {'parts': [{'text': prompt}]},
-                      'contents': base_contents,
-                      'generationConfig': {'maxOutputTokens': 8000}}
-    raw = None
-    last_err = None
-    keys_to_try = settings.get('keys') or [settings.get('key')]
-    used_model = model
-
-    for m in models_to_try:
-        used_model = m
-        for payload in (payload_search, payload_direct):
-            for key in keys_to_try:
-                req = Request(f'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent',
-                              data=json.dumps(payload).encode(), method='POST',
-                              headers={'x-goog-api-key': key, 'Content-Type': 'application/json'})
-                try:
-                    with open_url(req, timeout=50) as res:
-                        raw = json.loads(res.read())
-                    if raw and raw.get('candidates'):
-                        break
-                except Exception as err:
-                    last_err = err
-                    continue
-            if raw and raw.get('candidates'):
-                break
-        if raw and raw.get('candidates'):
-            break
-
-    if not raw or not raw.get('candidates'):
-        raise ValueError(f'Intelligent Engine could not complete post-release analysis: {last_err or "Unknown error"}')
+    raw, used_model, search_used, search_unavailable = generate_report(prompt, base_contents, settings, timeout=50)
+    if not raw.get('candidates'):
+        raise ValueError('Intelligent Engine could not complete post-release analysis.')
 
     candidate = raw['candidates'][0]
     if candidate.get('finishReason') != 'STOP':
@@ -1064,7 +1044,7 @@ Key lessons for forward-looking macro nowcasts and how quantitative weights shou
     content = candidate.get('content', {})
     text = ''.join(p.get('text', '') for p in content.get('parts', []) if p.get('text') and not p.get('thought'))
     metadata = candidate.get('groundingMetadata', {})
-    evidence = research_evidence(text, metadata, event)
+    evidence = research_evidence(text, metadata, event, search_used, search_unavailable)
     blocks = evidence['blocks']
 
     actual_val = extract_actual_value(text, blocks)
@@ -1078,6 +1058,8 @@ Key lessons for forward-looking macro nowcasts and how quantitative weights shou
         'predictionOutcome': outcome,
         'whyWrong': why_wrong,
         'isPostRelease': True,
+        'searchUsed': search_used,
+        'searchUnavailable': search_unavailable,
         'predictedValue': prior_pred,
         'goldDirection': prior_gold
     }

@@ -256,6 +256,36 @@ class CalendarTests(unittest.TestCase):
         self.assertIs(searched['searchUsed'], True)
         self.assertEqual((fallback['promptVersion'], searched['promptVersion']), (2, 2))
 
+    def _text_response(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self): return json.dumps({'candidates': [{'finishReason': 'STOP', 'content': {'parts': [{'text': '## Analysis\nPayrolls projection.'}]}}]}).encode()
+        return Response()
+
+    def test_search_quota_refusal_is_named_in_the_report(self):
+        quota = HTTPError('https://example.test', 429, 'quota', {}, None)
+        with patch.object(ec, 'open_url', side_effect=[quota, self._text_response()]):
+            res = ec.call_research(self.event, {}, {'key': 'test-only', 'model': 'test-model'}, self.now)
+        self.assertEqual((res['searchUsed'], res['searchUnavailable']), (False, 'quota'))
+        self.assertIn('no web search quota', res['evidenceWarning'])
+        self.assertIn('billing', res['evidenceWarning'])
+
+    def test_search_is_tried_with_every_key_before_answering_without_it(self):
+        quota = HTTPError('https://example.test', 429, 'quota', {}, None)
+        with patch.object(ec, 'open_url', side_effect=[quota, self._text_response()]) as request:
+            res = ec.call_research(self.event, {}, {'key': 'a', 'keys': ['a', 'b'], 'model': 'test-model'}, self.now)
+        self.assertEqual(request.call_count, 2)
+        self.assertIn('tools', json.loads(request.call_args_list[1].args[0].data))   # second key, still with search
+        self.assertIs(res['searchUsed'], True)
+
+    def test_post_release_report_records_whether_search_ran(self):
+        quota = HTTPError('https://example.test', 429, 'quota', {}, None)
+        with patch.object(ec, 'open_url', side_effect=[quota, self._text_response()]):
+            res = ec.call_post_release_research(self.event, None, {}, {'key': 'test-only', 'model': 'test-model'}, self.now)
+        self.assertEqual((res['searchUsed'], res['searchUnavailable']), (False, 'quota'))
+        self.assertIn('no web search quota', res['evidenceWarning'])
+
     def test_research_freezes_blind_prompt_version_and_search_flag(self):
         from accuracy import report
         result = {'blocks': [{'kind': 'paragraph', 'text': 'Test'}], 'predictedValue': '100K', 'evidenceVersion': 1, 'groundingStatus': 'unverified', 'promptVersion': 2, 'searchUsed': False}
