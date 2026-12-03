@@ -1,5 +1,4 @@
 @font-face { font-family: "Onest Variable"; src: url("./vendor/fonts/onest-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Geist Mono Variable"; src: url("./vendor/fonts/geist-mono-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
 
 /* ==========================================================================
    MACRO TERMINAL: DESIGN TOKENS
@@ -8,9 +7,9 @@
    ========================================================================== */
 :root, [data-theme="dark"] {
 
-  /* Type: Onest for words, Geist Mono for figures. Use these, never raw px. */
+  /* Type: Onest for words and figures (tabular digits). Use these, never raw px. */
   --font-sans: "Onest Variable", "Onest", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-num: var(--font-mono); --num-features: "tnum" 1, "lnum" 1, "zero" 1;
   --fs-micro: 10px;                                        /* column headers, stat-strip labels */
   --fs-label: 11px;  --fw-label: 600; --ls-label: .02em;   /* field labels, tags */

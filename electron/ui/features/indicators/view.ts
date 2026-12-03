@@ -46,7 +46,7 @@ function renderRows() {
 
   let html = '';
   groups.filter(g => visible.some(s => s.group === g)).forEach(g => {
-    html += `<tr class="scorecard-group-row"><td colspan="4" style="padding-left: var(--sp-4);">${g.toUpperCase()}</td></tr>`;
+    html += `<tr class="scorecard-group-row"><td colspan="4" style="padding-left: var(--sp-4);">${g}</td></tr>`;
     visible.filter(s => s.group === g).forEach(s => {
       const r = summaries.get(s);
       const age = r.last ? (new Date() - new Date(r.last[0])) / 86400000 : 0;

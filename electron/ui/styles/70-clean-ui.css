@@ -261,7 +261,7 @@ body .view-section .cal-table td { padding-top: 15px; padding-bottom: 15px; }
 
 /* ==========================================================================
    Analytics-app finish: soft-tint active states, sentence-case labels,
-   pill tabs, quiet notices, and Geist Mono reserved for figures.
+   pill tabs and quiet notices.
    ========================================================================== */
 html, body { font-feature-settings: normal; letter-spacing: -.003em; }
 
@@ -299,7 +299,7 @@ html, body { font-feature-settings: normal; letter-spacing: -.003em; }
 }
 .hero-gold-stats dt { font-size: 11px; }
 
-/* Figures in Geist Mono; names and words stay in Onest. */
+/* Names and words are never set as figures. */
 .home-tile-value.mover-name, .home-tile-value.is-unavailable, .kpi-value.is-text { font-family: var(--font-sans); font-weight: 600; letter-spacing: -.02em; white-space: normal; }
 .home-tile-value { font-size: 22px; font-weight: 500; letter-spacing: -.02em; }
 .kpi-hero-value, .calendar-summary strong { font-weight: 500; }
@@ -379,3 +379,87 @@ body .view-section table th, body .view-section table thead th, table th { font-
 .brand-glyph { width: 32px; height: 32px; border-radius: 9px; background: none; overflow: visible; }
 .brand-glyph svg.brand-mark { width: 100%; height: 100%; fill: initial; }
 .brand-title { color: var(--text-highlight); font-size: 15px; font-weight: 650; letter-spacing: -.015em; text-transform: none; white-space: nowrap; }
+
+/* ==========================================================================
+   Declutter pass: fewer colours, one typeface, more air, nothing boxed twice.
+   Up = blue, down = soft rose (as in the analytics reference); amber survives
+   only as a small warning dot. Figures use Onest's tabular digits.
+   ========================================================================== */
+:root, [data-theme="dark"] {
+  --bullish: #4da3ff; --bullish-bg: rgba(77,163,255,.1); --bullish-border: rgba(77,163,255,.28);
+  --bearish: #f08a8f; --bearish-bg: rgba(240,138,143,.1); --bearish-border: rgba(240,138,143,.3);
+  --warn-dot: #e7b45a;
+  --font-num: var(--font-sans); --font-mono: var(--font-sans);
+  --card-glow: none; --card-pad: 22px; --card-gap: 16px; --section-gap: 28px;
+  --border: #182033; --border-subtle: #131a2a;
+}
+[data-theme="light"] {
+  --bullish: #1570e0; --bullish-bg: rgba(21,112,224,.08); --bullish-border: rgba(21,112,224,.24);
+  --bearish: #d0575c; --bearish-bg: rgba(208,87,92,.08); --bearish-border: rgba(208,87,92,.24);
+  --warn-dot: #c98a1b;
+}
+.num, td, kbd, .value, [data-num], .update-val, .world-clock, .kpi-value, .home-tile-value, .fx-score, .time-val { font-variant-numeric: tabular-nums; }
+
+/* Calls and states read in the text colour; colour is kept for direction only. */
+.hero-gold[data-call="cash"] .hero-gold-call, .calendar-summary .calendar-stat-impact strong { color: var(--text-highlight); }
+.hero-gold, .hero-gold[data-call="cash"], .hero-gold[data-call="long"] { background: var(--bg-card); border-color: var(--border); }
+.hero-gold::before, .home-tile[data-state="warn"] { box-shadow: none; }
+.hero-gold::before { display: none; }
+.badge, .badge-pill, .kpi-pill, .regime-badge, .playbook-bias, .status-badge { text-transform: none; letter-spacing: 0; }
+
+/* Warnings: a dot and plain words, never a filled amber box. */
+.data-source-strip[data-state="warning"] { border-color: var(--border); background: var(--bg-card); color: var(--text-muted); }
+.data-source-strip[data-state="warning"]::before { background: var(--warn-dot); box-shadow: none; }
+.source-status[data-state="warning"], .tag-warn, .fx-chip[data-state="warning"], .fx-chip[data-state="warn"] {
+  background: transparent; box-shadow: none; color: var(--text-muted); padding-left: 12px; position: relative;
+}
+.source-status[data-state="warning"]::before, .tag-warn::before {
+  content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--warn-dot);
+}
+.source-status[data-state="good"] { background: transparent; box-shadow: none; color: var(--text-faint); padding-left: 0; }
+
+/* Sidebar: no status box, no footer, just navigation. */
+.side-status { margin: 8px 12px 16px; padding: 8px 12px; border: 0; background: transparent; }
+.side-status small, .side-status .update-val { display: none; }
+.side-status b { color: var(--text-muted); font-weight: 500; }
+.side-footer { display: none; }
+
+/* Surfaces: one level of box. Cards inside cards lose their frame. */
+.panel, .card, .kpi-card, .home-tile, .detail-panel, .playbook-section, .ta-chart-panel, .ta-insights-panel, .calendar-summary article { background: var(--bg-card); }
+.panel .panel, .panel .card, .panel .kpi-card { border-color: transparent; background: var(--bg-inset); }
+.panel-header, .ta-panel-heading { border-bottom-color: transparent; padding-bottom: 6px; }
+
+/* Calendar: one-line time, quiet row actions, faint empty cells. */
+.cal-countdown-released { display: none; }
+.cal-cell-datetime .cal-time-sub { margin-top: 2px; color: var(--text-muted); }
+.cal-action-btn { border-color: transparent; background: transparent; color: var(--text-muted); }
+.cal-row:hover .cal-action-btn, .cal-action-btn:focus-visible { border-color: var(--border-hover); color: var(--text-main); }
+.cal-empty-dash { color: var(--text-faint); opacity: .6; }
+.cal-currency-tag { color: var(--text-faint); }
+
+/* Overview: the readings are one surface split by hairlines, not eleven boxes. */
+.hero-status, .hero-kpis { gap: 1px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--border); overflow: hidden; }
+.hero-status .home-tile, .hero-kpis .home-tile { border: 0; border-radius: 0; box-shadow: none; background: var(--bg-card); }
+
+/* Notices: a dot and a line of text, no frame. */
+.data-source-strip, .data-source-strip[data-state="warning"] { padding: 2px 0 2px 16px; border: 0; border-radius: 0; background: transparent; }
+.data-source-strip::before { left: 2px; }
+
+/* Indicator list: quiet group labels; only states that need action are shown. */
+.scorecard-group-row td, body .view-section .indicators-table .scorecard-group-row td { padding-top: 18px; background: transparent; color: var(--text-faint); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; border-bottom-color: var(--border); }
+.indicators-table .source-status[data-state="good"] { display: none; }
+
+/* Declutter, second pass: card titles carry no icons; FX inputs read as a quiet list, not a wall of pills. */
+.panel-title > i, .panel-title > svg, .panel-header h3 > i, .panel-header h3 > svg { display: none; }
+.fx-inputs { gap: 4px 14px; }
+body .view-section table td.fx-inputs > * { margin: 0 14px 4px 0; }
+.fx-chip, .fx-chip[data-state] { padding: 0; background: transparent; color: var(--text-secondary); font-size: 12px; }
+.fx-chip[data-state="ok"] { color: var(--text-main); }
+.fx-chip[data-state="error"], .fx-chip[data-state="stale"] { color: var(--bearish); }
+.fx-chip:hover { color: var(--accent); }
+.src-tag, .src-tag[data-interim] { margin-left: 6px; padding: 0; background: transparent; color: var(--text-faint); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+
+/* Sidebar status: two plain lines, dots aligned. */
+.side-status { align-items: flex-start; gap: 8px; }
+.side-status .status-dot { margin-top: 6px; }
+.side-status .backend-line::before { display: none; }
