@@ -1,6 +1,6 @@
 """Fails on any import cycle among the backend modules, counting imports inside functions too.
 
-Covers scripts/*.py and py/kairos/**.py. Compatibility shims (scripts/<name>.py that alias a py/kairos module) are
+Covers scripts/*.py and py/macro_terminal/**.py. Compatibility shims (scripts/<name>.py that alias a py/macro_terminal module) are
 skipped in favour of the real module. Code under `if __name__ == '__main__':` is a script entry point, not part of the
 module, so it is not counted. Module names are unique across both trees, so a module is keyed by its file stem.
 """
@@ -16,7 +16,7 @@ def _is_shim(text):
 
 def _modules():
     files = {}
-    for path in sorted((ROOT / 'py' / 'kairos').rglob('*.py')):
+    for path in sorted((ROOT / 'py' / 'macro_terminal').rglob('*.py')):
         if path.stem != '__init__':
             files[path.stem] = path
     for path in sorted((ROOT / 'scripts').glob('*.py')):
@@ -43,13 +43,13 @@ def _imports(path, known):
                 continue
             if isinstance(child, ast.Import):
                 for alias in child.names:
-                    found.add(alias.name.split('.')[-1] if alias.name.startswith('kairos.') else alias.name.split('.')[0])
+                    found.add(alias.name.split('.')[-1] if alias.name.startswith('macro_terminal.') else alias.name.split('.')[0])
             elif isinstance(child, ast.ImportFrom):
                 mod = child.module or ''
-                if child.level or mod.startswith('kairos'):
+                if child.level or mod.startswith('macro_terminal'):
                     if mod and mod.split('.')[-1] in known:
                         found.add(mod.split('.')[-1])
-                    else:                       # `from . import x` / `from kairos.core import x`
+                    else:                       # `from . import x` / `from macro_terminal.core import x`
                         found.update(a.name for a in child.names)
                 else:
                     found.add(mod.split('.')[0])

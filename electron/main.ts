@@ -1,3 +1,4 @@
+require('./legacy-migration');   // first: renames the app and carries over data from its former name before runtime reads it
 const { app, BrowserWindow, ipcMain, net, dialog, Notification, crashReporter } = require('electron');
 const runtime = require('./runtime');
 const { IPC_CHANNELS } = require('./shared/ipc-channels') as typeof import('./shared/ipc-channels');
@@ -15,7 +16,7 @@ const execFileAsync = promisify(execFile);
 const SCRIPTS_DIR = path.join(PROJECT_DIR, 'scripts');
 const UI_DIR = path.join(PROJECT_DIR, 'electron', 'ui');
 const UPDATE_CHECK_MS = 4 * 60 * 60 * 1000;
-const JSON_MARKER = '__KAIROS_JSON__';
+const JSON_MARKER = '__MACRO_TERMINAL_JSON__';
 const FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='; // keep in sync with scripts/config.py
 
 // Pipe a snapshot into database.py over stdin (argv, no shell). Resolves true only on exit code 0.
@@ -295,7 +296,7 @@ function createWindow() {
     height: 920,
     minWidth: 1100,
     minHeight: 720,
-    title: 'Kairos Macro Terminal',
+    title: 'Macro Terminal',
     icon: path.join(PROJECT_DIR, 'assets', process.platform === 'darwin' ? 'AppIcon.icns' : 'icon.png'),
     backgroundColor: '#010318',
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 16 } } : {}),
@@ -340,7 +341,7 @@ function startAutoUpdate() {
   autoUpdater.on('update-available', (info: any) => runtime.log('info', 'updater', `downloading v${info.version}`));
   autoUpdater.on('update-downloaded', (info: any) => {
     runtime.log('info', 'updater', `downloaded v${info.version}`);
-    new Notification({ title: 'Kairos update ready', body: `Version ${info.version} installs when you close the app.` }).show();
+    new Notification({ title: 'Macro Terminal update ready', body: `Version ${info.version} installs when you close the app.` }).show();
   });
   const check = () => autoUpdater.checkForUpdates().catch((e: any) => runtime.log('warn', 'updater', e.message));
   check();
@@ -349,7 +350,7 @@ function startAutoUpdate() {
 
 // App lifecycle
 app.whenReady().then(() => {
-  app.setName('Kairos Macro Terminal');
+  app.setName('Macro Terminal');
   if (process.platform === 'darwin' && app.dock) app.dock.setIcon(path.join(PROJECT_DIR, 'assets', 'icon.png'));
   ensureDataFile();
   registerIpcHandlers();
@@ -359,7 +360,7 @@ app.whenReady().then(() => {
   runtime.startHeartbeat();
   startAutoUpdate();
   // Optional local web API (browser mode on 127.0.0.1): supervised and restarted with backoff if it dies.
-  if (process.env.KAIROS_SERVE === '1' || readSettings().serveDashboard === true) runtime.supervise('serve_dashboard', [path.join(SCRIPTS_DIR, 'serve_dashboard.py')]);
+  if (process.env.MACRO_TERMINAL_SERVE === '1' || readSettings().serveDashboard === true) runtime.supervise('serve_dashboard', [path.join(SCRIPTS_DIR, 'serve_dashboard.py')]);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

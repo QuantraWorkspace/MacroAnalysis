@@ -9,14 +9,14 @@ import shlex
 import subprocess
 import sys
 
-from .config import ENV_FILE, KEYCHAIN_SERVICE, MANAGED_KEYS
+from .config import ENV_FILE, KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_SERVICE, MANAGED_KEYS
 from .env_file import env_file_value
 
 SECURITY = '/usr/bin/security'
 
 
 def available():
-    if os.environ.get('KAIROS_NO_KEYCHAIN') == '1':          # CI / tests: never touch the user's keychain
+    if os.environ.get('MACRO_TERMINAL_NO_KEYCHAIN') == '1':          # CI / tests: never touch the user's keychain
         return False
     return sys.platform == 'darwin'
 
@@ -25,14 +25,28 @@ def _run(args, check=False):
     return subprocess.run([SECURITY, *args], capture_output=True, text=True, timeout=10, check=check)
 
 
-def keychain_get(name):
-    if not available() or name not in MANAGED_KEYS:
-        return ''
+def _keychain_find(service, name):
     try:
-        r = _run(['find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', name, '-w'])
+        r = _run(['find-generic-password', '-s', service, '-a', name, '-w'])
     except (OSError, subprocess.SubprocessError):
         return ''
     return r.stdout.strip() if r.returncode == 0 else ''
+
+
+def keychain_get(name):
+    if not available() or name not in MANAGED_KEYS:
+        return ''
+    value = _keychain_find(KEYCHAIN_SERVICE, name)
+    if value:
+        return value
+    # Saved under the app's former name: copy it to the current service (the old item is kept as a backup).
+    value = _keychain_find(LEGACY_KEYCHAIN_SERVICE, name)
+    if value:
+        try:
+            keychain_set(name, value)
+        except ValueError:
+            pass
+    return value
 
 
 def clean_value(name, value):
@@ -49,7 +63,7 @@ def keychain_set(name, value):
     if not available():
         raise ValueError('The macOS keychain is not available on this system; put the key in .env instead.')
     # -U updates an existing item. The value is passed as an argument to /usr/bin/security (local process only).
-    r = _run(['add-generic-password', '-U', '-s', KEYCHAIN_SERVICE, '-a', name, '-l', f'Kairos {name}', '-w', value])
+    r = _run(['add-generic-password', '-U', '-s', KEYCHAIN_SERVICE, '-a', name, '-l', f'Macro Terminal {name}', '-w', value])
     if r.returncode != 0:
         raise ValueError('Keychain refused the update.')
 
@@ -57,6 +71,7 @@ def keychain_set(name, value):
 def keychain_delete(name):
     if name not in MANAGED_KEYS or not available():
         return False
+    _run(['delete-generic-password', '-s', LEGACY_KEYCHAIN_SERVICE, '-a', name])   # so the old copy cannot resurface
     return _run(['delete-generic-password', '-s', KEYCHAIN_SERVICE, '-a', name]).returncode == 0
 
 

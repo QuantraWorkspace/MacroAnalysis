@@ -4,8 +4,8 @@
 .heatmap td.heat-cell { text-align: center; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .heat-cell[data-heat="1"] { background: var(--accent-tint-2); }
 .heat-cell[data-heat="2"] { background: var(--accent-tint-3); }
-.heat-cell[data-heat="3"] { background: var(--accent-strong); color: var(--kairos-ice); }
-.heat-cb { color: var(--kairos-ice); font-weight: 700; }
+.heat-cell[data-heat="3"] { background: var(--accent-strong); color: var(--mt-ice); }
+.heat-cb { color: var(--mt-ice); font-weight: 700; }
 /* v12 risk & models */
 .model-card { padding: var(--sp-4) 0; border-bottom: 1px solid var(--border); }
 .model-card:last-child { border-bottom: 0; }

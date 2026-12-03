@@ -41,8 +41,8 @@ svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .nowrap { white-space: nowrap; }
 
 /* View transitions */
-.view-section.active, .view-section:not([hidden]) { animation: kairos-fade-in var(--dur-med) var(--ease); }
-@keyframes kairos-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.view-section.active, .view-section:not([hidden]) { animation: mt-fade-in var(--dur-med) var(--ease); }
+@keyframes mt-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

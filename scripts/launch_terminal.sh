@@ -1,10 +1,10 @@
 #!/bin/zsh
 
-# Project root = parent of this script's directory; override with KAIROS_PROJECT_DIR.
-PROJECT_DIR="${KAIROS_PROJECT_DIR:-${0:A:h:h}}"
+# Project root = parent of this script's directory; override with MACRO_TERMINAL_PROJECT_DIR.
+PROJECT_DIR="${MACRO_TERMINAL_PROJECT_DIR:-${KAIROS_PROJECT_DIR:-${0:A:h:h}}}"
 
 if [[ ! -d "$PROJECT_DIR" ]]; then
-  osascript -e "display alert \"Kairos Macro Terminal Error\" message \"Project directory not found at $PROJECT_DIR\" as critical"
+  osascript -e "display alert \"Macro Terminal Error\" message \"Project directory not found at $PROJECT_DIR\" as critical"
   exit 1
 fi
 
@@ -38,6 +38,6 @@ export PATH="${NODE_BIN:+$NODE_BIN:}/Library/Frameworks/Python.framework/Version
 
 mkdir -p "$PROJECT_DIR/.local/logs"
 LOG_FILE="$PROJECT_DIR/.local/logs/app.log"
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] Launching Kairos Macro Terminal..." >> "$LOG_FILE"
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] Launching Macro Terminal..." >> "$LOG_FILE"
 
 exec npm start >> "$LOG_FILE" 2>&1

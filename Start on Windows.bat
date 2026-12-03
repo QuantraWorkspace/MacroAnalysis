@@ -3,12 +3,12 @@ rem Windows launcher: the first run installs dependencies, every run rebuilds an
 rem Needs Node.js and Python 3.12 or newer. The Windows counterpart of "Start Electron Terminal.command".
 setlocal
 cd /d "%~dp0"
-title Kairos Macro Terminal
+title Macro Terminal
 
 rem Windows defaults to cp1252; the scripts read and write UTF-8.
 set "PYTHONUTF8=1"
 set "VENV_PY=%CD%\.venv\Scripts\python.exe"
-set "KAIROS_PYTHON=%VENV_PY%"
+set "MACRO_TERMINAL_PYTHON=%VENV_PY%"
 set "SETUP_MARK=.local\windows-setup-done"
 
 where npm >nul 2>nul
@@ -51,7 +51,7 @@ if errorlevel 1 goto :failed
 "%VENV_PY%" scripts\build_dashboard.py
 if errorlevel 1 goto :failed
 
-echo Opening Kairos Macro Terminal. Keep this window open while you use the app.
+echo Opening Macro Terminal. Keep this window open while you use the app.
 call npx electron .
 if errorlevel 1 goto :failed
 exit /b 0

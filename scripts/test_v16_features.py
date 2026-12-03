@@ -31,7 +31,7 @@ def test_rotating_log_masks_secrets_and_rotates(tmp_path):
 def test_excepthook_logs_uncaught(tmp_path):
     code = ('import sys; sys.path.insert(0, %r); import log_util, pathlib; '
             'log_util.install(log_file=pathlib.Path(%r)); raise RuntimeError("kaboom")') % (str(HERE), str(tmp_path / 'x.log'))
-    r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env={'KAIROS_NO_FILE_LOG': '1', 'PATH': '/usr/bin:/bin'})
+    r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env={'MACRO_TERMINAL_NO_FILE_LOG': '1', 'PATH': '/usr/bin:/bin'})
     assert r.returncode == 1 and 'kaboom' in r.stderr                       # default hook still prints
     log = (tmp_path / 'x.log').read_text()
     assert 'CRITICAL' in log and 'uncaught RuntimeError' in log and 'kaboom' in log

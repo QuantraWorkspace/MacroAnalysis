@@ -45,7 +45,7 @@ export const COMMAND_BAR_MAX_RESULTS = 8;
 export const RELEASE_REMINDERS = { storageKey: 'quantra_release_reminders', maxItems: 200 };
 
 // Scheduled jobs inside the app (local time, HH:MM).
-export const SCHEDULE = { morningBrief: '07:00', checkEveryMs: 60000, lastRunKey: 'kairos.schedule.brief' };
+export const SCHEDULE = { morningBrief: '07:00', checkEveryMs: 60000, lastRunKey: 'macroTerminal.schedule.brief' };
 // Analytics panels.
 export const ANALYTICS = { fairValueMinR2: 0.1, heatmapImpactLabels: ['', 'Low', 'Medium', 'High'] };
 export const BACKEND = { pollMs: 30000, failuresBeforeDown: 2 };   // browser-mode heartbeat (desktop uses electron/runtime.ts CONFIG)

@@ -7,7 +7,7 @@ export function register(ctx: IpcContext) {
   const { handle, ipcMain, runtime, getMainWindow } = ctx;
   // Native desktop notification for an alert raised by the renderer's alert rules.
   handle('macro:notify', (_event, payload) => {
-    const title = String(payload?.title || 'Kairos alert').slice(0, 120);
+    const title = String(payload?.title || 'Macro Terminal alert').slice(0, 120);
     const body = String(payload?.body || '').slice(0, 400);
     if (!Notification.isSupported()) return { shown: false };
     const note = new Notification({ title, body, silent: Boolean(payload?.silent) });

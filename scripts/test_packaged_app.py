@@ -65,7 +65,7 @@ def paths_with_data_dir(tmp_path):
     code = ('import json, config, database, model_cards\n'
             'print(json.dumps(dict(local=str(config.LOCAL_DIR), env=str(config.ENV_FILE), db=str(database.DB_PATH),'
             ' ui=str(config.UI_DIR))))')
-    env = {**os.environ, 'KAIROS_DATA_DIR': str(tmp_path)}
+    env = {**os.environ, 'MACRO_TERMINAL_DATA_DIR': str(tmp_path)}
     env.pop('QUANTRA_DB_PATH', None)
     out = subprocess.run([sys.executable, '-c', code], cwd=Path(__file__).parent, env=env,
                          capture_output=True, text=True, check=True).stdout
@@ -82,7 +82,7 @@ def test_user_data_survives_updates_by_living_outside_the_install(tmp_path):
 
 def test_no_script_builds_the_local_folder_from_the_install_root():
     here = Path(__file__).resolve().parent
-    scripts = [*here.glob('*.py'), *(here.parent / 'py' / 'kairos').rglob('*.py')]   # scripts/ shims + moved modules
+    scripts = [*here.glob('*.py'), *(here.parent / 'py' / 'macro_terminal').rglob('*.py')]   # scripts/ shims + moved modules
     offenders = [p.name for p in scripts if not p.name.startswith('test_') and p.name != 'analysis_export.py'
                  and "ROOT / '.local'" in p.read_text()]
     assert offenders == []

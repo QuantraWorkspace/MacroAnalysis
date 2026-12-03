@@ -1,5 +1,5 @@
 // Collapsible icon sidebar. The choice is remembered per machine.
-const KEY = 'kairos.sidebar.collapsed';
+const KEY = 'macroTerminal.sidebar.collapsed';
 
 function setSidebarCollapsed(collapsed: boolean): void {
   document.body?.classList?.toggle('sidebar-collapsed', collapsed);

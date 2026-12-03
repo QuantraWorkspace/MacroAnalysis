@@ -1,12 +1,12 @@
 """Generate a forecast from the current snapshot for the Electron main process.
 
 Usage: python3 forecast_cli.py <fallback-data-json>
-Prints one line "__KAIROS_JSON__<json>" so callers never depend on other stdout noise.
+Prints one line "__MACRO_TERMINAL_JSON__<json>" so callers never depend on other stdout noise.
 """
 import json
 import sys
 
-MARKER = '__KAIROS_JSON__'
+MARKER = '__MACRO_TERMINAL_JSON__'
 
 
 def main(argv):

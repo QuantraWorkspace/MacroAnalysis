@@ -19,7 +19,7 @@ html { scroll-padding-top: var(--topbar-h); } /* keeps scrollIntoView targets cl
 .side-drag { display: none; height: var(--topbar-h); flex: none; }
 .desktop-app .side-drag { display: block; }
 .side-brand { display: flex; align-items: center; gap: var(--sp-2); flex: none; padding: var(--sp-3) var(--sp-3); }
-.brand-glyph { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--radius-sm); background: var(--kairos-navy); border: 1px solid var(--accent-cyan-border); }
+.brand-glyph { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--radius-sm); background: var(--mt-navy); border: 1px solid var(--accent-cyan-border); }
 .brand-glyph .brand-logo { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .brand-glyph svg { width: 14px; height: 14px; fill: var(--accent-cyan); }
 .brand-text { display: flex; flex-direction: column; line-height: var(--lh-tight); }

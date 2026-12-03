@@ -75,13 +75,13 @@
 
 /* ---- FX strength & central banks ---- */
 :root {
-  --kairos-positive: var(--bullish); --kairos-negative: var(--bearish); --kairos-warning: var(--neutral); --kairos-negative-soft: var(--bearish);
-  --kairos-positive-line: var(--bullish-border); --kairos-warning-line: var(--neutral-border); --kairos-negative-line: var(--bearish-border); --kairos-warning-wash: var(--neutral-bg);
+  --mt-positive: var(--bullish); --mt-negative: var(--bearish); --mt-warning: var(--neutral); --mt-negative-soft: var(--bearish);
+  --mt-positive-line: var(--bullish-border); --mt-warning-line: var(--neutral-border); --mt-negative-line: var(--bearish-border); --mt-warning-wash: var(--neutral-bg);
 }
 .fx-table-wrap { overflow-x: auto; }
 .fx-table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
 .fx-table td small { display: block; color: var(--text-muted); font-size: var(--fs-meta); margin-top: 2px; line-height: var(--lh-snug); }
-.fx-table tr.fx-soon { background: var(--kairos-warning-wash); }
+.fx-table tr.fx-soon { background: var(--mt-warning-wash); }
 .fx-num { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .fx-score { font-size: var(--fs-value); }
 .fx-inputs { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -95,8 +95,8 @@
 .fx-bar { position: relative; height: 10px; background: var(--overlay-2); border-radius: var(--radius-bar); }
 .fx-bar::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--overlay-5); }
 .fx-bar i { position: absolute; top: 0; bottom: 0; border-radius: var(--radius-bar); }
-.fx-bar i[data-dir="1"] { left: 50%; background: var(--kairos-positive); }
-.fx-bar i[data-dir="-1"] { right: 50%; background: var(--kairos-negative); }
+.fx-bar i[data-dir="1"] { left: 50%; background: var(--mt-positive); }
+.fx-bar i[data-dir="-1"] { right: 50%; background: var(--mt-negative); }
 .exo-fx-strength { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-4) 0; font-size: var(--fs-body); }
 .exo-fx-strength:empty { display: none; }
 .exo-grid { gap: var(--sp-4); }

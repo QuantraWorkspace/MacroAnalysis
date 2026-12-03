@@ -26,7 +26,7 @@ class _Mask(logging.Filter):
         return True
 
 
-def logger(name='kairos'):
+def logger(name='macro_terminal'):
     return logging.getLogger(name)
 
 
@@ -52,7 +52,7 @@ def install(log_file=None, level=None, max_bytes=None, backups=None):
         h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s [%(process)d] %(message)s'))
         h.addFilter(_Mask())
         root = logger()
-        root.setLevel(getattr(logging, (level or os.environ.get('KAIROS_LOG_LEVEL', 'INFO')).upper(), logging.INFO))
+        root.setLevel(getattr(logging, (level or os.environ.get('MACRO_TERMINAL_LOG_LEVEL', 'INFO')).upper(), logging.INFO))
         root.addHandler(h)
         root.propagate = False
         prev = sys.excepthook
@@ -64,12 +64,12 @@ def install(log_file=None, level=None, max_bytes=None, backups=None):
         sys.excepthook = hook
         _installed = True
     except Exception as e:  # noqa: BLE001
-        print(f'[kairos] logging setup failed: {type(e).__name__}: {e}', file=sys.stderr)
+        print(f'[macro-terminal] logging setup failed: {type(e).__name__}: {e}', file=sys.stderr)
     return logger()
 
 
 def warn(context, error):
-    print(f'[kairos] {context}: {type(error).__name__}: {error}', file=sys.stderr)
+    print(f'[macro-terminal] {context}: {type(error).__name__}: {error}', file=sys.stderr)
     try:
         logger().warning('%s: %s: %s', context, type(error).__name__, error)
     except Exception:  # noqa: BLE001

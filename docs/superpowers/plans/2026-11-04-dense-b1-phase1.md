@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give every view of the Electron terminal the dense B1 look (flat surfaces, hairlines, 28px table rows, monospaced figures, Kairos blue) by rewriting the design tokens, replacing four stacked override layers with one set of shared components, and trimming shell chrome, with no TypeScript change.
+**Goal:** Give every view of the Electron terminal the dense B1 look (flat surfaces, hairlines, 28px table rows, monospaced figures, Macro Terminal blue) by rewriting the design tokens, replacing four stacked override layers with one set of shared components, and trimming shell chrome, with no TypeScript change.
 
 **Architecture:** The stylesheet is 15 ordered partials in `electron/ui/styles/`, joined by name by `scripts/build_renderer.ts`. Four new partials (`00-tokens`, `10-base`, `20-shell`, `30-components`) are written in full; an apply script (`fold.py`) deletes the old shared partials and override layers, moves their view-specific rules into the view partials by exact line range, and deletes view rules that would re-style a shared component. A second apply script edits `template.html` for the shell. A check script (`check_phase1.py`) is written first, fails on the current tree, and passes after each task.
 
@@ -165,7 +165,7 @@ const fs = require('node:fs'); const os = require('node:os'); const path = requi
 const { app, BrowserWindow } = require('electron');
 const [outDir, stylesDir, only = ''] = process.argv.slice(2);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'kairos-cap2-')));
+app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'macro-terminal-cap2-')));
 app.on('window-all-closed', () => {});
 
 function stylesheet() {
@@ -259,7 +259,7 @@ Create `.local/ui-b1/new/00-tokens.css` (it replaces `electron/ui/styles/00-toke
 @font-face { font-family: "JetBrains Mono Variable"; src: url("./vendor/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 100 800; font-style: normal; font-display: swap; }
 
 /* ==========================================================================
-   KAIROS MACRO TERMINAL: DESIGN TOKENS (B1 "dense, still Kairos")
+   MACRO TERMINAL: DESIGN TOKENS (B1 "dense, still Macro Terminal")
    Flat surfaces, hairline borders, dense tables, monospaced figures.
    Spec: docs/superpowers/specs/2026-11-04-dense-b1-ui-design.md
    ========================================================================== */
@@ -294,11 +294,11 @@ Create `.local/ui-b1/new/00-tokens.css` (it replaces `electron/ui/styles/00-toke
   --radius-xs: 3px; --radius-sm: 4px; --radius-md: 4px; --radius-lg: 6px; --radius-xl: 6px; --radius-full: 999px;
   --radius-card: 6px; --radius-control: 4px; --radius-tag: 3px; --radius-bar: 3px;
 
-  /* Kairos brand palette, sampled from assets/kairos-logo.png (logo and brand mark only) */
-  --kairos-navy: #010318;
-  --kairos-blue: #0059FD;
-  --kairos-sky: #37AAFD;
-  --kairos-ice: #F2F9FF;
+  /* Macro Terminal brand palette, sampled from the logo (logo and brand mark only) */
+  --mt-navy: #010318;
+  --mt-blue: #0059FD;
+  --mt-sky: #37AAFD;
+  --mt-ice: #F2F9FF;
   --brand-gradient: linear-gradient(135deg, #2F6BFF 0%, #4D9BFF 55%, #7FD0FF 100%);
 
   color-scheme: dark;
@@ -459,8 +459,8 @@ svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .nowrap { white-space: nowrap; }
 
 /* View transitions */
-.view-section.active, .view-section:not([hidden]) { animation: kairos-fade-in var(--dur-med) var(--ease); }
-@keyframes kairos-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.view-section.active, .view-section:not([hidden]) { animation: mt-fade-in var(--dur-med) var(--ease); }
+@keyframes mt-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -493,7 +493,7 @@ html { scroll-padding-top: var(--topbar-h); } /* keeps scrollIntoView targets cl
 .side-drag { display: none; height: var(--topbar-h); flex: none; }
 .desktop-app .side-drag { display: block; }
 .side-brand { display: flex; align-items: center; gap: var(--sp-2); flex: none; padding: var(--sp-3) var(--sp-3); }
-.brand-glyph { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--radius-sm); background: var(--kairos-navy); border: 1px solid var(--accent-cyan-border); }
+.brand-glyph { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--radius-sm); background: var(--mt-navy); border: 1px solid var(--accent-cyan-border); }
 .brand-glyph .brand-logo { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .brand-glyph svg { width: 14px; height: 14px; fill: var(--accent-cyan); }
 .brand-text { display: flex; flex-direction: column; line-height: var(--lh-tight); }
@@ -821,9 +821,9 @@ td.num, body .view-section table .is-num { font-family: var(--font-num); font-fe
 .panel [id$="-content"]:empty, .skeleton {
   min-height: 96px; margin: var(--sp-3); border-radius: var(--radius-control);
   background: linear-gradient(90deg, var(--overlay-1) 0%, var(--overlay-3) 40%, var(--overlay-1) 80%) 0 0 / 200% 100%, var(--overlay-1);
-  animation: kairos-shimmer 1.4s ease-in-out infinite;
+  animation: mt-shimmer 1.4s ease-in-out infinite;
 }
-@keyframes kairos-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes mt-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 .state-error { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--bearish-border); border-radius: var(--radius-control); background: var(--bearish-bg); color: var(--text-main); font-size: var(--fs-body); }
 .state-error p { flex: 1; margin: 0; }
 .state-error-icon { display: grid; place-items: center; flex-shrink: 0; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--bearish); color: var(--bg); font-size: var(--fs-micro); font-weight: 800; }
@@ -1089,7 +1089,7 @@ Expected: `PASS: phase 1 css checks`
 npm run test:renderer          # expect exit 0; 9 PASS/ok lines
 npm run lint                   # expect exit 0 (warnings only)
 npm run lint:py                # expect exit 0
-KAIROS_NO_KEYCHAIN=1 $PY -m pytest -q scripts   # expect 6 failed (reportlab, see conventions), 224 passed
+MACRO_TERMINAL_NO_KEYCHAIN=1 $PY -m pytest -q scripts   # expect 6 failed (reportlab, see conventions), 224 passed
 ```
 
 - [ ] **Step 12: Screenshot and compare**
@@ -1213,7 +1213,7 @@ The capture script swaps CSS only, so rebuild `index.html` to see the markup cha
 npm run build:scripts && npm run build:electron && npm run build:renderer && $PY scripts/build_dashboard.py   # expect "Built 17 indicators"
 ```
 
-Restart `$PY scripts/serve_dashboard.py`, then run the capture into `.local/ui-b1/shots/task2`. Confirm: the top bar reads "Refresh data"; Markets, Trading, FX, Accuracy, Risk & models and Workspace show a bordered 26px refresh icon at the right of the page header (hover shows the tooltip); no page ends in the "KAIROS · Macro Terminal" footer. Click one page refresh icon in the running app and confirm the view reloads.
+Restart `$PY scripts/serve_dashboard.py`, then run the capture into `.local/ui-b1/shots/task2`. Confirm: the top bar reads "Refresh data"; Markets, Trading, FX, Accuracy, Risk & models and Workspace show a bordered 26px refresh icon at the right of the page header (hover shows the tooltip); no page ends in the "Macro Terminal" footer. Click one page refresh icon in the running app and confirm the view reloads.
 
 - [ ] **Step 7: Commit**
 

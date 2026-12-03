@@ -374,3 +374,8 @@ body .view-section .cal-table td { padding-top: 12px; padding-bottom: 12px; }
 body .view-section table th, body .view-section table thead th, table th { font-family: var(--font-sans); }
 /* Dense chip clusters (FX inputs) keep a tint only; outlines there read as noise. */
 .fx-chip, .fx-chip[data-state] { box-shadow: none; }
+/* Brand: the wave mark plus the product name in sentence case. */
+.side-brand { align-items: center; }
+.brand-glyph { width: 32px; height: 32px; border-radius: 9px; background: none; overflow: visible; }
+.brand-glyph svg.brand-mark { width: 100%; height: 100%; fill: initial; }
+.brand-title { color: var(--text-highlight); font-size: 15px; font-weight: 650; letter-spacing: -.015em; text-transform: none; white-space: nowrap; }

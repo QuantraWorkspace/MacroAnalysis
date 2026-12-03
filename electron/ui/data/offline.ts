@@ -1,6 +1,6 @@
 // Last-good response cache (browser storage) and request timeouts for live feeds.
 // The backend keeps its own on-disk cache; this covers the case where the backend itself is unreachable.
-const PREFIX = 'kairos.lastGood.';
+const PREFIX = 'macroTerminal.lastGood.';
 
 export function saveLastGood(key: string, data: unknown) {
   try { localStorage.setItem(PREFIX + key, JSON.stringify({ savedAt: new Date().toISOString(), data })); } catch {}

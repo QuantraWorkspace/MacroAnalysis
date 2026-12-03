@@ -1,6 +1,6 @@
 {
-  "name": "kairos-macro-terminal",
-  "productName": "Kairos Macro Terminal",
+  "name": "macro-terminal",
+  "productName": "Macro Terminal",
   "version": "1.0.0",
   "private": true,
   "main": "electron/main.js",
@@ -38,13 +38,14 @@
     "toastify-js": "^1.12.0"
   },
   "build": {
-    "appId": "com.kairos.macroterminal",
-    "productName": "Kairos Macro Terminal",
+    "appId": "com.macroterminal.app",
+    "productName": "Macro Terminal",
     "directories": {
       "output": "dist"
     },
     "files": [
       "electron/main.js",
+      "electron/legacy-migration.js",
       "electron/runtime.js",
       "electron/preload.js",
       "electron/shared/**/*.js",
@@ -53,8 +54,8 @@
     ],
     "extraResources": [
       {
-        "from": "packaging/generated/kairos-project.json",
-        "to": "kairos-project.json"
+        "from": "packaging/generated/macro-terminal-project.json",
+        "to": "macro-terminal-project.json"
       }
     ],
     "mac": {
@@ -68,7 +69,7 @@
       "hardenedRuntime": false
     },
     "dmg": {
-      "title": "Kairos Macro Terminal"
+      "title": "Macro Terminal"
     },
     "win": {
       "icon": "assets/icon.png",
@@ -87,8 +88,8 @@
       ],
       "extraResources": [
         {
-          "from": "packaging/generated/win/kairos",
-          "to": "kairos"
+          "from": "packaging/generated/win/macro-terminal",
+          "to": "macro-terminal"
         },
         {
           "from": "packaging/generated/win/python",
@@ -98,8 +99,9 @@
     },
     "nsis": {
       "oneClick": true,
+      "guid": "7cbf964b-74d4-5f4e-95cd-184d3e2c9e60",
       "perMachine": false,
-      "artifactName": "KairosMacroTerminal-Setup-${version}.exe"
+      "artifactName": "MacroTerminal-Setup-${version}.exe"
     }
   }
 }

@@ -14,7 +14,7 @@ class SeriesRegistryTest(unittest.TestCase):
     def test_no_literal_ids_in_code(self):
         offenders = []
         here = pathlib.Path(__file__).resolve().parent
-        for path in [*here.glob('*.py'), *(here.parent / 'py' / 'kairos').rglob('*.py')]:   # scripts/ shims + moved modules
+        for path in [*here.glob('*.py'), *(here.parent / 'py' / 'macro_terminal').rglob('*.py')]:   # scripts/ shims + moved modules
             if path.stem in TABLES or path.stem.startswith('test_'):
                 continue
             tree = ast.parse(path.read_text())

@@ -27,7 +27,7 @@ const electron={
 };
 // main.js requires ./runtime, ./shared/ipc-channels and ./main/ipc/<domain>: load those real compiled files in the same
 // sandbox; electron, child_process and dotenv are stubbed, timers are inert, and runtime logs go to a temp folder.
-const sandboxProcess={platform:'darwin',env:{KAIROS_DATA_DIR:require('node:os').tmpdir(),KAIROS_LOG_ECHO:'0'},on:noop,stdout:process.stdout,stderr:process.stderr,versions:process.versions};
+const sandboxProcess={platform:'darwin',env:{MACRO_TERMINAL_DATA_DIR:require('node:os').tmpdir(),MACRO_TERMINAL_LOG_ECHO:'0'},on:noop,stdout:process.stdout,stderr:process.stderr,versions:process.versions};
 const stubs={electron,child_process:{exec:noop,execFile,spawn:noop},dotenv:{config:noop},fs:{...fs,existsSync:p=>!String(p).endsWith('settings.json')}};  // seeded data files exist; no saved settings
 const cache=new Map();
 function load(file){

@@ -3,7 +3,7 @@
 // and marks each block with data-tab="id". Blocks stay in the DOM (IDs and renderers keep
 // working); CSS hides inactive ones. The selection is remembered per view in localStorage
 // and deep-linkable as #<view>/<tab>.
-const STORE = 'kairos.tabs.';
+const STORE = 'macroTerminal.tabs.';
 const listeners: Array<(view: string, tab: string) => void> = [];
 
 function viewId(section: Element) { return section.id.replace(/^view-/, ''); }

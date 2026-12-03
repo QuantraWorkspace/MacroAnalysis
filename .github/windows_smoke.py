@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 scripts = Path(sys.argv[1]) / 'scripts'
 data = Path(tempfile.mkdtemp())
-os.environ['KAIROS_DATA_DIR'] = str(data)
+os.environ['MACRO_TERMINAL_DATA_DIR'] = str(data)
 os.chdir(scripts)
 sys.path.insert(0, str(scripts))
 

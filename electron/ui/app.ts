@@ -1,4 +1,5 @@
 /// <reference path="./globals.d.ts" />
+import './core/legacy-storage';   // first: moves saved state from the app's former storage keys
 import { initAnalytics, renderAnalytics } from './features/analytics/dashboard';
 import { renderAccuracy } from './features/calendar/accuracy';
 import { initAnalysisModal } from './features/calendar/analysis-modal';

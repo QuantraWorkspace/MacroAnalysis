@@ -17,6 +17,7 @@
   },
   "include": [
     "electron/main.ts",
+    "electron/legacy-migration.ts",
     "electron/preload.ts",
     "electron/runtime.ts",
     "electron/main/**/*.ts",

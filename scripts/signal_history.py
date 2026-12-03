@@ -1,4 +1,4 @@
-"""Compatibility shim: the module now lives in py/kairos/models/signal_history.py.
+"""Compatibility shim: the module now lives in py/macro_terminal/models/signal_history.py.
 `import signal_history` returns that same module object, so attribute patches in tests and callers still apply;
 running this file runs the module as __main__."""
 import sys
@@ -10,7 +10,7 @@ if _PY not in sys.path:
 
 if __name__ == '__main__':
     import runpy
-    runpy.run_module('kairos.models.signal_history', run_name='__main__')
+    runpy.run_module('macro_terminal.models.signal_history', run_name='__main__')
 else:
-    import kairos.models.signal_history as _module
+    import macro_terminal.models.signal_history as _module
     sys.modules[__name__] = _module

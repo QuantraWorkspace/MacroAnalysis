@@ -1,4 +1,4 @@
-# Kairos Macro Terminal
+# Macro Terminal
 
 A high-performance institutional macro trading workstation that bridges live macroeconomic observations with quantitative trading models, cross-border relative valuations, and position sizing.
 

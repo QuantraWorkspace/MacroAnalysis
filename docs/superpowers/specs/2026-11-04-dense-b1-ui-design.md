@@ -1,10 +1,10 @@
-# Kairos terminal UI: dense B1 redesign
+# Macro Terminal terminal UI: dense B1 redesign
 
 Date: 2026-11-04 · Status: design approved in conversation (direction, tokens, components, per-view plan), awaiting spec review. Follows `2026-10-17-ui-consistency-design.md`, which is merged; this redesign keeps its rules except where section 6 says otherwise.
 
 ## Goal
 
-Make the app read as a clean, dense trading tool ("B1: dense, still Kairos"): flat surfaces, hairline borders, table-first layouts, monospaced numbers, Kairos blue accent. Trim repeated chrome. Every number, table and feature stays, and both themes stay.
+Make the app read as a clean, dense trading tool ("B1: dense, still Macro Terminal"): flat surfaces, hairline borders, table-first layouts, monospaced numbers, Macro Terminal blue accent. Trim repeated chrome. Every number, table and feature stays, and both themes stay.
 
 Chosen in conversation over two alternatives: A "calm" (same layout, less noise) and C "airy" (fewer things per screen), and over B2 "classic terminal" (black and amber, monospace and uppercase everywhere).
 
@@ -115,7 +115,7 @@ Phase 1 changes no TypeScript: existing class names (`.impact-badge`, `.status-b
 | 10 | Risk & models | Fresh / Aging / Stale cards become a stat strip; dense tables; toned tags. |
 | 11 | Workspace | 26px form controls, tighter checkbox grid, "Show details" and "Save preferences" aligned on one row. |
 
-All views: the page footer ("KAIROS · Macro Terminal … Event research") is removed.
+All views: the page footer ("Macro Terminal … Event research") is removed.
 
 ## 5. Shell
 

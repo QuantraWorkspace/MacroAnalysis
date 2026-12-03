@@ -188,9 +188,9 @@ td.num, body .view-section table .is-num { font-family: var(--font-num); font-fe
 .panel [id$="-content"]:empty, .skeleton {
   min-height: 96px; margin: var(--sp-3); border-radius: var(--radius-control);
   background: linear-gradient(90deg, var(--overlay-1) 0%, var(--overlay-3) 40%, var(--overlay-1) 80%) 0 0 / 200% 100%, var(--overlay-1);
-  animation: kairos-shimmer 1.4s ease-in-out infinite;
+  animation: mt-shimmer 1.4s ease-in-out infinite;
 }
-@keyframes kairos-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes mt-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 .state-error { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--bearish-border); border-radius: var(--radius-control); background: var(--bearish-bg); color: var(--text-main); font-size: var(--fs-body); }
 .state-error p { flex: 1; margin: 0; }
 .state-error-icon { display: grid; place-items: center; flex-shrink: 0; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--bearish); color: var(--bg); font-size: var(--fs-micro); font-weight: 800; }

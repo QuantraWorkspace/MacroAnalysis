@@ -16,27 +16,27 @@ const CONFIG = {
 };
 
 // ---- project dir + python ------------------------------------------------------------
-// Dev: the repo containing electron/. Packaged: Resources/kairos-project.json written by the packaging step
-// (projectDir, python). KAIROS_PROJECT_DIR / KAIROS_PYTHON override both.
+// Dev: the repo containing electron/. Packaged: Resources/macro-terminal-project.json written by the packaging step
+// (projectDir, python). MACRO_TERMINAL_PROJECT_DIR / MACRO_TERMINAL_PYTHON override both.
 function packagedConfig() {
   try {
     const res = (process as any).resourcesPath;
     if (!res) return {};
-    const config = JSON.parse(fs.readFileSync(path.join(res, 'kairos-project.json'), 'utf-8'));
+    const config = JSON.parse(fs.readFileSync(path.join(res, 'macro-terminal-project.json'), 'utf-8'));
     // The Windows installer records paths relative to resources/ (the user picks nothing, but the folder is per-user)
     for (const key of ['projectDir', 'python']) if (config[key]) config[key] = path.resolve(res, config[key]);
     return config;
   } catch { return {}; }
 }
 const PACKAGED = packagedConfig();
-const PROJECT_DIR = process.env.KAIROS_PROJECT_DIR || PACKAGED.projectDir || path.join(__dirname, '..');
-const PYTHON = process.env.KAIROS_PYTHON || PACKAGED.python || 'python3';
+const PROJECT_DIR = process.env.MACRO_TERMINAL_PROJECT_DIR || PACKAGED.projectDir || path.join(__dirname, '..');
+const PYTHON = process.env.MACRO_TERMINAL_PYTHON || PACKAGED.python || 'python3';
 if (PACKAGED.pathPrefix) process.env.PATH = `${PACKAGED.pathPrefix}:${process.env.PATH || ''}`;   // Finder launches get a bare PATH
 if (process.platform === 'win32') process.env.PYTHONUTF8 = '1';   // Windows defaults to cp1252; the scripts read and write UTF-8
 // Updates replace the install folder, so an installed build keeps user data in the per-user app data folder.
-if (PACKAGED.userData && !process.env.KAIROS_DATA_DIR) process.env.KAIROS_DATA_DIR = require('electron').app.getPath('userData');
-const DATA_HOME = process.env.KAIROS_DATA_DIR || PROJECT_DIR;
-// A private build (package_windows.sh with KAIROS_BUNDLE_ENV=1) ships the builder's .env as seed.env. It becomes the
+if (PACKAGED.userData && !process.env.MACRO_TERMINAL_DATA_DIR) process.env.MACRO_TERMINAL_DATA_DIR = require('electron').app.getPath('userData');
+const DATA_HOME = process.env.MACRO_TERMINAL_DATA_DIR || PROJECT_DIR;
+// A private build (package_windows.sh with MACRO_TERMINAL_BUNDLE_ENV=1) ships the builder's .env as seed.env. It becomes the
 // user's .env on first run and never replaces one that is already there.
 const SEED_ENV = path.join(PROJECT_DIR, 'seed.env');
 if (PACKAGED.userData && fs.existsSync(SEED_ENV) && !fs.existsSync(path.join(DATA_HOME, '.env'))) {
@@ -46,7 +46,7 @@ if (PACKAGED.userData && fs.existsSync(SEED_ENV) && !fs.existsSync(path.join(DAT
 // ---- logging -----------------------------------------------------------------------------
 let LOG_DIR = path.join(DATA_HOME, '.local', 'logs');
 let LOG_FILE = path.join(LOG_DIR, 'app.log');
-let minLevel = (CONFIG.levels as Record<string, number>)[(process.env.KAIROS_LOG_LEVEL || 'info').toLowerCase()] ?? CONFIG.levels.info;
+let minLevel = (CONFIG.levels as Record<string, number>)[(process.env.MACRO_TERMINAL_LOG_LEVEL || 'info').toLowerCase()] ?? CONFIG.levels.info;
 
 function rotate() {
   try {
@@ -65,7 +65,7 @@ function log(level: string, scope: string, message: unknown, extra?: unknown) {
   const text = (message instanceof Error ? `${message.message}\n${message.stack || ''}` : String(message)).replace(SECRET, '$1***');
   const line = JSON.stringify({ at: new Date().toISOString(), level, scope, msg: text, ...(extra ? { extra } : {}) }) + '\n';
   try { fs.mkdirSync(LOG_DIR, { recursive: true }); rotate(); fs.appendFileSync(LOG_FILE, line); } catch {}
-  if (process.env.KAIROS_LOG_ECHO === '0') return;
+  if (process.env.MACRO_TERMINAL_LOG_ECHO === '0') return;
   if (lv >= CONFIG.levels.warn) process.stderr.write(line); else process.stdout.write(line);
 }
 

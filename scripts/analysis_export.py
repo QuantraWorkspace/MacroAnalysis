@@ -183,7 +183,7 @@ def workbook_bytes(data):
         row += 1
         full(value, fill=C['heading_fill'], bold=True, color=navy, size=12, height=28)
 
-    full('KAIROS  /  ECONOMIC EVENT ANALYSIS', fill=navy, bold=True, color=C['white'], size=12, height=30)
+    full('MACRO TERMINAL  /  ECONOMIC EVENT ANALYSIS', fill=navy, bold=True, color=C['white'], size=12, height=30)
     full(data['title'], bold=True, color=navy, size=18, height=40)
     full('Exported ' + displayed_time(data['exportedAt'].isoformat()), color=muted, size=10, height=24)
     heading('Release and forecast')
@@ -222,7 +222,7 @@ def workbook_bytes(data):
     sheet.page_setup.fitToWidth = 1
     sheet.page_setup.fitToHeight = 0
     sheet.oddFooter.center.text = 'Page &P of &N'
-    sheet.oddFooter.right.text = 'Kairos Macro Terminal'
+    sheet.oddFooter.right.text = 'Macro Terminal'
     output = BytesIO()
     workbook.save(output)
     return output.getvalue()
@@ -275,8 +275,8 @@ def pdf_bytes(data):
 
     stream = BytesIO()
     doc = SimpleDocTemplate(stream, pagesize=A4, leftMargin=43, rightMargin=43,
-                            topMargin=42, bottomMargin=43, title=data['title'], author='Kairos Macro Terminal')
-    story = [paragraph('KAIROS  /  ECONOMIC EVENT ANALYSIS', 'brand'), paragraph(data['title'], 'title'),
+                            topMargin=42, bottomMargin=43, title=data['title'], author='Macro Terminal')
+    story = [paragraph('MACRO TERMINAL  /  ECONOMIC EVENT ANALYSIS', 'brand'), paragraph(data['title'], 'title'),
              paragraph('Exported ' + displayed_time(data['exportedAt'].isoformat()), 'small')]
     metrics = []
     for label, value in data['fields']:
@@ -307,7 +307,7 @@ def pdf_bytes(data):
         canvas.line(43, 31, A4[0] - 43, 31)
         canvas.setFont('QuantraSans', 8)
         canvas.setFillColor(muted)
-        canvas.drawString(43, 19, 'Kairos economic event analysis')
+        canvas.drawString(43, 19, 'Macro Terminal economic event analysis')
         canvas.drawRightString(A4[0] - 43, 19, f'Page {document.page}')
         canvas.restoreState()
 

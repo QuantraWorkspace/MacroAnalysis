@@ -6,9 +6,9 @@ project .env by forecast.config(); nothing in this module is a credential.
 import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]   # py/kairos/core/config.py -> project root
+ROOT = Path(__file__).resolve().parents[3]   # py/macro_terminal/core/config.py -> project root
 # Installed builds point this at the per-user app data folder, because every update replaces the install folder.
-DATA_HOME = Path(os.environ.get('KAIROS_DATA_DIR') or ROOT)
+DATA_HOME = Path(os.environ.get('MACRO_TERMINAL_DATA_DIR') or ROOT)
 LOCAL_DIR = DATA_HOME / '.local'
 CALENDAR_DIR = LOCAL_DIR / 'calendar'
 CACHE_DIR = LOCAL_DIR / 'cache'
@@ -26,11 +26,11 @@ FF_FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
 FF_SOURCE_URL = 'https://www.forexfactory.com/calendar'
 
 # User agents. FRED stalls on browser-like agents; some central bank pages require one.
-UA_KAIROS = 'Mozilla/5.0 (Kairos Macro Terminal)'
+UA_APP = 'Mozilla/5.0 (Macro Terminal)'
 # Per-feed user agents, kept byte-identical to what each feed has always sent (some providers rate-limit by UA).
 UA_FF_FEED = 'MacroAnalysis/1.0'        # ForexFactory calendar JSON and actuals pages
 UA_FRED_CSV = 'MacroObservatory/1.0'    # FRED graph CSV downloads
-UA_XAUS = 'Kairos/1.0'                  # XAUS gold chart API
+UA_XAUS = 'MacroTerminal/1.0'                  # XAUS gold chart API
 UA_ACCURACY = 'Quantra/1.0'             # accuracy price history fetch
 UA_BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
 
@@ -193,7 +193,8 @@ CB_DECISION_TITLES = r'cash rate|overnight rate|official cash rate|federal funds
 
 # ---- v12 pro layer ----
 # API keys: macOS keychain (service below) first, then the environment, then .env. Values are never printed.
-KEYCHAIN_SERVICE = 'kairos-macro-terminal'
+KEYCHAIN_SERVICE = 'macro-terminal'
+LEGACY_KEYCHAIN_SERVICE = 'kairos-macro-terminal'   # the app's former name; keys saved there are moved on first read
 MANAGED_KEYS = {
     'GEMINI_API_KEY': 'Gemini summaries, briefs and research (free key at aistudio.google.com)',
     'FRED_API_KEY': 'ALFRED vintages for the honest backtest (free key at fredaccount.stlouisfed.org)',
@@ -292,8 +293,8 @@ GOLD_DAILY_TTL_H = 24
 LOG_DIR = LOCAL_DIR / 'logs'
 LOG_FILE = LOG_DIR / 'python.log'
 from .log_util import DEFAULT_BACKUPS as LOG_BACKUPS, DEFAULT_MAX_BYTES as LOG_MAX_BYTES  # noqa: E402
-LOG_LEVEL = os.environ.get('KAIROS_LOG_LEVEL', 'INFO')
+LOG_LEVEL = os.environ.get('MACRO_TERMINAL_LOG_LEVEL', 'INFO')
 from . import log_util as _log_util  # noqa: E402
 _log_util.DEFAULT_LOG_FILE = LOG_FILE      # install() without a log_file falls back to this
-if os.environ.get('KAIROS_NO_FILE_LOG') != '1':
+if os.environ.get('MACRO_TERMINAL_NO_FILE_LOG') != '1':
     _log_util.install(log_file=LOG_FILE, level=LOG_LEVEL, max_bytes=LOG_MAX_BYTES, backups=LOG_BACKUPS)

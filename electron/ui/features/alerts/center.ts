@@ -10,7 +10,7 @@ import { fxAlertInput } from '../fx/view';
 import { DEFAULT_SETTINGS, dedupe, evaluateAlerts, inQuietHours } from './rules';
 import { INTERVALS_MS } from '../../core/config';
 
-const KEY = 'kairos.alerts.v1';
+const KEY = 'macroTerminal.alerts.v1';
 const MAX_HISTORY = 200;
 const MAX_SEEN = 2000;
 const CHECK_MS = INTERVALS_MS.alertCheck;
