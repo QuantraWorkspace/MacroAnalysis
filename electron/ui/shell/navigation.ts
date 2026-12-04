@@ -34,10 +34,7 @@ function switchView(targetView: any) {
   });
   document.querySelectorAll('.view-section').forEach(sec => sec.classList.toggle('active', sec.id === `view-${targetView}`));
   const meta = (VIEW_META as Record<string, any>)[targetView];
-  if (meta) {
-    $('crumb-group').textContent = meta.group;
-    $('crumb-page').textContent = meta.label;
-  }
+  if (meta) document.title = `${meta.label} · Macro Terminal`;
 
   viewRenderers[targetView]?.();
   renderSourceStatus();
@@ -52,7 +49,7 @@ function initNavigation() {
     btn.addEventListener('click', () => switchView((btn as any).dataset.view));
   });
 
-  // The sidebar status opens the Data sources panel at the bottom of Overview.
+  // The data-status button in the tab bar opens the Data sources panel at the bottom of Overview.
   $('sidebar-status').addEventListener('click', () => {
     switchView('cockpit');
     const panel = document.querySelector('.source-health-panel');

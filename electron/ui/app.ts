@@ -26,7 +26,6 @@ import { initPro, renderPro } from './features/pro/view';
 import { initBackendStatus } from './data/backend';
 import { loadGoldLive, onGoldLive } from './features/gold/live';
 import { initRetryButtons } from './components/states';
-import { initSidebar } from './shell/sidebar';
 import { initHomeStrip, renderHomeStrip } from './features/overview/home-strip';
 import { initCommandBar } from './shell/command-bar';
 import { initTableAlign } from './components/table-align';
@@ -91,7 +90,6 @@ initEventDay();
 renderNextEventCard();
 initHomeStrip();
 initRetryButtons();
-initSidebar();
 // The live gold bias (v2) comes from a feed: re-render its consumers once it lands.
 onGoldLive(() => { renderHomeStrip(); renderCockpit(); if (state.view === 'exogenous') renderExogenous(); runAlertCheck(); });
 void loadGoldLive();

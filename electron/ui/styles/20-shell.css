@@ -1,23 +1,11 @@
 /* --------------------------------------------------------------------------
-   APP SHELL: sidebar, top bar, page header, command bar
+   APP SHELL: top bar, view tab bar, page header, command bar
    -------------------------------------------------------------------------- */
-.app-shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns var(--dur-med) var(--ease); }
-.app-main { min-width: 0; display: flex; flex-direction: column; }
-/* `main` has auto side margins, which would size it to its content inside a flex column. */
-.app-main > main { width: 100%; }
+.app-shell { min-height: 100vh; }
 html { scroll-padding-top: var(--topbar-h); } /* keeps scrollIntoView targets clear of the sticky top bar */
 
 /* Sidebar */
-.sidebar {
-  position: sticky; top: 0; align-self: start; z-index: 1100;
-  display: flex; flex-direction: column; height: 100vh;
-  background: var(--bg-surface); border-right: 1px solid var(--border);
-  -webkit-app-region: drag;
-}
-.sidebar button { -webkit-app-region: no-drag; }
 /* macOS traffic lights sit in the hidden-inset title bar; keep the brand clear of them. */
-.side-drag { display: none; height: var(--topbar-h); flex: none; }
-.desktop-app .side-drag { display: block; }
 .side-brand { display: flex; align-items: center; gap: var(--sp-2); flex: none; padding: var(--sp-3) var(--sp-3); }
 .brand-glyph { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--radius-sm); background: var(--mt-navy); border: 1px solid var(--accent-cyan-border); }
 .brand-glyph .brand-logo { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
@@ -37,7 +25,7 @@ html { scroll-padding-top: var(--topbar-h); } /* keeps scrollIntoView targets cl
 .nav-item + .nav-item { margin-top: 1px; }
 .nav-item svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* View shortcuts still work (listed in the shortcuts dialog and the command bar); the sidebar does not show them. */
+/* View shortcuts still work (listed in the shortcuts dialog and the command bar); the tab bar does not show them. */
 .nav-item kbd { display: none; }
 .nav-item:hover { background: var(--overlay-2); color: var(--text-highlight); }
 .nav-item.active, .nav-item[aria-current="page"] { background: var(--bg-card-hover); color: var(--text-highlight); font-weight: 600; }
@@ -62,14 +50,6 @@ html { scroll-padding-top: var(--topbar-h); } /* keeps scrollIntoView targets cl
 .side-status .backend-line[data-state="down"]::before { background: var(--bearish); }
 .side-status .update-val { display: block; font: 500 var(--fs-meta) var(--font-mono); color: var(--text-secondary); }
 
-/* Collapsed sidebar (shell/sidebar.ts toggles body.sidebar-collapsed) */
-body.sidebar-collapsed .app-shell { grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr); }
-body.sidebar-collapsed .nav-label, body.sidebar-collapsed .nav-group-label,
-body.sidebar-collapsed .brand-text, body.sidebar-collapsed .side-status > :not(:first-child) { display: none; }
-body.sidebar-collapsed .nav-item { justify-content: center; padding: 0; }
-body.sidebar-collapsed .side-brand, body.sidebar-collapsed .side-nav { padding-left: var(--sp-2); padding-right: var(--sp-2); justify-content: center; }
-body.sidebar-collapsed .nav-group + .nav-group { margin-top: var(--sp-2); border-top: 1px solid var(--border-subtle); padding-top: var(--sp-2); }
-body.sidebar-collapsed .side-status { justify-content: center; }
 
 /* Top bar */
 .topbar {
@@ -79,9 +59,6 @@ body.sidebar-collapsed .side-status { justify-content: center; }
   -webkit-app-region: drag;
 }
 .topbar button, .topbar a { -webkit-app-region: no-drag; }
-#side-collapse { margin-right: var(--sp-1); }
-.breadcrumb { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--text-muted); font-size: var(--fs-body); white-space: nowrap; }
-.breadcrumb [aria-current="page"] { color: var(--text-highlight); font-weight: 600; }
 .topbar-spacer { flex: 1; }
 .world-clocks { display: flex; align-items: center; gap: var(--sp-3); margin-right: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text-muted); }
 .clock-item { display: flex; align-items: center; gap: var(--sp-1); }
@@ -134,14 +111,6 @@ main { max-width: 1720px; margin: 0 auto; padding: var(--sp-4) var(--sp-5) var(-
 .cmdk-empty { padding: var(--sp-4) var(--card-pad); color: var(--text-muted); font-size: var(--fs-body); text-align: center; }
 
 @media (max-width: 900px) {
-  .app-shell { grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr); }
-  .side-brand { justify-content: center; padding: var(--sp-3) 0; }
-  .side-brand .brand-text, .nav-group-label, .nav-label, .status-text { display: none; }
-  .side-nav { padding: var(--sp-2) var(--sp-2) var(--sp-3); }
-  .nav-group + .nav-group { margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
-  .nav-item { justify-content: center; padding: 0; }
-  .side-status { width: 32px; margin: 0 var(--sp-2) var(--sp-2); padding: var(--sp-2) 0; justify-content: center; }
-  .status-dot { margin-top: 0; }
   .world-clocks .clock-item:not(:first-child) { display: none; }
   main { padding: var(--sp-4) var(--sp-3) var(--sp-5); }
 }

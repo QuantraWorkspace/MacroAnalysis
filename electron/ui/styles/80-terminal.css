@@ -1,0 +1,151 @@
+/* ==========================================================================
+   TERMINAL LAYOUT (final layer)
+   A dense research terminal: neutral graphite surfaces, a top bar plus a view tab bar instead of a
+   sidebar, compact cards, blue table headers, centred KPI tiles. Loaded last, so it settles the look.
+   ========================================================================== */
+
+:root:not([data-theme="light"]) {
+  --bg: #1b1c1f; --bg-surface: #222327; --bg-card: #232428; --bg-card-hover: #2a2b30; --bg-inset: #1e1f22;
+  --border: #34363b; --border-subtle: #2b2d31; --border-hover: #474a50;
+  --text-main: #e4e5e7; --text-highlight: #ffffff; --text-secondary: #b6b8bc; --text-muted: #8d9095; --text-faint: #6c6f75;
+  --accent: #4a96df; --accent-cyan: #4a96df; --accent-blue: #3a7fc4; --accent-cyan-border: rgba(74,150,223,.45);
+  --accent-tint-1: rgba(74,150,223,.07); --accent-tint-2: rgba(74,150,223,.14);
+  --bullish: #8fd65a; --bullish-bg: rgba(143,214,90,.1); --bullish-border: rgba(143,214,90,.3);
+  --bearish: #ff6b57; --bearish-bg: rgba(255,107,87,.1); --bearish-border: rgba(255,107,87,.3);
+  --neutral: #b6b8bc; --warn-dot: #f0a23c;
+  --mt-head: #1d3550; --mt-head-text: #e4e5e7; --mt-stripe: rgba(255,255,255,.018);
+  --radius-card: 3px; --radius-control: 3px; --radius-sm: 3px; --radius-md: 3px; --radius-lg: 4px; --radius-xl: 4px; --radius-tag: 2px;
+  --card-pad: 12px; --card-gap: 8px; --section-gap: 12px; --cell-pad-y: 6px; --cell-pad-x: 10px; --row-h: 32px;
+  --control-h: 28px; --topbar-h: 44px; --tabbar-h: 40px;
+  --shadow-card: none;
+}
+[data-theme="light"] {
+  --mt-head: #dce7f3; --mt-head-text: #1c2a3a; --mt-stripe: rgba(0,0,0,.02); --border: #d6dae0; --border-subtle: #e7eaee; --border-hover: #b9bec6;
+  --bullish: #3f8f1f; --bearish: #d4412e; --neutral: #5d6168;
+  --radius-card: 3px; --radius-control: 3px; --radius-tag: 2px;
+  --card-pad: 12px; --card-gap: 8px; --section-gap: 12px; --control-h: 28px; --topbar-h: 44px; --tabbar-h: 40px;
+  --shadow-card: none;
+}
+
+html { scroll-padding-top: calc(var(--topbar-h) + var(--tabbar-h)); }
+body { font-size: 13px; }
+
+/* ---- Shell: top bar, then the view tab bar ---- */
+.app-shell { display: block; min-height: 100vh; }
+.topbar {
+  position: sticky; top: 0; z-index: 1100; height: var(--topbar-h); padding: 0 16px; gap: 8px;
+  background: var(--bg-surface); border-bottom: 1px solid var(--border); backdrop-filter: none;
+}
+/* macOS draws the window buttons inside the top bar. */
+.desktop-app .topbar { padding-left: 84px; }
+.topbar .side-brand { padding: 0; gap: 8px; }
+.topbar .brand-glyph { width: 22px; height: 22px; border: 0; border-radius: 5px; }
+.topbar .brand-title { color: var(--text-highlight); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+.side-nav {
+  position: sticky; top: var(--topbar-h); z-index: 1090; display: flex; align-items: center; gap: 2px;
+  height: var(--tabbar-h); padding: 0 12px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  background: var(--bg-surface); border-bottom: 1px solid var(--border);
+}
+.side-nav::-webkit-scrollbar { display: none; }
+.side-nav .nav-group { display: flex; align-items: center; gap: 2px; flex: none; }
+.side-nav .nav-group + .nav-group { margin: 0 0 0 6px; padding: 0 0 0 8px; border: 0; border-left: 1px solid var(--border); }
+.side-nav .nav-group-label { display: none; }
+.side-nav .nav-item { flex: none; width: auto; height: 30px; margin: 0; padding: 0 10px; gap: 7px; border-radius: 3px; color: var(--text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.side-nav .nav-item svg { width: 15px; height: 15px; }
+.side-nav .nav-item:hover { background: var(--bg-card-hover); color: var(--text-highlight); }
+.side-nav .nav-item.active, .side-nav .nav-item[aria-current="page"] { background: transparent; color: var(--accent-cyan); font-weight: 500; }
+.side-nav .nav-item.active svg, .side-nav .nav-item[aria-current="page"] svg { color: var(--accent-cyan); }
+.side-nav .nav-item.active::before, .side-nav .nav-item[aria-current="page"]::before { display: none; }
+
+/* Data freshness sits next to the brand as one line. */
+.topbar .side-status { display: flex; align-items: center; gap: 7px; flex: none; width: auto; height: 30px; margin: 0 0 0 18px; padding: 0 10px; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: transparent; }
+.topbar .side-status .status-dot { margin: 0; }
+.topbar .side-status b { color: var(--text-muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.topbar .side-status small { display: none; }
+.topbar .side-status:hover b { color: var(--text-main); }
+
+/* Top bar tools: a search field, then quiet icon buttons. */
+#cmdk-open { width: 260px; height: 30px; padding: 0 10px; gap: 8px; justify-content: space-between; border: 1px solid var(--border); border-radius: 3px; background: var(--bg-inset); color: var(--text-muted); font-size: 12px; font-weight: 400; }
+#cmdk-open:hover { border-color: var(--border-hover); color: var(--text-main); }
+#refresh { height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 3px; background: transparent; color: var(--text-secondary); font-size: 12px; font-weight: 500; }
+#refresh:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--border-hover); color: var(--text-highlight); }
+.topbar .btn-icon { width: 30px; height: 30px; border-radius: 3px; }
+.world-clocks { gap: 14px; margin-right: 6px; font-size: 12px; }
+
+/* ---- Page ---- */
+main { max-width: none; margin: 0; padding: 12px 16px 32px; }
+.section-top-bar { margin-bottom: 10px; align-items: flex-end; }
+.page-title { font-size: 17px; font-weight: 600; letter-spacing: 0; }
+.page-intro p, .page-subtitle { margin-top: 2px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+
+/* Section tabs: plain text with an underline, like a second-level tab bar. */
+.view-tabs, [data-tablist], .tab-bar { gap: 0; margin-bottom: 10px; padding: 0; border-bottom: 1px solid var(--border); background: transparent; }
+.view-tab, [data-tablist] button, .tab-bar button {
+  min-height: 34px; margin: 0 0 -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 500;
+}
+.view-tab:hover, [data-tablist] button:hover, .tab-bar button:hover { background: transparent; color: var(--text-highlight); }
+.view-tab.active, .view-tab[aria-selected="true"], [data-tablist] button[aria-selected="true"], .tab-bar button[aria-selected="true"] {
+  background: transparent; color: var(--accent-cyan); border-bottom-color: var(--accent-cyan); box-shadow: none;
+}
+
+/* ---- Cards ---- */
+.panel, .card, .kpi-card, .home-tile, .detail-panel, .playbook-section, .ta-chart-panel, .ta-insights-panel, .hero-gold {
+  border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-card); box-shadow: none;
+}
+.panel-header { min-height: 0; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
+.panel-title, .panel-header h3, .ta-panel-heading h3 { font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.panel-subtitle { margin-top: 2px; font-size: 12px; }
+
+/* Buttons, chips and inputs share one square-cornered vocabulary. */
+.btn-secondary, .btn, .btn-primary, .btn-ghost, .filter-btn, .scorecard-filter-btn, .regime-switch-btn,
+#cal-period-filters, #cal-period-filters .filter-btn { border-radius: 3px; }
+.badge, .badge-pill, .kpi-pill, .tag, .pill, .playbook-bias, .regime-badge, .status-badge, .impact-badge { border-radius: 2px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { border-radius: 3px; }
+
+/* ---- Overview: gold call plus centred KPI tiles ---- */
+.hero-status, .hero-kpis { gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.hero-status .home-tile, .hero-kpis .home-tile { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-card); }
+.home-tile { align-items: center; gap: 4px; padding: 10px 12px; text-align: center; }
+.home-tile-label { color: var(--text-main); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.home-tile-value, .kpi-hero-value { font-size: 20px; font-weight: 500; }
+.home-tile-meta { font-size: 12px; }
+.kpi-hero-row, .home-tile-row { flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.kpi-hero-row svg, .home-tile-row svg { width: 110px; max-width: 100%; height: 28px; }
+.hero-gold { padding: 14px 16px; }
+.hero-gold-call { margin: 6px 0 4px; font-size: 30px; letter-spacing: -.02em; }
+.hero-gold-stats { margin-top: 10px; padding-top: 10px; }
+
+/* Calendar summary: same centred tiles as Overview. */
+.calendar-summary { gap: 6px; margin-bottom: 10px; }
+.calendar-summary article { align-items: center; gap: 4px; padding: 10px 12px; border-radius: var(--radius-card); text-align: center; }
+.calendar-summary .calendar-stat-label { color: var(--text-main); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.calendar-summary strong, .calendar-summary .calendar-stat-next strong { font-size: 20px; font-weight: 500; letter-spacing: 0; }
+.calendar-summary small { font-size: 12px; }
+.ed-open { border-radius: 2px; }
+
+/* ---- Tables: blue header band, compact striped rows ---- */
+body .view-section table thead th, body .view-section table th,
+.fx-table th, .accuracy-table th, .indicators-table th, .ed-table th, .scorecard-table th, .cal-table th {
+  padding: 7px var(--cell-pad-x); background: var(--mt-head); color: var(--mt-head-text);
+  font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; border-bottom: 0;
+}
+body .view-section table td { padding: var(--cell-pad-y) var(--cell-pad-x); font-size: 13px; border-bottom: 1px solid var(--border-subtle); }
+body .view-section table tbody tr:nth-child(even) td { background: var(--mt-stripe); }
+body .view-section table tbody tr:hover td { background: var(--accent-tint-1); }
+body .view-section .indicators-table .scorecard-group-row td, .scorecard-group-row td { padding-top: 12px; padding-bottom: 6px; background: transparent; color: var(--text-muted); font-size: 12px; }
+
+/* ---- Narrow windows ---- */
+@media (max-width: 1100px) {
+  #cmdk-open { width: 30px; padding: 0; justify-content: center; }
+  #cmdk-open .command-label, #cmdk-open kbd, .world-clocks { display: none; }
+}
+@media (max-width: 760px) {
+  main { padding: 10px 10px 24px; }
+  #refresh span { display: none; }
+  .topbar .side-status b { display: none; }
+}
+
+/* Warning dots stay amber; everything else in the status line is grey. */
+.side-status[data-state="warning"] .status-dot, .data-source-strip[data-state="warning"]::before { background: var(--warn-dot); }
