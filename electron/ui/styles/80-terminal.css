@@ -51,7 +51,7 @@ body { font-size: 13px; }
 .side-nav .nav-group { display: flex; align-items: center; gap: 2px; flex: none; }
 .side-nav .nav-group + .nav-group { margin: 0 0 0 6px; padding: 0 0 0 8px; border: 0; border-left: 1px solid var(--border); }
 .side-nav .nav-group-label { display: none; }
-.side-nav .nav-item { flex: none; width: auto; height: 30px; margin: 0; padding: 0 10px; gap: 7px; border-radius: 3px; color: var(--text-secondary); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.side-nav .nav-item { flex: none; width: auto; height: 30px; margin: 0; padding: 0 8px; gap: 6px; border-radius: 3px; color: var(--text-secondary); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .side-nav .nav-item svg { width: 15px; height: 15px; }
 .side-nav .nav-item:hover { background: var(--bg-card-hover); color: var(--text-highlight); }
 .side-nav .nav-item.active, .side-nav .nav-item[aria-current="page"] { background: transparent; color: var(--accent-cyan); font-weight: 500; }
@@ -149,3 +149,8 @@ body .view-section .indicators-table .scorecard-group-row td, .scorecard-group-r
 
 /* Warning dots stay amber; everything else in the status line is grey. */
 .side-status[data-state="warning"] .status-dot, .data-source-strip[data-state="warning"]::before { background: var(--warn-dot); }
+
+/* Calendar gold call: the lean of the estimate under the badge. */
+.gold-lean { display: block; margin-top: 2px; color: var(--text-muted); font-size: 11px; font-weight: 400; }
+.text-up { color: var(--bullish); }
+.text-down { color: var(--bearish); }

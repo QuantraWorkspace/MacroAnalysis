@@ -82,11 +82,15 @@ function updateResearchCell(eventId: string, researchData: any, highlight: boole
       const isBearish = /bearish|down/i.test(goldDir);
       const goldClass = isBullish ? 'bullish' : isBearish ? 'bearish' : 'neutral';
       const iconName = isBullish ? 'trending-up' : isBearish ? 'trending-down' : 'minus';
+      // Rule-based calls follow the surprise: say what gold does either way, and which way the estimate leans.
+      const conditional = r.goldIfAbove && r.goldIfBelow ? `Above consensus: ${r.goldIfAbove} · below: ${r.goldIfBelow}` : '';
+      const lean = r.goldBasis === 'rule' && r.goldLean
+        ? `<small class="gold-lean">${r.goldLean === 'in line' ? 'Estimate in line with consensus' : `Estimate ${escape(r.goldLean)} consensus`}</small>` : '';
       goldCell.innerHTML = `
-        <span class="gold-badge ${goldClass}">
+        <span class="gold-badge ${goldClass}" title="${escape(conditional || 'The model\'s own call')}">
           <i data-lucide="${iconName}" style="width: 12px; height: 12px;"></i>
           <span>${escape(goldDir)}</span>
-        </span>
+        </span>${lean}
       `;
       if (typeof lucide !== 'undefined') {
         try { lucide.createIcons({ root: goldCell }); } catch(e) {}
@@ -97,8 +101,11 @@ function updateResearchCell(eventId: string, researchData: any, highlight: boole
   }
 
   if (predCell && r.groundingStatus !== 'grounded') {
-    const why = r.searchUnavailable === 'quota' ? ' · no search quota' : r.searchUnavailable ? ' · search unavailable' : '';
-    predCell.insertAdjacentHTML('beforeend', `<small style="display:block;color:var(--text-muted)" title="${escape(r.evidenceWarning || '')}">Unverified analysis${why}</small>`);
+    const inputs = Array.isArray(r.leadingInputs) ? r.leadingInputs.length : 0;
+    const why = inputs ? ` · ${inputs} FRED input${inputs === 1 ? '' : 's'}`
+      : r.searchUnavailable === 'quota' ? ' · no search quota' : r.searchUnavailable ? ' · search unavailable' : '';
+    const title = inputs ? `Built on FRED leading indicators: ${r.leadingInputs.join(', ')}. ${r.evidenceWarning || ''}` : r.evidenceWarning || '';
+    predCell.insertAdjacentHTML('beforeend', `<small style="display:block;color:var(--text-muted)" title="${escape(title)}">Unverified analysis${why}</small>`);
   }
 
   // 3. Update Action button column

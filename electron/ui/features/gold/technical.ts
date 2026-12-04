@@ -7,6 +7,7 @@ import { renderExogenous } from './relative-value';
 import { renderDailyBriefing } from '../overview/briefing';
 import { TIMEOUTS_MS } from '../../core/config';
 import { apiPostJson, apiStatus } from '../../data/api';
+import { checkSummary, claimMark, claimsHtml } from '../../components/claims';
 
 function initTechnicalAnalysis() {
   let candles = [];
@@ -220,7 +221,8 @@ function initTechnicalAnalysis() {
       draw();
       $('ta-status').textContent = `${analysis.bias.toUpperCase()} · ${analysis.timeframe} · ${analysis.zones.length} POI zones`;
       const contextHtml = `<p class="ta-muted">Calculated structure: ${escape(analysis.structure.bias)} · ATR(14): ${number(analysis.structure.atr14)} · ${analysis.structure.gapCount} candle gaps</p><p class="ta-muted">${analysis.higherTimeframes.map(context => context.unavailable ? `${escape(context.timeframe)}: unavailable — ${escape(context.unavailable)}` : `${escape(context.timeframe)}: ${escape(context.bias)} (through ${escape(context.asOf)})`).join('<br>')}</p>`;
-      $('ta-analysis').innerHTML = `<p>${escape(analysis.summary)}</p>${contextHtml}<div class="ta-zones">${analysis.zones.map((z,i) => `<article class="ta-zone"><h3>${i+1}. ${escape(z.label)}</h3><p>${escape(z.type.replace(/_/g,' '))} · ${number(z.low)}–${number(z.high)}<br>${escape(z.invalidationRule)} · Confidence: ${escape(z.confidence)}</p><p>${escape(z.reason)}</p><p class="ta-muted">Created: ${escape(z.createdAt)}<br>Confirmed: ${escape(z.confirmedAt)} · Later touches: ${z.touches}<br>Source candles: ${z.sourceCandles.map(escape).join(', ')}</p></article>`).join('')}</div><p class="ta-muted">Analysis uses candles through ${escape(analysis.asOf)}. Drag the chart to explore candles; use zoom controls to adjust the view. Confidence describes the strength of the setup, not a measured win rate.</p>`;
+      const tc = analysis.check;
+      $('ta-analysis').innerHTML = `<p class="ta-muted">Bias: ${escape(analysis.bias)} ${claimMark('estimate', tc?.bias?.why || 'A call about the future, not a checked fact.')} · ${checkSummary(tc?.summary)}</p>${claimsHtml(tc?.summary, analysis.summary, { source: 'figures: candles' })}${contextHtml}<div class="ta-zones">${analysis.zones.map((z,i) => `<article class="ta-zone"><h3>${i+1}. ${escape(z.label)}</h3><p>${escape(z.type.replace(/_/g,' '))} · ${number(z.low)}–${number(z.high)}<br>${escape(z.invalidationRule)} · Confidence: ${escape(z.confidence)}</p>${claimsHtml(tc?.zones?.[z.id], z.reason, { source: 'figures: candles' })}<p class="ta-muted">Created: ${escape(z.createdAt)}<br>Confirmed: ${escape(z.confirmedAt)} · Later touches: ${z.touches}<br>Source candles: ${z.sourceCandles.map(escape).join(', ')}</p></article>`).join('')}</div><p class="ta-muted">Analysis uses candles through ${escape(analysis.asOf)}. Drag the chart to explore candles; use zoom controls to adjust the view. Confidence describes the strength of the setup, not a measured win rate.</p>`;
     } catch (err) {
       if (revision === currentRevision) $('ta-status').textContent = err.message;
     } finally {

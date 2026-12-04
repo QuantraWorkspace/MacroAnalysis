@@ -6,9 +6,10 @@ import re
 MONTHS = {m: i for i, m in enumerate(cal.month_name) if m}
 
 
-def parse_fomc(html):
-    """Decision (second) day of each scheduled FOMC meeting, by year section."""
-    out = []
+def parse_fomc_meetings(html):
+    """Each scheduled FOMC meeting by its decision (second) day, by year section. sep: the meeting publishes a
+    Summary of Economic Projections, which the Fed calendar marks with an asterisk after the dates."""
+    out = {}
     sections = re.split(r'(\d{4}) FOMC Meetings', html)
     for i in range(1, len(sections) - 1, 2):
         year = int(sections[i])
@@ -26,10 +27,16 @@ def parse_fomc(html):
             if not spans_months and '-' in days and int(last[0]) > day:   # meeting spans a month end, e.g. "30-1"
                 month_no = month_no % 12 + 1
             try:
-                out.append(date(year, month_no, day).isoformat())
+                key = date(year, month_no, day).isoformat()
             except ValueError:
                 continue
-    return sorted(set(out))
+            out[key] = out.get(key, False) or '*' in days
+    return [{'date': d, 'sep': out[d]} for d in sorted(out)]
+
+
+def parse_fomc(html):
+    """Decision (second) day of each scheduled FOMC meeting, by year section."""
+    return [m['date'] for m in parse_fomc_meetings(html)]
 
 
 def parse_number(text):

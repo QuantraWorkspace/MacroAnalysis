@@ -57,7 +57,11 @@ def build(context, today=None, generate=None, force=False, cache_dir=None):
     cache = (cache_dir or BRIEF_DIR) / f'{today}.json'
     if cache.exists() and not force:
         try:
-            return json.loads(cache.read_text())
+            cached = json.loads(cache.read_text())
+            if 'check' not in cached:
+                from claim_check import check_text
+                cached['check'] = check_text(cached.get('text') or '\n'.join(cached.get('lines', [])), cached.get('facts', {}), "the app's macro, calendar, surprise and news data")
+            return cached
         except ValueError:
             pass
     facts = gather(context)
@@ -75,6 +79,8 @@ def build(context, today=None, generate=None, force=False, cache_dir=None):
             brief['note'] = 'Rule-based brief: add GEMINI_API_KEY to .env for an AI summary.'
     except ValueError as e:
         brief['note'] = f'Rule-based brief: AI summary failed ({e}).'
+    from claim_check import check_text
+    brief['check'] = check_text(brief.get('text') or '\n'.join(rules), facts, "the app's macro, calendar, surprise and news data")
     from live_data import atomic_json
     cache.parent.mkdir(parents=True, exist_ok=True)
     atomic_json(cache, brief)

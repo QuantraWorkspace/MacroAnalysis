@@ -224,6 +224,13 @@ def generate(data, today=None):
             baseline=base+job['baseline']/1000,baseline_mae=job['baseline_mae']/1000,
             baseline_count=job['baseline_count'],reason='Derived from the Intelligent Engine monthly payroll-change estimate plus the latest observed payroll level.',
             risk='Assumes the current payroll level is not revised.',derived=True))
+    # Estimates are predictions (checked only after release); the reasons and outlook are checked against the observed data.
+    from claim_check import check_text, estimate
+    source='the observed indicator data'
+    for p in result['predictions']:
+        observed=[ctx, p.get('last_value'), p.get('baseline'), p.get('baseline_mae')]
+        p['check']=dict(estimate=estimate(str(p['estimate'])), reason=check_text(p.get('reason',''),observed,source), risk=check_text(p.get('risk',''),observed,source))
+    result['check']=dict(outlook=check_text(result.get('outlook',''),ctx,source))
     result.update(generatedAt=stamp(),model='Intelligent Engine',dataFingerprint=fingerprint(data),
                   kind='Intelligent Engine estimates',rangeLabel='Uncalibrated scenario range')
     run_id=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'-'+secrets.token_hex(3)

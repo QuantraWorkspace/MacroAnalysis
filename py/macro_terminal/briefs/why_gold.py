@@ -62,7 +62,12 @@ def build(generate=None, now=None, out_dir=None):
     path = (out_dir or WHY_GOLD_DIR) / f'{day}.json'
     if path.exists():
         try:
-            return json.loads(path.read_text())
+            cached = json.loads(path.read_text())
+            if 'check' not in cached:
+                from claim_check import check_text
+                cached['check'] = check_text(cached.get('text', ''), dict(movePct=decomp.get('goldMove'), decomposition=decomp, inputs=cached.get('citations', [])),
+                                             'the gold driver model, releases or headlines', cites=[c['n'] for c in cached.get('citations', [])])
+            return cached
         except ValueError:
             pass
     try:
@@ -89,6 +94,9 @@ def build(generate=None, now=None, out_dir=None):
             out.update(text=clean_signs(text.strip()), mode='ai')
     except ValueError as error:
         out['note'] += f' AI failed ({error}); rule-based text shown.'
+    from claim_check import check_text
+    out['check'] = check_text(out['text'], dict(movePct=decomp.get('goldMove'), decomposition=decomp, inputs=cites),
+                              'the gold driver model, releases or headlines', cites=[c['n'] for c in cites])
     atomic_json(path, out)
     return out
 

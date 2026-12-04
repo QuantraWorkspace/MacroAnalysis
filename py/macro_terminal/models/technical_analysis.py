@@ -95,6 +95,11 @@ Do not give position sizing or guarantee outcomes.'''
         raise ValueError('Technical analysis service unavailable. Check your API configuration or try again.') from None
     saved = {**result, 'symbol': data['symbol'], 'timeframe': data['timeframe'],
             'asOf': data['candles'][-1]['time'], 'analyzedAt': datetime.now(timezone.utc).isoformat(), 'candleCount': len(data['candles']), 'structure': data['structure'], 'higherTimeframes': data['higherTimeframes']}
+    # The bias is a call about the future; the summary and each zone reason are checked against the candles and levels.
+    from claim_check import check_text, estimate
+    source = 'the candles or the calculated levels'
+    saved['check'] = dict(bias=estimate(saved['bias']), summary=check_text(saved['summary'], data, source),
+                          zones={z['id']: check_text(z['reason'], [data, z], source) for z in saved['zones']})
     from app_accuracy import freeze_technical
     saved['dataFingerprint'] = sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()
     saved['snapshotId'] = freeze_technical(saved, data)

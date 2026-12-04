@@ -93,8 +93,13 @@ def with_actuals(schedule, now):
 
 def record_calendar_actuals(events, now=None):
     from accuracy import LEDGER, report, record_actual
+    from gold_call import grade_gold
     if not LEDGER.exists():
         return
+    try:
+        grade_gold(now)
+    except Exception as error:  # grading must never break the calendar
+        warn(f'Gold grading skipped: {error}')
     tracked = {row['eventId']: row for row in report()['events']}
     for event in events:
         if event.get('actual') and event['id'] in tracked and tracked[event['id']].get('actual') is None:
@@ -800,6 +805,47 @@ def research_evidence(text, metadata, event, search_used=None, search_unavailabl
                 evidenceWarning=None if supported else ungrounded_warning(search_used, search_unavailable))
 
 
+# Forward-looking report sections: predictions, never checkable facts.
+ESTIMATE_SECTIONS = re.compile(r'exact prediction|gold direction|likely outcome|could mean for usd|could change the view|takeaway', re.I)
+ACTUAL_LINE = re.compile(r'(?:Official Actual Value|Actual Released Value|Actual Value)\W*:\s*(.+)', re.I)
+
+
+def check_report(result, event, context=None):
+    """Mark every paragraph of a research report: checked (a web source matched it through search grounding, or
+    every number in it is in the app's data), estimate (a forward-looking section) or unchecked. A post-release
+    'actual value' line is checked against the actual the calendar recorded."""
+    from claim_check import CHECKED, UNCHECKED, ESTIMATE, check_sentence, pool, summarise
+    from accuracy import numeric
+    numbers = pool(context or {}, {k: event.get(k) for k in ('actual', 'consensus', 'previous', 'forecast')},
+                   result.get('predictedValue'))
+    section, claims = '', []
+    for block in result.get('blocks', []):
+        if block.get('kind') == 'heading':
+            section = block.get('text', '')
+            block.update(status='label', why='')
+            continue
+        text = block.get('text', '')
+        actual = ACTUAL_LINE.search(text)
+        if actual:
+            said, recorded = numeric(actual.group(1)), numeric(event.get('actual') or '')
+            if not recorded:
+                block.update(status=UNCHECKED, why='The calendar has no recorded actual yet to check this against.')
+            elif said and said[1] == recorded[1] and abs(said[0] - recorded[0]) < 1e-9:
+                block.update(status=CHECKED, why=f"Matches the actual the calendar recorded ({event['actual']}).")
+            else:
+                block.update(status=UNCHECKED, why=f"Differs from the actual the calendar recorded ({event['actual']}).")
+        elif ESTIMATE_SECTIONS.search(section):
+            block.update(status=ESTIMATE, why='A prediction: it cannot be checked until the number is released. The accuracy tracker grades it afterwards.')
+        elif block.get('citations'):
+            block.update(status=CHECKED, why='Matched to the cited web source by Google Search grounding.')
+        else:
+            c = check_sentence(text, numbers, "the app's indicator data or this event's consensus and previous reading")
+            block.update(status=c['status'], why=c['why'])
+        claims.append({'text': text, 'status': block['status'], 'why': block['why']})
+    result['check'] = {k: v for k, v in summarise(claims).items() if k != 'claims'}
+    return result
+
+
 def ungrounded_warning(search_used, search_unavailable):
     if search_unavailable in SEARCH_UNAVAILABLE:
         return SEARCH_UNAVAILABLE[search_unavailable]
@@ -817,6 +863,10 @@ def safe_saved_report(saved):
                  'groundingStatus': 'unverified', 'evidenceVersion': 1,
                  'evidenceWarning': 'Legacy report: citations were not verified. Re-run research for source-grounded references.',
                  'blocks': [{**b, 'citations': []} for b in saved.get('blocks', [])]}
+    if 'check' not in saved:
+        # Written before claims were checked: the app's data at the time was not kept, so only web-matched
+        # paragraphs and forecasts can be marked; the rest is unchecked.
+        saved = check_report({**saved, 'blocks': [dict(b) for b in saved.get('blocks', [])]}, saved.get('event') or {})
     return saved
 
 
@@ -831,7 +881,8 @@ def saved_report(event_id):
     return safe_saved_report(saved)
 
 
-PROMPT_VERSION = 2  # 2 = blind to the consensus. Ledger rows from version 1 had the consensus in the prompt.
+# 2 = blind to the consensus (version 1 rows had it in the prompt). 3 = leading indicators fetched from FRED are in the input.
+PROMPT_VERSION = 3
 
 
 def blind_event(event):
@@ -849,6 +900,8 @@ def build_research_request(event, context, now):
     previous = event.get('previous', 'N/A')
     prompt = f'''You are an elite Wall Street institutional quantitative macro economist nowcasting the upcoming USD release: '{event_title}'.
 The previous reading is '{previous}'. The market consensus is not provided, and you must not look it up, estimate it, or cite analyst forecast surveys for this release: give your own independent estimate from primary data and leading indicators.
+
+INPUT DATA: the JSON input field localIndicators.leadingIndicators holds leading indicators downloaded from FRED for this release just now. Each series has its FRED ID, a label, and its latest readings as [date, value, change from the prior reading]. Build your estimate on these readings first and cite them by FRED ID. Readings flagged "available": false could not be downloaded. Never state a value for an indicator that is neither in this input nor in a search result you cite; if a component you need is missing, say so and show how you handled it.
 
 CRITICAL ACCURACY & QUANTITATIVE NOWCAST INSTRUCTION:
 Do NOT guess or estimate based on intuition. You must use a reproducible component calculation summary to calculate the point forecast mathematically based on official reporting weights and high-frequency leading indicators:
@@ -894,7 +947,7 @@ Show your step-by-step mathematical decomposition and arithmetic calculation:
 If verified inputs are insufficient, output 'Insufficient evidence' under this heading. Otherwise state ONLY your single numerical forecast point value with its unit resulting from the calculation above (e.g. "208K", "52.4", "0.3%", "2.1M", "-3.5%"). If the event is non-numeric, state a concise qualitative bias in 1-2 words (such as "Hawkish Bias", "Dovish Bias", or "Neutral"). Output ONLY this value on a single line under this heading.
 
 ## Gold direction (XAU/USD)
-State your predicted directional impact on Gold (XAU/USD) as either "Bullish (Up)", "Bearish (Down)", or "Neutral (Sideways)". In 1-2 sentences explain the transmission mechanism through US real yields and the US dollar.
+State your predicted directional impact on Gold (XAU/USD) as either "Bullish (Up)", "Bearish (Down)", or "Neutral (Sideways)". In 1-2 sentences explain the transmission through US real yields and the US dollar, for a print stronger than expected and for one weaker than expected.
 
 ## Likely outcome vs the previous reading
 Compare your calculated estimate against the previous reading and explain what drives the change.
@@ -920,21 +973,23 @@ GEMINI_ERRORS = {400: 'Intelligent Engine rejected the request. Please check you
                  503: 'Intelligent Engine is busy. Please try again shortly.'}
 
 
-def generate_report(prompt, contents, settings, timeout):
+def generate_report(prompt, contents, settings, timeout, search=True, generation=None):
     """Ask Gemini for a report: with Google Search on every key first, then without search.
 
     Returns (raw response, model, search_used, search_unavailable). search_unavailable says why search was not
     used ('quota', 'rejected', 'unreachable') so the report can tell the reader instead of failing silently.
+    search=False skips Google Search (closed-book answers over the documents in contents); generation adds to
+    generationConfig, for example a JSON response schema.
     """
     models = [settings.get('model') or RESEARCH_MODELS[0]]
     models += [m for m in RESEARCH_MODELS if m not in models]
     keys = settings.get('keys') or [settings.get('key')]
     base = {'systemInstruction': {'parts': [{'text': prompt}]}, 'contents': contents,
-            'generationConfig': {'maxOutputTokens': 8000}}
+            'generationConfig': {'maxOutputTokens': 8000, **(generation or {})}}
     search_unavailable = None
     last_err = None
     for model in models:
-        for with_search in (True, False):
+        for with_search in ((True, False) if search else (False,)):
             payload = {**base, 'tools': [{'google_search': {}}]} if with_search else base
             for key in keys:
                 req = Request(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
@@ -982,11 +1037,23 @@ def call_research(event, context, settings, now):
     if not blocks:
         raise ValueError('Intelligent Engine did not return an analysis. No researched prediction was saved. Try again.')
     pred_val = extract_exact_prediction(text, blocks)
-    gold_dir = extract_gold_direction(text, blocks)
     return {**evidence, 'searchQueries': queries,
             'searchSuggestionsHtml': metadata.get('searchEntryPoint', {}).get('renderedContent', ''),
-            'model': used_model, 'predictedValue': pred_val, 'goldDirection': gold_dir,
+            'model': used_model, 'predictedValue': pred_val,
+            **gold_fields(event, pred_val, extract_gold_direction(text, blocks)),
             'searchUsed': search_used, 'searchUnavailable': search_unavailable, 'promptVersion': PROMPT_VERSION}
+
+
+def gold_fields(event, predicted, model_direction):
+    """The gold call shown and frozen for an estimate. Where the release type has a rule, the call is the rule
+    applied to the estimate against the consensus (the model never sees the consensus); otherwise the model's call."""
+    from gold_call import call
+    ruled = call(event.get('title'), predicted, event.get('consensus'))
+    conditional = {'goldIfAbove': ruled['ifAbove'], 'goldIfBelow': ruled['ifBelow']} if ruled else {}
+    if ruled and ruled['direction']:
+        return {'goldDirection': ruled['direction'], 'goldBasis': 'rule', 'goldLean': ruled['lean'],
+                'modelGoldDirection': model_direction, **conditional}
+    return {'goldDirection': model_direction, 'goldBasis': 'model' if model_direction else None, **conditional}
 
 
 def call_post_release_research(event, prior_saved, context, settings, now):
@@ -1099,9 +1166,12 @@ def research(event_id, data_path):
         if not settings['key']:
             raise ValueError('Set GEMINI_API_KEY in the project .env to research events.')
         context = observed_context(data_path, now)
+        if not is_past:
+            from leading_indicators import for_event
+            context['leadingIndicators'] = for_event(event, now)
 
         if is_past:
-            result = call_post_release_research(event, saved, context, settings, now)
+            result = check_report(call_post_release_research(event, saved, context, settings, now), event, context)
             result.update(eventId=event_id, event=event, eventSignature=event_signature(event),
                           generatedAt=stamp(), researchStartedAt=now.isoformat(), calendarFetchedAt=schedule['fetchedAt'],
                           dataFingerprint=context.get('fingerprint'), kind='Intelligent Engine post-release error analysis',
@@ -1121,7 +1191,8 @@ def research(event_id, data_path):
                 pass
             return result
         else:
-            result = call_research(event, context, settings, now)
+            result = check_report(call_research(event, context, settings, now), event, context)
+            result['leadingInputs'] = context['leadingIndicators'].get('used', [])
             result.update(eventId=event_id, event=event, eventSignature=event_signature(event),
                           generatedAt=stamp(), researchStartedAt=now.isoformat(), calendarFetchedAt=schedule['fetchedAt'],
                           dataFingerprint=context.get('fingerprint'), kind='Intelligent Engine web-researched estimate',

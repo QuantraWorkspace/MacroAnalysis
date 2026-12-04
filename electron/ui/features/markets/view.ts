@@ -3,6 +3,7 @@
 import { $, setHtml } from '../../core/dom';
 import { runFeed } from '../../data/feed';
 import { errorState } from '../../components/states';
+import { checkSummary, claimsHtml, singleMark } from '../../components/claims';
 import { escape, formatTimestamp, number, signed } from '../../core/format';
 import { liveGoldBias } from '../gold/live';
 import { computeMacroCalculations } from '../macro/calculations';
@@ -56,16 +57,15 @@ function newsHtml(d, note) {
     <ul class="news-list">${(d.items || []).map(i => `<li data-impact="${escape(i.impact)}"><span class="news-impact">${escape(i.impact)}</span>
       <a href="${escape(i.link)}" target="_blank" rel="noopener noreferrer">${escape(i.title)}</a>
       <small>${escape(i.source)} · ${escape(i.published ? formatTimestamp(i.published) : 'no date')} · ${(i.assets || []).map(escape).join(', ') || 'untagged'}</small>
-      ${i.aiImpact ? `<small class="fx-warn">AI: ${escape(i.aiImpact)}</small>` : ''}</li>`).join('')}</ul>
+      ${i.aiImpact ? `<small class="claim-opinion">AI view: ${escape(i.aiImpact)} ${singleMark(i.aiImpactCheck)}</small>` : ''}</li>`).join('')}</ul>
     <p class="mc-meta">Tags and impact use transparent keyword rules (scripts/config.py NEWS_*); they are not sentiment analysis.</p>`;
 }
 
 function briefHtml(d, note) {
   if (!d) return errorState(note || 'Morning brief unavailable.', '#mk-refresh');
-  const body = d.mode === 'ai' && d.text
-    ? `<div class="brief-text">${escape(d.text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/^\s*[*-]\s+/gm, '• ').replace(/\n/g, '<br>')}</div>`
-    : `<ul>${(d.lines || []).map(l => `<li>${escape(l)}</li>`).join('')}</ul>`;
-  return `${notice(note)}<p class="mc-meta">${escape(d.date)} · ${d.mode === 'ai' ? 'Gemini summary of the facts below' : 'Rule-based brief'}${d.note ? ` · ${escape(d.note)}` : ''} · cached for the day</p>${body}
+  const body = claimsHtml(d.check, d.mode === 'ai' && d.text ? d.text : (d.lines || []).join('\n'), { source: 'figures: app data' });
+  return `${notice(note)}<p class="mc-meta">${escape(d.date)} · ${d.mode === 'ai' ? 'Gemini summary of the facts below' : 'Rule-based brief'}${d.note ? ` · ${escape(d.note)}` : ''} · cached for the day</p>
+    <p class="mc-meta">${checkSummary(d.check)}</p>${body}
     <p class="fx-warn">${escape(d.disclaimer || '')}</p><button type="button" class="btn-secondary" data-brief-refresh>Rebuild today's brief</button>`;
 }
 

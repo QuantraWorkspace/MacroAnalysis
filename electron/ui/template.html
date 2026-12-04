@@ -71,6 +71,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h13l-3-3"/><path d="M21 17H8l3 3"/></svg>
             <span class="nav-label">FX &amp; central banks</span><kbd>8</kbd>
           </button>
+          <button class="nav-item" data-view="fed" id="tab-fed" title="Fed (=)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M4 10h16"/><path d="M12 3 4 8v2h16V8z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/></svg>
+            <span class="nav-label">Fed</span><kbd>=</kbd>
+          </button>
           <button class="nav-item" data-view="markets" id="tab-markets" title="Markets &amp; news (9)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M4 15l4-4 4 3 6-7"/></svg>
             <span class="nav-label">Markets &amp; news</span><kbd>9</kbd>
@@ -334,6 +338,25 @@
     <!-- ====================================================================
          VIEW 2: EXOGENOUS FX MATRIX
          ==================================================================== -->
+    <section id="view-fed" class="view-section" aria-label="Federal Reserve" data-tabs="brief:Fed brief,policy:Policy &amp; pricing,mandate:Dual mandate,projections:Projections,balance:Balance sheet,news:Statements &amp; speeches,gold:Gold on FOMC days">
+      <div class="section-top-bar">
+        <div class="page-intro">
+          <h2 class="page-title">Federal Reserve</h2>
+          <p class="page-subtitle">Policy rate, FOMC meetings, market pricing, the dual mandate, projections, balance sheet and communication. Free official data from FRED and federalreserve.gov.</p>
+        </div>
+        <div class="panel-actions"><span id="fed-status" class="mc-meta"></span><button type="button" class="btn-icon" id="fed-refresh" title="Refresh Fed data" aria-label="Refresh Fed data"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.2 8a7 7 0 0 1 11.5-3L20 8M4 16l3.3 3A7 7 0 0 0 18.8 16"/></svg></button></div>
+      </div>
+      <div id="fed-hero" class="hero-kpis fed-hero" aria-live="polite"></div>
+      <div data-tablist></div>
+      <section data-tab="brief" class="panel" aria-label="Fed brief"><div class="ta-panel-heading"><h3>Fed brief</h3><span>Read from federalreserve.gov and trusted news; every point quoted and checked</span></div><div id="fed-brief-content" class="fed-body" aria-live="polite"></div></section>
+      <section data-tab="policy" class="panel" aria-label="Policy rate and market pricing"><div class="ta-panel-heading"><h3>Policy rate &amp; market pricing</h3><span>Target range, effective rate, rules and meetings</span></div><div id="fed-policy-content" class="fed-body"></div></section>
+      <section data-tab="mandate" class="panel" aria-label="Dual mandate"><div class="ta-panel-heading"><h3>Dual mandate</h3><span>Price stability and maximum employment</span></div><div id="fed-mandate-content" class="fed-body"></div></section>
+      <section data-tab="projections" class="panel" aria-label="Summary of Economic Projections"><div class="ta-panel-heading"><h3>Summary of Economic Projections</h3><span>FOMC medians</span></div><div id="fed-projections-content" class="fed-body"></div></section>
+      <section data-tab="balance" class="panel" aria-label="Balance sheet"><div class="ta-panel-heading"><h3>Balance sheet &amp; reserves</h3><span>US$ billions</span></div><div id="fed-balance-content" class="fed-body"></div></section>
+      <section data-tab="news" class="panel" aria-label="Statements and speeches"><div class="ta-panel-heading"><h3>Statements, minutes &amp; speeches</h3><span>federalreserve.gov</span></div><div id="fed-news-content" class="fed-body"></div></section>
+      <section data-tab="gold" class="panel" aria-label="Gold on FOMC days"><div class="ta-panel-heading"><h3>Gold on FOMC days</h3><span>Daily closes, descriptive</span></div><div id="fed-gold-content" class="fed-body"></div></section>
+    </section>
+
     <section id="view-markets" class="view-section" aria-label="Markets and news" data-tabs="brief:Morning brief,cross:Cross-asset,drivers:Gold drivers,cot:Positioning,liquidity:Liquidity & regime,heatmap:Risk calendar,surprise:Surprise index,releases:Release summaries,news:Headlines">
       <div class="section-top-bar">
         <div class="page-intro"><h2 class="page-title">Markets &amp; news</h2>
@@ -731,6 +754,7 @@
       <div class="shortcut-row"><span>Technical analysis</span><span class="kbd">5</span></div>
       <div class="shortcut-row"><span>Accuracy dashboard</span><span class="kbd">6</span></div>
       <div class="shortcut-row"><span>My workspace</span><span class="kbd">7</span></div>
+      <div class="shortcut-row"><span>Fed</span><span class="kbd">=</span></div>
       <div class="shortcut-row"><span>Refresh Live FRED Data</span><span class="kbd">R</span></div>
 
       <div class="shortcut-row"><span>Toggle Dark / Light Theme</span><span class="kbd">T</span></div>

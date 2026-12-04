@@ -15,6 +15,7 @@ const VIEW_META = {
   observatory: { group: 'Macro',  label: 'Indicators',         key: '2' },
   calendar:    { group: 'Macro',  label: 'Calendar',           key: '3' },
   fx:          { group: 'Macro',  label: 'FX & central banks', key: '8' },
+  fed:         { group: 'Macro',  label: 'Fed',                key: '=' },
   markets:     { group: 'Macro',  label: 'Markets & news',     key: '9' },
   trading:     { group: 'Macro',  label: 'Trading desk',       key: '0' },
   exogenous:   { group: 'Gold',   label: 'XAU/USD value',      key: '4' },

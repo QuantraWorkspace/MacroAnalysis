@@ -22,6 +22,15 @@ FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id={}'
 FRED_SERIES_URL = 'https://fred.stlouisfed.org/series/{}'
 XAUS_CHART_URL = 'https://xaus.com/api/v1/chart?'
 FOMC_URL = 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'
+FED_PRESS_URL = 'https://www.federalreserve.gov/feeds/press_all.xml'
+FED_SPEECHES_URL = 'https://www.federalreserve.gov/feeds/speeches.xml'
+FED_SITE = 'https://www.federalreserve.gov'
+FED_BEIGE_URL = 'https://www.federalreserve.gov/monetarypolicy/beige-book-default.htm'
+# Fed headlines from outlets with editorial standards, through Google News search (titles only: the articles are paywalled).
+FED_NEWS_URL = ('https://news.google.com/rss/search?q=%28%22Federal+Reserve%22+OR+FOMC+OR+%22Fed+officials%22+OR+%22Fed+rate%22%29+'
+                '%28site%3Areuters.com+OR+site%3Aapnews.com+OR+site%3Acnbc.com+OR+site%3Abloomberg.com+OR+site%3Awsj.com+OR+site%3Aft.com%29'
+                '+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen')
+FED_TTL_H = 6                             # Fed page: FRED series, FOMC calendar, Fed RSS
 FF_FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
 FF_SOURCE_URL = 'https://www.forexfactory.com/calendar'
 

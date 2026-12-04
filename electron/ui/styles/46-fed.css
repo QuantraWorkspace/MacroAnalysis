@@ -1,0 +1,98 @@
+/* --------------------------------------------------------------------------
+   FED PAGE (features/fed/view.ts)
+   -------------------------------------------------------------------------- */
+.hero-kpis.fed-hero { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: var(--section-gap); }
+.fed-body { padding: var(--card-pad); }
+.fed-body > .section-subtitle, .fed-body .section-subtitle { margin: 18px 0 8px; }
+
+.fed-policy-top { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(200px, 1fr); gap: 24px; align-items: start; }
+.fed-chart { display: block; width: 100%; height: auto; }
+.fed-grid { stroke: var(--border-subtle); stroke-width: 1; }
+.fed-axis { fill: var(--text-muted); font-size: 10px; font-family: var(--font-sans); }
+.fed-band { fill: var(--accent-cyan); fill-opacity: .28; stroke: var(--accent-cyan); stroke-width: 1; }
+.fed-line { fill: none; stroke: var(--warn-dot, #f0a23c); stroke-width: 1.6; }
+.fed-key { display: inline-block; width: 14px; height: 8px; margin: 0 6px 0 10px; vertical-align: middle; border-radius: 1px; }
+.fed-key:first-child { margin-left: 0; }
+.fed-key-band { background: color-mix(in srgb, var(--accent-cyan) 28%, transparent); border: 1px solid var(--accent-cyan); }
+.fed-key-line { height: 2px; background: var(--warn-dot, #f0a23c); }
+
+.fed-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.fed-facts dt { color: var(--text-muted); font-size: 12px; }
+.fed-facts dd { margin: 2px 0 0; color: var(--text-main); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fed-facts dd small { display: block; color: var(--text-muted); font-size: 11px; font-weight: 400; }
+
+.fed-meetings { display: flex; flex-wrap: wrap; gap: 6px; }
+.fed-meeting { display: flex; flex-direction: column; gap: 2px; min-width: 130px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.fed-meeting strong { font-size: 13px; font-weight: 500; }
+.fed-meeting small { color: var(--text-muted); font-size: 11px; }
+.fed-meeting.is-next { border-color: var(--accent-cyan-border); background: var(--accent-tint-1); }
+.fed-meeting.is-next strong { color: var(--accent-cyan); }
+
+.fed-mandate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); }
+.fed-mandate-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.fed-mandate-card h4 { margin: 0; font-size: 14px; font-weight: 500; }
+.fed-mandate-card h4 small { margin-left: 6px; color: var(--text-muted); font-size: 12px; font-weight: 400; }
+.fed-big { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fed-big small { display: block; color: var(--text-muted); font-size: 12px; font-weight: 400; }
+
+.fed-news { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.fed-list { margin: 0; padding: 0; list-style: none; }
+.fed-list li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
+.fed-list li small { color: var(--text-muted); font-size: 11px; }
+
+@media (max-width: 1280px) { .hero-kpis.fed-hero { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fed-news { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .fed-policy-top, .fed-mandate { grid-template-columns: 1fr; } .hero-kpis.fed-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Fed brief (features/fed/brief.ts) */
+.fb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+.fb-head .mc-meta { margin: 0; }
+.fb-actions { display: flex; gap: 6px; }
+.fb-actions .btn-secondary { height: 28px; padding: 0 10px; font-size: 12px; }
+.fb-check[data-all="false"] { color: var(--warn-dot, #f0a23c); }
+.fb-busy { color: var(--accent-cyan); }
+.fb-note, .fb-error { margin: 0 0 12px; padding: 8px 12px; border-left: 2px solid var(--warn-dot, #f0a23c); background: var(--bg-hover, transparent); font-size: 13px; }
+.fb-error { border-left-color: var(--bearish); }
+
+.fb-headline { max-width: 80ch; margin: 4px 0 14px; font-size: 18px; font-weight: 500; line-height: 1.45; color: var(--text-main); }
+.fb-stance { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.fb-lean { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.fb-lean[data-lean="hawkish"] { color: var(--bearish); border-color: var(--bearish-border, var(--bearish)); }
+.fb-lean[data-lean="dovish"] { color: var(--bullish); border-color: var(--bullish); }
+
+.fb-list { margin: 0; padding: 0; list-style: none; max-width: 100ch; }
+.fb-item { padding: 10px 0 10px 12px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-subtle); }
+.fb-item:last-child { border-bottom: 0; }
+.fb-item[data-verified="false"] { border-left-color: var(--warn-dot, #f0a23c); }
+.fb-item p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-main); }
+.fb-topic { display: block; margin-bottom: 2px; color: var(--text-muted); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
+.fb-cite { display: inline-block; min-width: 22px; margin-left: 4px; padding: 0 5px; border: 1px solid var(--accent-cyan-border); border-radius: 3px; color: var(--accent-cyan); font-size: 11px; line-height: 17px; text-align: center; text-decoration: none; vertical-align: 1px; }
+.fb-cite:hover { background: var(--accent-tint-1); }
+.fb-cite-missing { border-color: var(--warn-dot, #f0a23c); color: var(--warn-dot, #f0a23c); }
+.fb-quote { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--border); color: var(--text-secondary); font-size: 12.5px; line-height: 1.5; }
+.fb-quote cite { display: block; margin-top: 2px; color: var(--text-muted); font-size: 11px; font-style: normal; }
+.fb-unverified { margin-top: 6px; color: var(--text-secondary); font-size: 12.5px; line-height: 1.5; }
+.fb-unverified strong { color: var(--warn-dot, #f0a23c); font-weight: 500; }
+
+.fb-diff { max-width: 100ch; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); font-size: 13.5px; line-height: 1.7; color: var(--text-secondary); }
+.fb-diff del, .fed-body .mc-meta del { padding: 0 2px; background: var(--bearish-bg, rgba(255,107,87,.1)); color: var(--bearish); }
+.fb-diff ins, .fed-body .mc-meta ins { padding: 0 2px; background: var(--bullish-bg, rgba(143,214,90,.12)); color: var(--bullish); text-decoration: none; }
+.fb-sources td:first-child { width: 48px; color: var(--text-muted); }
+
+/* Claim marks shared by every AI feature (components/claims.ts) */
+.claims { margin: 0; padding: 0; list-style: none; }
+.claim-line { margin: 0 0 6px; line-height: 1.55; }
+.claims .claim-line:last-child { margin-bottom: 0; }
+.claim-line[data-status="unchecked"] { color: var(--text-secondary); }
+.claim-label { margin: 10px 0 4px; color: var(--text-muted); font-size: 12px; font-weight: 500; }
+.claim-mark { display: inline-block; margin-left: 2px; font-size: 11px; line-height: 1; white-space: nowrap; vertical-align: 1px; cursor: help; }
+.claim-ok { color: var(--bullish); }
+.claim-warn { font-size: 12px; }
+.claim-est { color: var(--warn-dot, #f0a23c); }
+.claim-why { display: block; margin-top: 1px; color: var(--warn-dot, #f0a23c); font-size: 11px; }
+.claim-summary { font-variant-numeric: tabular-nums; }
+.claim-summary[data-warn="true"] { color: var(--text-secondary); }
+.claim-opinion { display: block; color: var(--text-secondary); }
+.fb-headline .claim-mark { font-size: 14px; vertical-align: 2px; }
+/* Claim lists nested inside lists that style every li (news-list): reset to plain lines. */
+.news-list .claims li.claim-line, .news-list .claims li.claim-label { display: block; padding: 0; border-radius: 0; background: none; }
+.news-list .claims small.claim-why { grid-column: auto; color: var(--warn-dot, #f0a23c); }

@@ -386,7 +386,8 @@ def save_forecast_run(run_id, forecast_data, db_path=None):
         'model': forecast_data.get('model'),
         'kind': forecast_data.get('kind', 'Intelligent Engine estimates'),
         'rangeLabel': forecast_data.get('rangeLabel', 'Uncalibrated scenario range'),
-        'dataFingerprint': forecast_data.get('dataFingerprint')
+        'dataFingerprint': forecast_data.get('dataFingerprint'),
+        'check': forecast_data.get('check')
     }
 
     with get_connection(db_path) as conn:

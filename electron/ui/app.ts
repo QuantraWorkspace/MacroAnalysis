@@ -20,6 +20,7 @@ import { initNavigation, initShortcuts, registerViews, switchView } from './shel
 import { initDetails } from './shell/details';
 import { initAlerts, runAlertCheck } from './features/alerts/center';
 import { initFx, renderFx } from './features/fx/view';
+import { initFed, renderFed } from './features/fed/view';
 import { initMarkets, renderMarkets } from './features/markets/view';
 import { initTrading, renderTrading } from './features/trading/view';
 import { initPro, renderPro } from './features/pro/view';
@@ -42,6 +43,7 @@ registerViews({
   calendar: () => { void renderCalendar(true); },
   exogenous: renderExogenous,
   fx: () => { void renderFx(); },
+  fed: () => { void renderFed(); },
   markets: () => { void renderMarkets(); },
   trading: () => { void renderTrading(); },
   accuracy: () => { void renderAnalytics(); },
@@ -80,6 +82,7 @@ void connectService();
 void loadWorkspace();
 updateAllTimestamps();
 initFx(() => switchView('fx'));
+initFed();
 initMarkets();
 initTrading();
 initPro();

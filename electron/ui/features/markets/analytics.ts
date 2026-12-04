@@ -5,6 +5,7 @@ import { $, setHtml } from '../../core/dom';
 import { runFeed } from '../../data/feed';
 import { ANALYTICS } from '../../core/config';
 import { errorState } from '../../components/states';
+import { checkSummary, claimsHtml } from '../../components/claims';
 import { escape, formatTimestamp, number, signed } from '../../core/format';
 
 const set = setHtml;
@@ -37,7 +38,8 @@ function driversHtml(d, why, note) {
       <p class="mc-meta">${escape(x.note)} R² ${number(x.r2, 2)} over ${x.n} days. ETF flows: unavailable (${escape(x.flows?.reason || '')}).</p>`
     : na(x.reason);
   const w = why && !why.error ? `<h4 class="section-subtitle">Why did gold move? · ${escape(why.date)}${why.lagDays > 3 ? ` (${why.lagDays} days ago: latest day with every driver)` : ''}</h4>
-      <p>${escape(why.text).replace(/\[(\d+)\]/g, '<sup>[$1]</sup>')}</p>
+      <p class="mc-meta">${checkSummary(why.check)}</p>
+      ${claimsHtml(why.check, why.text, { format: t => escape(t).replace(/\[(\d+)\]/g, '<sup>[$1]</sup>'), source: 'figures: model inputs' })}
       <ol class="cite-list">${(why.citations || []).map(c => `<li>${link(c.url, c.text)} <small>${escape(c.kind)}</small></li>`).join('')}</ol>
       <p class="mc-meta">${why.mode === 'ai' ? 'Gemini, grounded on the numbered inputs' : 'Rule-based'} · ${escape(why.note || '')}</p>`
     : na(why?.error || 'Explanation unavailable.');
@@ -83,7 +85,7 @@ function releasesHtml(d, note) {
   return `<p class="mc-intro">Summary right after each ${escape(d.impacts.join('/'))}-impact release: actual vs consensus, surprise z-score, first-hour gold reaction.</p>
     <ul class="news-list">${d.items.map(s => { const f = s.facts; return `<li data-impact="${f.impact === 'High' ? 'high' : 'medium'}"><span class="news-impact">${escape(f.currency)}</span>
       <div><strong>${escape(f.title)}</strong> <small>${escape(formatTimestamp(f.date))} · ${f.z == null ? 'no z-score' : `z ${signed(f.z, 2)}`} · gold ${f.goldReaction == null ? 'reaction unavailable' : `${signed(f.goldReaction, 2)}% first hour`} · ${s.mode === 'ai' ? 'Gemini' : 'rule-based'}</small>
-      <p>${escape(s.text)}</p>${f.source ? `<small>${link(f.source, 'Source')}</small>` : ''}</div></li>`; }).join('')}</ul>`;
+      ${claimsHtml(s.check, s.text, { source: 'figures: release data' })}${f.source ? `<small>${link(f.source, 'Source')}</small>` : ''}</div></li>`; }).join('')}</ul>`;
 }
 
 export async function renderAnalytics(force = false) {

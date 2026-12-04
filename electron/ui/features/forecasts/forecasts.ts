@@ -6,6 +6,7 @@ import { service, state } from '../../core/state';
 import { renderExogenous } from '../gold/relative-value';
 import { updateAllTimestamps } from '../../shell/timestamps';
 import { apiFetch, apiPost } from '../../data/api';
+import { checkSummary, claimMark, claimsHtml } from '../../components/claims';
 
 function showForecast(result: any) {
   service.forecast = result;
@@ -21,10 +22,10 @@ function showForecast(result: any) {
     return `
       <tr>
         <td><strong>${escape(p.name)}</strong><span class="date-sub">${dateLabel(p.target_date)}</span></td>
-        <td style="color: var(--accent-purple); font-weight: 700; font-family: var(--font-mono);">${fmt(s, p.estimate)}<span class="date-sub">Range ${fmt(s, p.low)} to ${fmt(s, p.high)}</span></td>
+        <td style="color: var(--accent-purple); font-weight: 700; font-family: var(--font-mono);">${fmt(s, p.estimate)} ${claimMark('estimate', p.check?.estimate?.why || 'A prediction: it cannot be checked until the number is released. The accuracy tracker grades it afterwards.')}<span class="date-sub">Range ${fmt(s, p.low)} to ${fmt(s, p.high)}</span></td>
         <td style="font-family: var(--font-mono);">${fmt(s, p.baseline)}<span class="date-sub">Baseline MAE: ${number(p.baseline_mae, s.decimals)}</span></td>
         <td style="font-family: var(--font-mono);">${actual ? `Published: <strong>${fmt(s, actual[1])}</strong>` : '<span class="badge-pill">Awaiting Release</span>'}</td>
-        <td><span style="font-size: var(--fs-body); color: var(--text-secondary); line-height: var(--lh-snug);">${escape(sanitizeEngineText(p.reason))}</span></td>
+        <td><div style="font-size: var(--fs-body); color: var(--text-secondary); line-height: var(--lh-snug);">${claimsHtml(p.check?.reason, sanitizeEngineText(p.reason), { source: 'figures: observed data' })}${p.risk ? `<div class="date-sub">Risk:</div>${claimsHtml(p.check?.risk, sanitizeEngineText(p.risk), { source: 'figures: observed data' })}` : ''}</div></td>
       </tr>
     `;
   }).join('');
@@ -33,7 +34,8 @@ function showForecast(result: any) {
   $('forecast-results').innerHTML = `
     <div style="margin-bottom: var(--sp-4); font-size: var(--fs-body); background: var(--bg-inset); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-sm); border: 1px solid var(--border);">
       <div style="font-weight: 700; color: var(--text-highlight); margin-bottom: var(--sp-1);">${displayModel} · Generated ${escape(result.generatedAt)}</div>
-      <p style="margin: 0; color: var(--text-secondary);">${escape(sanitizeEngineText(result.outlook))}</p>
+      <p class="mc-meta" style="margin: 0 0 var(--sp-1);">${checkSummary(result.check?.outlook)} · every estimate is marked ⚠️ until its release is published</p>
+      <div style="color: var(--text-secondary);">${claimsHtml(result.check?.outlook, sanitizeEngineText(result.outlook), { source: 'figures: observed data' })}</div>
     </div>
     <div class="table-scroll"><table class="indicators-table"><thead><tr><th>Indicator / Target</th><th>Intelligent Forecast</th><th>Persistence Baseline</th><th>Outcome</th><th>Rationale</th></tr></thead><tbody>${rows}</tbody></table></div>
   `;

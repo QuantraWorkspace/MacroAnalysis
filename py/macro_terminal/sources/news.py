@@ -93,7 +93,9 @@ def add_ai_notes(payload, generate=None):
     lines = {int(m.group(1)): m.group(2).strip() for m in re.finditer(r'^\s*(\d+)[.)]\s*(.+)$', text, re.M)}
     for n, i in enumerate(top):
         if lines.get(n + 1):
+            from claim_check import opinion
             i['aiImpact'] = lines[n + 1]
+            i['aiImpactCheck'] = opinion(lines[n + 1])
     payload['aiNote'] = 'AI impact lines are model output (Gemini), not advice.'
     return payload
 

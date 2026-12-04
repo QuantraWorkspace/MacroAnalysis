@@ -6,6 +6,7 @@ import { escape, sanitizeEngineText } from '../../core/format';
 import { showToast } from '../../core/notifications';
 import { service } from '../../core/state';
 import { apiFetch, apiPost } from '../../data/api';
+import { checkSummary, claimMark, claimTail } from '../../components/claims';
 
 let activeAnalysisEventId: string | null = null;
 
@@ -282,7 +283,7 @@ async function openAnalysisModal(eventId: string) {
     if (r && Array.isArray(r.blocks) && r.blocks.length > 0) {
       const reportText = r.blocks.filter((block: any) => block?.kind === 'paragraph').map((block: any) => String(block.text || '')).join(' ').replace(/\s+/g, ' ');
       const includesReportText = (text: string) => !!text && reportText.includes(text.replace(/\s+/g, ' '));
-      let sectionsHtml = topHeroBanner + `<div class="analysis-evidence-note"><i data-lucide="info"></i><p>${escape(r.evidenceWarning || (r.groundingStatus === 'grounded' ? 'Search-grounded references are attached only where the provider returned source support. Other claims remain unverified.' : 'Source support is unavailable. Treat this report as unverified analysis.'))}</p></div>`;
+      let sectionsHtml = topHeroBanner + `<p class="mc-meta analysis-check">${checkSummary(r.check, 'paragraphs')}</p><div class="analysis-evidence-note"><i data-lucide="info"></i><p>${escape(r.evidenceWarning || (r.groundingStatus === 'grounded' ? 'Search-grounded references are attached only where the provider returned source support. Other claims remain unverified.' : 'Source support is unavailable. Treat this report as unverified analysis.'))}</p></div>`;
       if (outcome && !includesReportText(outcome)) {
         sectionsHtml += `<section class="analysis-section-card"><div class="section-title"><i data-lucide="${outcomeIcon}"></i><span>Prediction assessment</span></div>${formatAnalysisParagraph(outcome)}</section>`;
       }
@@ -291,7 +292,7 @@ async function openAnalysisModal(eventId: string) {
       }
       let currentSectionTitle = '';
       let currentSectionIcon = 'info';
-      let currentParagraphs: { text: string; citations?: number[] }[] = [];
+      let currentParagraphs: { text: string; citations?: number[]; status?: string; why?: string }[] = [];
 
       const flushSection = () => {
         if (currentSectionTitle && currentParagraphs.length > 0) {
@@ -308,7 +309,8 @@ async function openAnalysisModal(eventId: string) {
                 const cits = r.evidenceVersion === 1 && r.groundingStatus === 'grounded' && citationIds.length > 0
                   ? ` <span class="citation-inline-badge">${citationIds.map(c => `[${c}]`).join(' ')}</span>`
                   : '';
-                return formatAnalysisParagraph(p.text, cits);
+                const tail = ` ${claimTail(p.status, p.why || 'Not checked: this report was written before claims were checked.', citationIds.length ? 'web source' : 'figures: app data')}`;
+                return formatAnalysisParagraph(p.text, cits + tail);
               }).join('')}
             </section>
           `;
@@ -349,7 +351,7 @@ async function openAnalysisModal(eventId: string) {
           }
         } else if (b.kind === 'paragraph') {
           if (!currentSectionTitle) currentSectionTitle = 'Overview';
-          currentParagraphs.push({ text: b.text || '', citations: b.citations });
+          currentParagraphs.push({ text: b.text || '', citations: b.citations, status: b.status, why: b.why });
         }
       }
       flushSection();
@@ -362,7 +364,7 @@ async function openAnalysisModal(eventId: string) {
               <i data-lucide="coins"></i>
               <span>Gold transmission · XAU/USD</span>
             </div>
-            <p class="analysis-paragraph">Based on macroeconomic transmission channels between US yield curves, USD strength, and real interest rate expectations, the event outcome implies a <strong>${escape(goldDir)}</strong> bias for Gold (XAU/USD).</p>
+            <p class="analysis-paragraph">Based on macroeconomic transmission channels between US yield curves, USD strength, and real interest rate expectations, the event outcome implies a <strong>${escape(goldDir)}</strong> bias for Gold (XAU/USD). ${claimMark('estimate', 'A call about the market reaction: it cannot be checked until after the release.')}</p>
           </section>
         `;
       }

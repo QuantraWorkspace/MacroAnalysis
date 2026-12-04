@@ -53,7 +53,11 @@ def build(now=None, generate=None, summary_dir=None):
         path = d / f"{e['id']}.json"
         if path.exists():
             try:
-                out.append(json.loads(path.read_text()))
+                cached = json.loads(path.read_text())
+                if 'check' not in cached:
+                    from claim_check import check_text
+                    cached['check'] = check_text(cached.get('text', ''), cached.get('facts', {}), 'the recorded release (actual, consensus, previous) or the gold candles')
+                out.append(cached)
                 continue
             except ValueError:
                 pass
@@ -71,6 +75,8 @@ def build(now=None, generate=None, summary_dir=None):
                 summary.update(text=text.strip(), mode='ai')
         except ValueError as error:
             summary['note'] = f'AI summary failed ({error}); rule-based line shown.'
+        from claim_check import check_text
+        summary['check'] = check_text(summary['text'], facts, 'the recorded release (actual, consensus, previous) or the gold candles')
         if facts['goldReaction'] is not None or now - when > timedelta(hours=3):   # cache once the reaction window has passed
             atomic_json(path, summary)
         out.append(summary)

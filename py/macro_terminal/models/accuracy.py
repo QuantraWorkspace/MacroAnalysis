@@ -13,8 +13,8 @@ LEDGER = CALENDAR_DIR / 'accuracy.json'
 # Direction hit rates are not shown as evidence of skill until this many independent calls have been graded.
 MIN_INDEPENDENT = 30
 # Estimates made while the prompt still contained the consensus (prompt version 1) are not comparable with blind ones.
-COHORTS = [('blind-grounded', 'Blind, grounded'), ('blind-unverified', 'Blind, unverified'),
-           ('legacy', 'Earlier (consensus was in the prompt)')]
+COHORTS = [('blind-grounded', 'Blind, web-grounded'), ('blind-inputs', 'Blind, with fetched indicators'),
+           ('blind-unverified', 'Blind, no inputs'), ('legacy', 'Earlier (consensus was in the prompt)')]
 
 
 def numeric(value):
@@ -61,6 +61,9 @@ def freeze(event, report, completed_at):
             'consensus': event.get('consensus', ''), 'previous': event.get('previous', ''), 'model': report.get('model', ''),
             'promptVersion': report.get('promptVersion', 1), 'searchUsed': report.get('searchUsed'),
             'dataFingerprint': report.get('dataFingerprint'), 'groundingStatus': report.get('groundingStatus', 'unverified'), 'actual': None,
+            'inputs': list(report.get('leadingInputs') or []),
+            'goldDirection': report.get('goldDirection'), 'goldBasis': report.get('goldBasis'),
+            'goldIfAbove': report.get('goldIfAbove'), 'goldIfBelow': report.get('goldIfBelow'),
         }
     return True
 
@@ -94,7 +97,16 @@ def record_actual(event_id, value, source_url, now=None, source_kind='user recor
 def cohort_of(row):
     if row.get('promptVersion', 1) < 2:
         return 'legacy'
-    return 'blind-grounded' if row.get('groundingStatus') == 'grounded' else 'blind-unverified'
+    if row.get('groundingStatus') == 'grounded':
+        return 'blind-grounded'
+    return 'blind-inputs' if row.get('inputs') else 'blind-unverified'
+
+
+def gold_hit(direction, gold_move):
+    """True / False for a Bullish or Bearish gold call with a non-zero recorded move; None when it cannot be graded."""
+    if not str(direction or '').startswith(('Bullish', 'Bearish')) or not gold_move or not gold_move.get('pct'):
+        return None
+    return (gold_move['pct'] > 0) == str(direction).startswith('Bullish')
 
 
 def wilson(hits, n, z=1.96):
@@ -111,8 +123,14 @@ def wilson(hits, n, z=1.96):
 def summarize(cohort_id, label, rows):
     """Does the estimate add anything beyond the consensus? Counts only; no claim of skill below MIN_INDEPENDENT."""
     stats = dict(scored=0, pending=0, echo=0, independent=0, actualEqualsConsensus=0,
-                 directionN=0, directionHits=0, closer=0, further=0, tie=0)
+                 directionN=0, directionHits=0, closer=0, further=0, tie=0, goldN=0, goldHits=0, goldPending=0)
     for row in rows:
+        graded = gold_hit(row.get('goldDirection'), row.get('goldMove'))
+        if graded is not None:
+            stats['goldN'] += 1
+            stats['goldHits'] += graded
+        elif row.get('goldDirection') and 'goldMove' not in row:
+            stats['goldPending'] += 1
         if row['error'] is None:
             stats['pending'] += 1
             continue
@@ -138,10 +156,14 @@ def summarize(cohort_id, label, rows):
         else:
             stats['further'] += 1
     interval = wilson(stats['directionHits'], stats['directionN'])
+    gold = wilson(stats['goldHits'], stats['goldN'])
     return dict(id=cohort_id, label=label, **stats,
                 hitRate=stats['directionHits'] / stats['directionN'] if stats['directionN'] else None,
                 hitLow=interval[0] if interval else None, hitHigh=interval[1] if interval else None,
-                enough=stats['directionN'] >= MIN_INDEPENDENT)
+                enough=stats['directionN'] >= MIN_INDEPENDENT,
+                goldHitRate=stats['goldHits'] / stats['goldN'] if stats['goldN'] else None,
+                goldLow=gold[0] if gold else None, goldHigh=gold[1] if gold else None,
+                goldEnough=stats['goldN'] >= MIN_INDEPENDENT)
 
 
 def report():

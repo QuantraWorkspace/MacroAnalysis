@@ -1,10 +1,11 @@
 """Forecast integrity and arithmetic checks, isolated from real saved forecasts."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 import accuracy as a
+import gold_call
 
 
 class AccuracyTests(unittest.TestCase):
@@ -83,11 +84,11 @@ class AccuracyTests(unittest.TestCase):
         self.assertEqual(len(a.report()['groups']), 2)
 
 
-    def add(self, n, consensus, predicted, actual=None, version=2, grounding='grounded'):
+    def add(self, n, consensus, predicted, actual=None, version=2, grounding='grounded', **extra):
         """Freeze one prediction (and optionally record its actual) under a unique event id."""
         event = {**self.event, 'id': f'{n:024x}', 'consensus': consensus, 'previous': '80K'}
         report = {'predictedValue': predicted, 'model': 'test', 'promptVersion': version,
-                  'groundingStatus': grounding, 'searchUsed': grounding == 'grounded'}
+                  'groundingStatus': grounding, 'searchUsed': grounding == 'grounded', **extra}
         self.assertTrue(a.freeze(event, report, self.before))
         if actual is not None:
             a.record_actual(event['id'], actual, 'https://www.bls.gov/', self.after)
@@ -115,8 +116,8 @@ class AccuracyTests(unittest.TestCase):
         self.add(3, '120K', '100K', '110K', version=1, grounding='grounded')
         self.add(4, '120K', '100K', version=2, grounding='grounded')  # not released yet
         cohorts = a.report()['cohorts']
-        self.assertEqual([c['id'] for c in cohorts], ['blind-grounded', 'blind-unverified', 'legacy'])
-        self.assertEqual([(c['scored'], c['pending']) for c in cohorts], [(1, 1), (1, 0), (1, 0)])
+        self.assertEqual([c['id'] for c in cohorts], ['blind-grounded', 'blind-inputs', 'blind-unverified', 'legacy'])
+        self.assertEqual([(c['scored'], c['pending']) for c in cohorts], [(1, 1), (0, 0), (1, 0), (1, 0)])
         self.assertEqual(a.report()['minIndependent'], 30)
 
     def test_echo_independent_and_direction_counts(self):
@@ -145,6 +146,49 @@ class AccuracyTests(unittest.TestCase):
             self.assertTrue(self.cohort('blind-grounded')['enough'])
             self.assertEqual(a.report()['minIndependent'], 3)
 
+
+    def test_estimates_with_fetched_indicators_are_their_own_cohort(self):
+        self.add(1, '120K', '100K', '110K', version=3, grounding='unverified', leadingInputs=['ADPMNUSNERSA'])
+        self.add(2, '120K', '100K', '110K', version=3, grounding='unverified')
+        self.assertEqual((self.cohort('blind-inputs')['scored'], self.cohort('blind-unverified')['scored']), (1, 1))
+        rows = {r['eventId']: r for r in a.report()['events']}
+        self.assertEqual((rows[f'{1:024x}']['inputs'], rows[f'{2:024x}']['inputs']), (['ADPMNUSNERSA'], []))
+
+    def candles(self, start, closes):
+        """15-minute candles from start, one per close."""
+        t = datetime.fromisoformat(start)
+        return [{'time': (t + timedelta(minutes=15 * i)).isoformat(), 'close': c} for i, c in enumerate(closes)]
+
+    def test_gold_move_is_graded_once_after_the_window_closes(self):
+        self.add(1, '120K', '130K', goldDirection='Bearish (Down)', goldBasis='rule')   # released 12:30 UTC
+        self.add(2, '120K', '130K', goldDirection='Bullish (Up)', goldBasis='rule')
+        # Candles 11:30 to 14:00: the close at 12:30 is 2000, at 13:30 it is 1990.
+        candles = self.candles('2026-10-02T11:30:00+00:00', [2001, 2002, 2003, 2000, 1998, 1995, 1992, 1990, 1991, 1989])
+        early = datetime(2026, 10, 2, 13, 30, tzinfo=timezone.utc)
+        self.assertEqual(gold_call.grade_gold(early, fetch=lambda: candles), 0)   # the 60-minute window is still open
+        late = datetime(2026, 10, 2, 14, 0, tzinfo=timezone.utc)
+        self.assertEqual(gold_call.grade_gold(late, fetch=lambda: candles), 2)
+        rows = {r['eventId']: r for r in a.report()['events']}
+        self.assertEqual(rows[f'{1:024x}']['goldMove']['pct'], -0.5)
+        c = self.cohort('blind-grounded')
+        self.assertEqual((c['goldN'], c['goldHits'], c['goldPending']), (2, 1, 0))
+        self.assertAlmostEqual(c['goldHitRate'], 0.5)
+        self.assertFalse(c['goldEnough'])
+        self.assertEqual(gold_call.grade_gold(late + timedelta(hours=1), fetch=lambda: self.fail('already graded')), 0)
+
+    def test_gold_grading_waits_out_failures_and_ignores_old_releases(self):
+        self.add(1, '120K', '130K', goldDirection='Bearish (Down)')
+        calls = []
+        def failing():
+            calls.append(1)
+            raise ValueError('feed down')
+        now = datetime(2026, 10, 2, 14, 0, tzinfo=timezone.utc)
+        self.assertEqual(gold_call.grade_gold(now, fetch=failing), 0)
+        self.assertEqual(gold_call.grade_gold(now + timedelta(minutes=5), fetch=failing), 0)   # within the retry pause
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.cohort('blind-grounded')['goldPending'], 1)
+        self.assertEqual(gold_call.grade_gold(now + timedelta(days=40), fetch=failing), 0)       # beyond the candle history
+        self.assertEqual(len(calls), 1)
 
 if __name__ == '__main__':
     unittest.main()

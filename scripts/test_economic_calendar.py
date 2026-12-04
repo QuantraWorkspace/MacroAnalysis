@@ -14,7 +14,9 @@ class CalendarTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.cache = Path(self.temp.name)
-        for target, kwargs in [('database.get_event_research', {'return_value': None}), ('database.save_event_research', {}), ('database.upsert_calendar_events', {}), ('accuracy.LEDGER', {'new': self.cache / 'accuracy.json'})]:
+        for target, kwargs in [('database.get_event_research', {'return_value': None}), ('database.save_event_research', {}), ('database.upsert_calendar_events', {}), ('accuracy.LEDGER', {'new': self.cache / 'accuracy.json'}),
+                               ('leading_indicators.for_event', {'return_value': {'kind': 'payrolls', 'series': [], 'used': []}}),
+                               ('gold_call._gold_candles', {'side_effect': AssertionError('no network in tests')})]:
             isolated = patch(target, **kwargs)
             isolated.start()
             self.addCleanup(isolated.stop)
@@ -239,7 +241,7 @@ class CalendarTests(unittest.TestCase):
         prompt, _ = ec.build_research_request(self.event, {}, self.now)
         for phrase in ['Bias adjustment', 'FROZEN PREDICTIONS', 'trailing historical', 'Likely outcome vs consensus', 'Market Expectations']:
             self.assertNotIn(phrase, prompt)
-        self.assertEqual(ec.PROMPT_VERSION, 2)
+        self.assertEqual(ec.PROMPT_VERSION, 3)
 
     def test_search_fallback_is_recorded(self):
         class Response:
@@ -254,7 +256,7 @@ class CalendarTests(unittest.TestCase):
         with patch.object(ec, 'open_url', return_value=Response()):
             searched = ec.call_research(self.event, {}, settings, self.now)
         self.assertIs(searched['searchUsed'], True)
-        self.assertEqual((fallback['promptVersion'], searched['promptVersion']), (2, 2))
+        self.assertEqual((fallback['promptVersion'], searched['promptVersion']), (3, 3))
 
     def _text_response(self):
         class Response:
@@ -293,6 +295,46 @@ class CalendarTests(unittest.TestCase):
             ec.research(self.event['id'], self.cache / 'data.json')
         row = report()['events'][0]
         self.assertEqual((row['promptVersion'], row['searchUsed'], row['previous'], row['cohort']), (2, False, '80K', 'blind-unverified'))
+
+    def test_leading_indicators_reach_the_model_and_are_recorded_with_the_estimate(self):
+        from accuracy import report
+        inputs = {'kind': 'payrolls', 'series': [{'id': 'ADPMNUSNERSA', 'available': True, 'readings': [['2026-08-01', 1, 2]]}],
+                  'used': ['ADPMNUSNERSA', 'ICSA']}
+        seen = {}
+        def research_call(event, context, settings, now):
+            seen.update(context)
+            return {'blocks': [{'kind': 'paragraph', 'text': 'Test'}], 'predictedValue': '120K', 'groundingStatus': 'unverified',
+                    'promptVersion': 3, **ec.gold_fields(event, '120K', 'Bullish (Up)')}
+        with patch('leading_indicators.for_event', return_value=inputs), patch.object(ec, 'calendar', return_value=self.schedule()), \
+                patch.object(ec, 'utcnow', return_value=self.now), patch.object(ec, 'stamp', return_value=self.now.isoformat()), \
+                patch.object(ec, 'config', return_value={'key': 'test-only'}), patch.object(ec, 'call_research', side_effect=research_call):
+            saved = ec.research(self.event['id'], self.cache / 'data.json')
+        self.assertEqual(seen['leadingIndicators'], inputs)
+        self.assertEqual(saved['leadingInputs'], ['ADPMNUSNERSA', 'ICSA'])
+        row = report()['events'][0]
+        self.assertEqual((row['inputs'], row['cohort']), (['ADPMNUSNERSA', 'ICSA'], 'blind-inputs'))
+        # Estimate 120K against a 100K consensus: a strong print, so the rule calls gold down.
+        self.assertEqual((row['goldDirection'], row['goldBasis'], row['goldIfBelow']), ('Bearish (Down)', 'rule', 'Bullish (Up)'))
+
+    def test_prompt_points_the_model_at_the_fetched_indicators(self):
+        prompt, contents = ec.build_research_request(self.event, {'leadingIndicators': {'used': ['ICSA']}}, self.now)
+        self.assertIn('localIndicators.leadingIndicators', prompt)
+        self.assertIn('ICSA', json.dumps(contents))
+
+    def test_gold_call_follows_the_estimate_against_the_consensus(self):
+        payrolls = {'title': 'Non-Farm Employment Change', 'consensus': '100K'}
+        above = ec.gold_fields(payrolls, '120K', 'Bullish (Up)')
+        self.assertEqual((above['goldDirection'], above['goldLean'], above['modelGoldDirection']), ('Bearish (Down)', 'above', 'Bullish (Up)'))
+        claims = ec.gold_fields({'title': 'Unemployment Claims', 'consensus': '220K'}, '235K', None)
+        self.assertEqual(claims['goldDirection'], 'Bullish (Up)')  # more claims is the weak-economy reading
+        flat = ec.gold_fields(payrolls, '100K', None)
+        self.assertEqual(flat['goldDirection'], 'Neutral (Sideways)')
+        no_consensus = ec.gold_fields({'title': 'Non-Farm Employment Change', 'consensus': ''}, '120K', 'Bearish (Down)')
+        self.assertEqual((no_consensus['goldDirection'], no_consensus['goldBasis']), ('Bearish (Down)', 'model'))
+        self.assertEqual(no_consensus['goldIfAbove'], 'Bearish (Down)')
+        oil = ec.gold_fields({'title': 'Crude Oil Inventories', 'consensus': '-1.2M'}, '-2.0M', 'Bullish (Up)')
+        self.assertEqual((oil['goldDirection'], oil['goldBasis']), ('Bullish (Up)', 'model'))
+        self.assertNotIn('goldIfAbove', oil)
 
     def test_request_started_before_release_but_finished_after_is_not_scored(self):
         from accuracy import report
