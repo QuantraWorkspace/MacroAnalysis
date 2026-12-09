@@ -71,22 +71,54 @@ def with_cache(key, fetch, cache_dir=None, now=None):
     return payload, None
 
 
+FAILED_RETRY_S = 3600     # after a failed refresh with a cached copy, serve that copy this long before fetching again
+
+
+def _failure_path(key, cache_dir=None):
+    return _path(key, cache_dir).with_suffix('.failed')
+
+
+def _last_good(cached, reason):
+    if not isinstance(cached['payload'], dict):
+        return cached['payload']                                           # list payloads: last good copy as-is
+    return {**cached['payload'], 'offline': True, 'cachedAt': cached['savedAt'], 'offlineReason': reason}
+
+
+def _recent_failure(key, cache_dir, window_s):
+    """The reason of a failed refresh newer than window_s seconds, else None."""
+    try:
+        failed = json.loads(_failure_path(key, cache_dir).read_text())
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(failed['failedAt'])).total_seconds()
+        return failed['reason'] if 0 <= age < window_s else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def cached_or_fetch(key, fetch, ttl_hours, force=False, cache_dir=None):
-    """Return a fresh-enough cached payload, else fetch and cache. Errors come back as {'error': ...}."""
+    """Return a fresh-enough cached payload, else fetch and cache. Errors come back as {'error': ...}.
+    A failed refresh with a cached copy serves that copy, and keeps serving it without fetching for up to an hour,
+    so a source that keeps failing does not cost a slow request on every call."""
     try:
         cached = load(key, cache_dir)
         if cached and not force:
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(cached['savedAt'])).total_seconds()
             if age < ttl_hours * 3600:
                 return cached['payload']
+            reason = _recent_failure(key, cache_dir, min(FAILED_RETRY_S, ttl_hours * 3600))
+            if reason is not None:
+                return _last_good(cached, reason)
         payload = fetch()
         if not (isinstance(payload, dict) and payload.get('error')):      # never cache an error payload
             save(key, payload, cache_dir)
+            _failure_path(key, cache_dir).unlink(missing_ok=True)
         return payload
     except Exception as error:
+        reason = str(error) if isinstance(error, ValueError) else 'Source unavailable.'
         cached = load(key, cache_dir)
-        if cached and not isinstance(cached['payload'], dict):
-            return cached['payload']                                       # list payloads: last good copy as-is
         if cached:
-            return {**cached['payload'], 'offline': True, 'cachedAt': cached['savedAt'], 'offlineReason': str(error) if isinstance(error, ValueError) else 'Source unavailable.'}
+            try:
+                atomic_json(_failure_path(key, cache_dir), dict(failedAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), reason=reason))
+            except (OSError, TypeError, ValueError):
+                pass
+            return _last_good(cached, reason)
         return {'error': str(error) if isinstance(error, ValueError) else 'Data unavailable.'}

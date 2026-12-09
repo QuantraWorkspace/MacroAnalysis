@@ -238,6 +238,99 @@ def gold_on_fomc(reactions):
     return {'available': True, **fomc, 'note': (reactions or {}).get('note')}
 
 
+def fed_macro_context(series_rows, cutoff=None):
+    """Pure macro/policy context from {key_or_fred_id: [[date, value], ...]}, strictly filtered <= cutoff."""
+    import math
+    cutoff_day = (cutoff.isoformat() if hasattr(cutoff, 'isoformat') else str(cutoff or date.today().isoformat()))[:10]
+    fred_to_key = {fred_id: key for key, fred_id in SERIES.items()}
+
+    filtered = {}
+    for raw_key, rows in (series_rows or {}).items():
+        if not rows:
+            continue
+        key = raw_key if raw_key in SERIES else fred_to_key.get(raw_key)
+        if not key:
+            continue
+        cleaned = []
+        for row in rows:
+            if not row or len(row) < 2 or row[0] is None or row[1] is None:
+                continue
+            day = str(row[0])[:10]
+            if day > cutoff_day:
+                continue
+            try:
+                val = float(row[1])
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(val):
+                cleaned.append((day, val))
+        cleaned.sort(key=lambda item: item[0])
+        if cleaned:
+            # Prefer explicit short key if both short key and FRED ID were supplied.
+            if raw_key in SERIES or key not in filtered:
+                filtered[key] = cleaned
+
+    pol = policy(filtered)
+    policy_out = {k: v for k, v in pol.items() if k not in ('history', 'sources')}
+
+    pr = pricing(filtered)
+    by_tenor = {t['id']: t for t in pr.get('tenors', [])}
+    effr_val = pr.get('effr')
+    t3m_y = by_tenor.get('DTB3', {}).get('yield')
+    t2y_y = by_tenor.get('DGS2', {}).get('yield')
+    pricing_out = {
+        'available': pr.get('available', False),
+        'effr': effr_val,
+        'tenors': [{k: v for k, v in t.items() if k != 'url'} for t in pr.get('tenors', [])],
+        'spread3mBp': by_tenor.get('DTB3', {}).get('spreadBp'),
+        'spread2yBp': by_tenor.get('DGS2', {}).get('spreadBp'),
+        'spread3m': round(t3m_y - effr_val, 4) if (t3m_y is not None and effr_val is not None) else None,
+        'spread2y': round(t2y_y - effr_val, 4) if (t2y_y is not None and effr_val is not None) else None,
+        'implied12mBp': pr.get('implied12mBp'),
+        'implied12mCuts': pr.get('implied12mCuts'),
+    }
+    if not pricing_out['available'] and pr.get('reason'):
+        pricing_out['reason'] = pr['reason']
+
+    sep_rows = filtered.get('sep_rate', [])
+    sep_lr_rows = filtered.get('sep_rate_lr', [])
+    sep_out = {
+        'available': bool(sep_rows or sep_lr_rows),
+        'median': latest(sep_rows)[1],
+        'medianDate': latest(sep_rows)[0],
+        'longerRun': latest(sep_lr_rows)[1],
+        'longerRunDate': latest(sep_lr_rows)[0],
+        'years': {d[:4]: v for d, v in sep_rows},
+    }
+
+    mand = mandate(filtered, cutoff_day)
+    mandate_out = {'target': mand['target'], 'available': mand['available']}
+    if 'corePce' in mand:
+        mandate_out['corePce'] = {k: v for k, v in mand['corePce'].items() if k not in ('spark', 'url')}
+    if 'pce' in mand:
+        mandate_out['pce'] = {k: v for k, v in mand['pce'].items() if k not in ('spark', 'url')}
+    if 'unemployment' in mand:
+        mandate_out['unemployment'] = {k: v for k, v in mand['unemployment'].items() if k not in ('spark', 'url', 'naturalUrl')}
+    mandate_out['expectations'] = [{k: v for k, v in e.items() if k != 'url'} for e in mand.get('expectations', [])]
+
+    rls = rules(filtered, cutoff_day, pol)
+    rules_out = {k: v for k, v in rls.items() if k != 'note'}
+    if rls.get('available') and len(rls.get('rules', [])) >= 2:
+        rules_out['taylorRate'] = rls['rules'][0]['value']
+        rules_out['balancedRate'] = rls['rules'][1]['value']
+
+    return {
+        'available': bool(policy_out.get('available') or pricing_out.get('available')
+                          or mandate_out.get('available') or rules_out.get('available') or sep_out['available']),
+        'cutoff': cutoff_day,
+        'policy': policy_out,
+        'pricing': pricing_out,
+        'sep': sep_out,
+        'mandate': mandate_out,
+        'rules': rules_out,
+    }
+
+
 def build(s, schedule, press, speeches, calendar_events, reactions, now=None):
     now = now or datetime.now(timezone.utc)
     today = now.date().isoformat()

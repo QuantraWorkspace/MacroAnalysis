@@ -1,37 +1,37 @@
 {
   "live": "v2",
   "v2Model": "TREND_or_RYUSD_LF",
-  "decidedAt": "2026-11-10T13:28:21+00:00",
+  "decidedAt": "2026-12-09T15:58:29+00:00",
   "decision": {
     "live": "v2",
     "ship": true,
     "beatsV1DeflatedSharpe": true,
-    "beatsBuyHoldSharpe": false,
+    "beatsBuyHoldSharpe": true,
     "beatsBuyHoldDrawdown": true,
     "passesDeflatedBar": false,
     "rule": "Ship v2 only if its out-of-sample deflated Sharpe beats v1 and it beats buy-and-hold on Sharpe or max drawdown.",
-    "framing": "Risk reduction versus buy-and-hold, not a proven edge.",
+    "framing": null,
     "caveat": "No model clears the usual 0.95 deflated-Sharpe bar: any edge is unproven.",
     "v2Model": "TREND_or_RYUSD_LF"
   },
   "summary": {
     "v1": {
-      "deflated": 0.027,
-      "sharpe": 0.01,
+      "deflated": 0.057,
+      "sharpe": 0.1,
       "maxDD": -14.8
     },
     "V2_COMPOSITE_LS": {
-      "deflated": 0.141,
-      "sharpe": 0.22,
+      "deflated": 0.172,
+      "sharpe": 0.25,
       "maxDD": -29.0
     },
     "MOM_LF": {
-      "deflated": 0.463,
+      "deflated": 0.471,
       "sharpe": 0.47,
       "maxDD": -27.5
     },
     "TREND_or_RYUSD_LF": {
-      "deflated": 0.471,
+      "deflated": 0.479,
       "sharpe": 0.48,
       "maxDD": -31.4
     }

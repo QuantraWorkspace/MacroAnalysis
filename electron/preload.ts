@@ -51,7 +51,12 @@ const api: ElectronApi = {
   notify: (payload) => invoke('macro:notify', payload),
   onAlertClicked: (callback) => on('macro:alert-clicked', (_event, id) => callback(id)),
   getEventResearch: (eventId) => invoke('macro:get-event-research', eventId),
-  researchEvent: (eventId) => invoke('macro:research-event', eventId),
+  researchEvent: (eventId, opts) => invoke('macro:research-event', eventId, opts),
+  onResearchLog: (callback) => {
+    const handler = (_event: any, entry: any) => callback(entry);
+    on('macro:research-log', handler);
+    return () => off('macro:research-log', handler);
+  },
   exportEventAnalysis: (eventId, format) => invokeCurrentHandler('calendarExport', 'macro:export-event-analysis', { eventId, format }),
 
   // Local Storage & User Settings
@@ -60,7 +65,12 @@ const api: ElectronApi = {
   getAllSettings: () => invoke('macro:get-all-settings'),
 
   // External Links
-  openExternal: (url) => shell.openExternal(url),
+  openExternal: (url) => (/^https?:\/\//i.test(String(url || '').trim()) ? shell.openExternal(String(url).trim()) : Promise.resolve()),
+  onOpenSource: (callback) => {
+    const handler = (_event: any, payload: { url: string; title?: string }) => callback(payload);
+    on('macro:open-source', handler);
+    return () => off('macro:open-source', handler);
+  },
 
   // Listeners
   onDataUpdated: (callback) => {

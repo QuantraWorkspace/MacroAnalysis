@@ -92,14 +92,18 @@ def snapshot(event_id):
             blocks.extend([dict(kind='heading', text='Prediction outcome explanation', citations=[]),
                            dict(kind='paragraph', text=why, citations=[])])
     grounded = saved.get('evidenceVersion') == 1 and saved.get('groundingStatus') == 'grounded'
+    crawl_used = bool(saved.get('crawlUsed')) or any(
+        isinstance(s, dict) and s.get('evidence') == 'crawled source' for s in (saved.get('sources') or [])
+    )
+    grounded_label = 'Crawled source reference' if crawl_used else 'Search-grounded reference'
     sources = []
-    for group, rows in [('Search-grounded reference' if grounded else 'Background reading', saved.get('sources') or []),
+    for group, rows in [(grounded_label if grounded else 'Background reading', saved.get('sources') or []),
                         ('Background reading', saved.get('backgroundSources') or [])]:
         for source in rows:
             if not isinstance(source, dict) or not safe_url(source.get('url')):
                 continue
             sources.append(dict(kind=group, id=source.get('id'), title=text(source.get('title') or source['url']), url=source['url']))
-    valid_ids = {str(row['id']) for row in sources if row['kind'] == 'Search-grounded reference'}
+    valid_ids = {str(row['id']) for row in sources if row['kind'] == grounded_label}
     for row in blocks:
         ids = row['citations'] if isinstance(row['citations'], list) else []
         row['citations'] = [str(value) for value in ids if str(value) in valid_ids] if grounded else []
@@ -128,7 +132,8 @@ def snapshot(event_id):
         sources.insert(0, dict(kind='Calendar source', id=None, title='Calendar release data',
                               url=event.get('actualSourceUrl') or event['sourceUrl']))
     warning = text(saved.get('evidenceWarning')) or (
-        'Search-grounded references support the cited passages. Other claims remain unverified.' if grounded else
+        ('Verified crawled primary sources support the cited passages. Other claims remain unverified.' if crawl_used
+         else 'Search-grounded references support the cited passages. Other claims remain unverified.') if grounded else
         'Source support is unavailable. This saved report contains unverified AI analysis.')
     return dict(event=event, title=text(event.get('title')) or 'Economic event analysis',
                 fields=fields, blocks=blocks, sources=sources, warning=warning,

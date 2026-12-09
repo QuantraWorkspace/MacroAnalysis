@@ -3,6 +3,8 @@
 // USD moved on past release days of the same event, and what a hot or cold print would do to the
 // USD score and gold bias, computed by re-running the app's own scoring code.
 import { $ } from '../../core/dom';
+import { isResearchTerminalOpen } from '../../components/research-terminal';
+import { isSourcePopupOpen } from '../../components/source-popup';
 import { escape, number } from '../../core/format';
 import { loadLastGood, offlineText, saveLastGood, withTimeout } from '../../data/offline';
 import { calendarState } from './state';
@@ -156,5 +158,5 @@ export function initEventDay() {
   });
   $('close-event-day')?.addEventListener('click', closeEventDay);
   $('event-day-modal')?.addEventListener('click', e => { if (e.target.id === 'event-day-modal') closeEventDay(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeEventDay(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !isSourcePopupOpen() && !isResearchTerminalOpen()) closeEventDay(); });
 }

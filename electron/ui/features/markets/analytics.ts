@@ -91,11 +91,12 @@ function releasesHtml(d, note) {
 export async function renderAnalytics(force = false) {
   const flag = force ? ['--refresh'] : [];
   const jobs = [
-    ['gold-drivers', flag, async r => { const why = await runFeed('why-gold', [], undefined, { cacheKey: 'why-gold' }); set('mk-drivers-content', driversHtml(r.data, why.data, r.note)); }],
+    ['gold-drivers', flag, async r => { const why = await runFeed('why-gold', [], undefined, { cacheKey: 'why-gold', force }); set('mk-drivers-content', driversHtml(r.data, why.data, r.note)); }],
     ['cot', flag, r => set('mk-cot-content', cotHtml(r.data, r.note))],
     ['liquidity', flag, r => set('mk-liquidity-content', liquidityHtml(r.data, r.note))],
     ['heatmap', flag, r => set('mk-heatmap-content', heatmapHtml(r.data, r.note))],
     ['releases', [], r => set('mk-releases-content', releasesHtml(r.data, r.note))],
   ];
-  await Promise.all(jobs.map(async ([name, args, draw]) => draw(await runFeed(name, args, undefined, { cacheKey: name }))));
+  // gold-drivers is drawn only once why-gold is in, so its saved copy is not painted early.
+  await Promise.all(jobs.map(async ([name, args, draw]) => draw(await runFeed(name, args, undefined, { cacheKey: name, force, onCached: name === 'gold-drivers' ? undefined : draw }))));
 }

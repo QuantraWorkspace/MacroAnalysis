@@ -86,7 +86,7 @@ export async function renderFedBrief(force = false, write = false) {
   busy = true;
   try {
     const args = [...(force ? ['--refresh'] : []), ...(write ? ['--write'] : [])];
-    const r = await runFeed('fed-brief', args, undefined, { cacheKey: 'fed-brief' });
+    const r = await runFeed('fed-brief', args, undefined, { cacheKey: 'fed-brief', onCached: c => { if (c.data) show(c.data); } });
     const d = r.data;
     if (!d) { setHtml('fed-brief-content', errorState(`Unavailable · ${r.note || 'Fed documents could not be read.'}`, '#fed-refresh')); return; }
     show(d);

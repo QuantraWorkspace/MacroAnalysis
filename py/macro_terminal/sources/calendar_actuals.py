@@ -6,6 +6,7 @@ Only that JSON is decoded here; scripts and other page content are never run.
 """
 from config import FF_SOURCE_URL, UA_FF_FEED
 from datetime import date, datetime, timedelta, timezone
+from hashlib import sha256
 import json
 import math
 import re
@@ -143,6 +144,92 @@ def parse_actuals(html, coverage_start, now=None, currencies=('USD',)):
         raise ValueError('The actual-value provider did not return the requested calendar week.')
     return sorted((event for key, event in events.items() if key not in conflicts),
                   key=lambda event: (event['date'], event['title']))
+
+
+def parse_schedule(html, coverage_start, currencies=('USD',)):
+    """Extract the weekly schedule from the public Forex Factory calendar page HTML.
+
+    Uses the same event ID hash and normalized field shape as calendar_events.normalize(),
+    leaving actuals empty so with_actuals() remains the single verified actuals path.
+    """
+    start = _week_start(coverage_start)
+    end = start + timedelta(days=7)
+    page_url = source_url(coverage_start)
+    events = {}
+    impact_map = {'high': 'High', 'medium': 'Medium', 'low': 'Low', 'holiday': 'Holiday'}
+    for day in _days(html):
+        for row in day['events']:
+            if not isinstance(row, dict):
+                continue
+            currency = row.get('currency')
+            if currencies is not None and currency not in currencies:
+                continue
+            if not isinstance(currency, str):
+                continue
+            timestamp = row.get('dateline')
+            if isinstance(timestamp, bool) or not isinstance(timestamp, (int, str)):
+                continue
+            if isinstance(timestamp, str) and not timestamp.isdecimal():
+                continue
+            try:
+                when = datetime.fromtimestamp(int(timestamp), timezone.utc)
+            except (ValueError, OverflowError, OSError):
+                continue
+            when_et = when.astimezone(ET)
+            if not start <= when_et.date() < end:
+                continue
+            title = str(row.get('name') or '').strip()[:200]
+            if not title:
+                continue
+            when_iso = when.isoformat()
+            event_id = sha256(f'{title}|{when_iso}'.encode()).hexdigest()[:24]
+            time_label = str(row.get('timeLabel') or '').strip()
+            time_known = not (row.get('timeMasked') is True or _UNKNOWN_TIME.fullmatch(time_label))
+            impact_raw = str(row.get('impactName') or '').strip().lower()
+            events[event_id] = dict(
+                id=event_id,
+                title=title,
+                currency=currency[:3],
+                date=when_iso,
+                dateET=when_et.date().isoformat(),
+                timeKnown=time_known,
+                impact=impact_map.get(impact_raw, 'Unrated'),
+                consensus=str(row.get('forecast') if row.get('forecast') is not None else '').strip()[:100],
+                previous=str(row.get('previous') if row.get('previous') is not None else '').strip()[:100],
+                actual='',
+                sourceUrl=page_url,
+            )
+    if not events:
+        raise ValueError('The calendar page did not supply any valid events for the requested week.')
+    return dict(
+        events=sorted(events.values(), key=lambda e: (e['date'], e['title'])),
+        coverageStart=start.isoformat(),
+        coverageEnd=(start + timedelta(days=6)).isoformat(),
+    )
+
+
+def weekly_schedule(now=None, currencies=('USD',), opener=None):
+    """Fetch the current ET week's schedule and released actuals in one public-page request."""
+    now = now if now is not None else datetime.now(timezone.utc)
+    today_et = now.astimezone(ET).date()
+    coverage_start = (today_et - timedelta(days=(today_et.weekday() + 1) % 7)).isoformat()
+    url = source_url(coverage_start)
+    request = Request(url, headers={'User-Agent': UA_FF_FEED, 'Accept': 'text/html'})
+    fetch_open = opener or open_url
+    try:
+        with fetch_open(request, timeout=FETCH_TIMEOUT) as response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+    except (HTTPError, URLError, OSError, TimeoutError):
+        raise ValueError('The calendar provider is unavailable. Please try again later.') from None
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ValueError('The calendar provider response is too large.')
+    html = raw.decode('utf-8', errors='replace')
+    schedule = parse_schedule(html, coverage_start, currencies=currencies)
+    try:
+        actuals = parse_actuals(html, coverage_start, now, currencies=currencies)
+    except ValueError:
+        actuals = []
+    return schedule, actuals, url
 
 
 def released_actuals(coverage_start, now=None, currencies=('USD',)):

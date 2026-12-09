@@ -5,7 +5,7 @@ export function register(ctx: IpcContext) {
   const { handle, readSettings, writeSettings } = ctx;
   // Local settings key-value store
   handle('macro:get-setting', (_event, key) => {
-    if (key === '__quantra_runtime_capabilities__') return { workspace: true, analytics: true, calendarExport: true };
+    if (key === '__quantra_runtime_capabilities__') return { workspace: true, analytics: true, calendarExport: true, sourcePopupWebview: true, researchStream: true };
     const settings = readSettings();
     return settings[key];
   });

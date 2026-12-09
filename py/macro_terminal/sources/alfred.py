@@ -57,7 +57,10 @@ def fetch_first_release(series_id, start='2003-01-01', get=None, today=None):
     while y <= today.year:
         hi = min(y + ALFRED_CHUNK_YEARS, today.year + 1)
         obs_end = f'{hi - 1}-12-31'
-        rt_end = min(date(hi, 3, 31), today).isoformat()      # first releases of late-December obs land in the next year
+        rt_end = date(hi, 3, 31)                               # first releases of late-December obs land in the next year
+        # A window reaching the present must use FRED's open end: FRED rejects any dated realtime_end after its own US
+        # date, and a local date east of the US is a day ahead for half of every day.
+        rt_end = '9999-12-31' if rt_end >= today else rt_end.isoformat()
         out += _alfred_obs(dict(series_id=series_id, observation_start=f'{y}-01-01', observation_end=obs_end,
                                 realtime_start=f'{y}-01-01', realtime_end=rt_end), get)
         y = hi

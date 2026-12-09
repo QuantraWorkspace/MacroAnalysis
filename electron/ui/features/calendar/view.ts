@@ -54,6 +54,8 @@ async function renderCalendar(refresh = false) {
   calendarState.renderPending = false;
 
   let events = calendarState.data.events || [];
+  const allWeekEvents = events;
+  let fallbackNotice = '';
 
   // Filter by period and release status.
   const now = new Date();
@@ -84,11 +86,18 @@ async function renderCalendar(refresh = false) {
   }
 
   if (state.calPeriod === 'today') {
-    events = events.filter((ev: any) => {
+    const todayEvents = events.filter((ev: any) => {
       const evDateET = ev.dateET || ev.date.slice(0, 10);
       const evLocal = new Date(ev.date).toLocaleDateString('en-CA');
       return evDateET === todayET || evDateET === todayLocal || evDateET === todayUTC || evLocal === todayLocal;
     });
+    const noExtraFilters = !state.calSearch.trim() && state.calImpact === 'all' && !state.calUpcomingOnly && !state.calReleasedOnly;
+    if (!todayEvents.length && noExtraFilters && allWeekEvents.length) {
+      events = allWeekEvents;
+      fallbackNotice = 'No USD releases scheduled today — showing this week instead.';
+    } else {
+      events = todayEvents;
+    }
   } else if (state.calPeriod === 'tomorrow') {
     events = events.filter((ev: any) => {
       const evDateET = ev.dateET || ev.date.slice(0, 10);
@@ -112,12 +121,38 @@ async function renderCalendar(refresh = false) {
     events = events.filter((ev: any) => ev.title.toLowerCase().includes(q) || ev.impact.toLowerCase().includes(q));
   }
 
+  const fallbackEl = $('calendar-fallback-banner');
+  if (fallbackEl) {
+    if (fallbackNotice) {
+      const nextHigh = events.find((ev: any) => ev.impact === 'High' && ev.timeKnown && new Date(ev.date).getTime() > nowMs);
+      fallbackEl.innerHTML = `<span>${escape(fallbackNotice)}</span>${nextHigh ? `<button type="button" class="news-filter-btn" id="cal-jump-next-high">Next High-Impact: ${escape(nextHigh.title)}</button>` : ''}`;
+      const jumpBtn = $('cal-jump-next-high');
+      if (jumpBtn && nextHigh) {
+        jumpBtn.addEventListener('click', () => {
+          const row = tbody.querySelector(`tr[data-event-id="${nextHigh.id}"]`);
+          row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }
+    } else {
+      fallbackEl.innerHTML = '';
+    }
+  }
+
   renderCalendarSummary(events, nowMs);
 
   if (!events.length) {
     tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: var(--sp-6);">No scheduled events matching current filters.</td></tr>';
     return refreshed;
   }
+
+  // Identify simultaneous release bundles (same exact release timestamp).
+  const bundleCounts = new Map<string, number>();
+  for (const ev of events) {
+    if (ev.timeKnown && ev.date) {
+      bundleCounts.set(ev.date, (bundleCounts.get(ev.date) || 0) + 1);
+    }
+  }
+  const seenBundleStart = new Set<string>();
 
   const html = events.map((ev: any) => {
     const d = new Date(ev.date);
@@ -146,9 +181,14 @@ async function renderCalendar(refresh = false) {
     }
     const impactClass = ev.impact === 'High' ? 'impact-badge-high' : ev.impact === 'Medium' ? 'impact-badge-med' : 'impact-badge-low';
     const isPast = ev.timeKnown ? (d.getTime() <= nowMs) : (ev.dateET ? ev.dateET < todayET : false);
+    const bundleSize = ev.timeKnown && ev.date ? (bundleCounts.get(ev.date) || 0) : 0;
+    const isBundled = bundleSize >= 2;
+    const isBundleStart = isBundled && !seenBundleStart.has(ev.date);
+    if (isBundleStart) seenBundleStart.add(ev.date);
+    const rowClasses = ['cal-row', isBundled ? 'is-bundled' : '', isBundleStart ? 'is-bundle-start' : ''].filter(Boolean).join(' ');
 
     return `
-      <tr class="cal-row">
+      <tr class="${rowClasses}" data-event-id="${escape(ev.id)}">
         <td class="cal-cell-datetime">
           <div class="cal-date-label">${day}</div>
           <div class="cal-time-sub">
@@ -161,6 +201,7 @@ async function renderCalendar(refresh = false) {
           ${ev.currency === 'USD' && ev.impact === 'High' && eventKind(ev.title) ? `<button type="button" class="ed-open" data-event-day="${escape(ev.id)}">Event-day view</button>` : ''}
           <div class="cal-event-meta">
             <span class="cal-currency-tag">${escape(ev.currency || 'USD')}</span>
+            ${isBundled ? `<span class="cal-bundle-tag" title="Same-timestamp release bundle (${bundleSize} events) — predicting forecasts linked releases jointly with one composite Gold call">Bundle · ${bundleSize}</span>` : ''}
           </div>
         </td>
         <td class="cal-cell-impact"><span class="${impactClass}">${escape(ev.impact)}</span></td>
@@ -176,9 +217,9 @@ async function renderCalendar(refresh = false) {
           <span class="cal-empty-dash">—</span>
         </td>
         <td id="research-cell-${ev.id}" class="cal-cell-action" style="text-align: right;">
-          <button class="cal-action-btn ${isPast ? 'cal-action-why' : 'cal-action-predict'}" onclick="window.analyzeEvent('${ev.id}')" title="${isPast ? 'Run post-release analysis on actual number and why prediction was wrong/right' : 'Analyze release with Intelligent Engine'}">
-            <i data-lucide="${isPast ? 'help-circle' : 'sparkles'}"></i>
-            <span>${isPast ? 'Why Wrong?' : 'Predict'}</span>
+          <button class="cal-action-btn ${isPast ? 'cal-action-why' : 'cal-action-predict'}" onclick="window.analyzeEvent('${ev.id}')" title="${isPast ? 'Run post-release review comparing forecast against the released outcome' : isBundled ? `Predict ${bundleSize}-event release bundle jointly` : 'Analyze release with Intelligent Engine'}">
+            <i data-lucide="${isPast ? 'help-circle' : isBundled ? 'layers' : 'sparkles'}"></i>
+            <span>${isPast ? 'Post-Mortem' : isBundled ? 'Predict Bundle' : 'Predict'}</span>
           </button>
         </td>
       </tr>

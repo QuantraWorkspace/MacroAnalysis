@@ -27,6 +27,9 @@ import { initPro, renderPro } from './features/pro/view';
 import { initBackendStatus } from './data/backend';
 import { loadGoldLive, onGoldLive } from './features/gold/live';
 import { initRetryButtons } from './components/states';
+import { initIcons } from './components/icons';
+import { initResearchTerminal, openResearchTerminal } from './components/research-terminal';
+import { initSourcePopup, openSourcePopup } from './components/source-popup';
 import { initHomeStrip, renderHomeStrip } from './features/overview/home-strip';
 import { initCommandBar } from './shell/command-bar';
 import { initTableAlign } from './components/table-align';
@@ -51,6 +54,12 @@ registerViews({
   workspace: () => { void renderWorkspace(); }
 });
 
+initIcons();
+initSourcePopup();
+initResearchTerminal({
+  onViewReport: (eventId) => { void window.viewEventAnalysis(eventId); },
+  onRetry: (eventId, opts) => { void window.analyzeEvent(eventId, opts); },
+});
 initErrorHandlers();
 initBackendStatus();
 initWorldClocks();
@@ -109,5 +118,5 @@ window.showToast = showToast;
 window.quantraTerminal = {
   renderHomeStrip,
   state, summary, computeMacroCalculations, setTheme, switchView, showToast,
-  calendarSurprise, scoreContribution, runAlertCheck, openEventDay, selectTab
+  calendarSurprise, scoreContribution, runAlertCheck, openEventDay, selectTab, openSourcePopup, openResearchTerminal
 };

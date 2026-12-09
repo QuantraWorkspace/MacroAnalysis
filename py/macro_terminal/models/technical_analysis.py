@@ -1,12 +1,11 @@
 """Gold POI analysis using supplied candles; no invented market prices."""
-from config import GEMINI_GENERATE_URL
 import json
 from hashlib import sha256
 import sys
 from datetime import datetime, timezone
-from urllib.request import Request
 from http_util import open_url
 from forecast import config
+from llm_client import generate_content, has_any_key
 from technical_structure import calculate, HIGHER, SECONDS
 from candles import validate_input  # noqa: F401 - re-exported
 from datetime import timedelta
@@ -44,7 +43,7 @@ def validate_result(result, data):
 def analyze(payload):
     data = validate_input(payload)
     settings = config()
-    if not settings['key']:
+    if not has_any_key(settings):
         raise ValueError('Configure your Intelligent Engine API key first.')
     cutoff = datetime.fromisoformat(data['candles'][-1]['time']) + timedelta(seconds=SECONDS[data['timeframe']])
     if cutoff > datetime.now(timezone.utc):
@@ -76,14 +75,18 @@ Return JSON only: {"bias":"bullish|bearish|neutral", "summary":"brief evidence-b
 "reason":"specific supplied evidence and invalidation condition"}]}.
 Confidence is qualitative, not probability. Return empty zones if no clear candidate exists.
 Do not give position sizing or guarantee outcomes.'''
-    body = {'systemInstruction': {'parts': [{'text': prompt}]},
-            'contents': [{'role': 'user', 'parts': [{'text': json.dumps(data, allow_nan=False)}]}],
-            'generationConfig': {'responseMimeType': 'application/json', 'maxOutputTokens': 5000}}
-    request = Request(GEMINI_GENERATE_URL.format(model=settings['model']),
-                      data=json.dumps(body).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': settings['key']}, method='POST')
+    contents = [{'role': 'user', 'parts': [{'text': json.dumps(data, allow_nan=False)}]}]
+    generation = {'responseMimeType': 'application/json', 'maxOutputTokens': 5000}
     try:
-        with open_url(request, timeout=90) as response:
-            raw = json.load(response)
+        raw, _, _, _ = generate_content(
+            contents=contents,
+            settings=settings,
+            timeout=90,
+            system_instruction=prompt,
+            generation_config=generation,
+            search=False,
+            opener=open_url,
+        )
         candidate = raw['candidates'][0]
         if candidate.get('finishReason') != 'STOP':
             raise ValueError('Analysis did not finish. Try again.')

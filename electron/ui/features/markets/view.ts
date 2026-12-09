@@ -12,7 +12,10 @@ import { pairScores, rankPairs } from '../fx/pairs';
 import { renderAnalytics } from './analytics';
 import { SCHEDULE } from '../../core/config';
 
-const marketState = { cross: null, surprises: null, news: null, brief: null };
+const marketState = {
+  cross: null, surprises: null, news: null, newsNote: '', brief: null,
+  newsFilter: 'all', newsQuery: '', newsAiBusy: false,
+};
 const set = setHtml;
 const notice = (note) => note ? `<p class="mc-meta">${escape(note)}</p>` : '';
 const unavailable = (why) => `<span class="fx-chip" data-state="error" title="${escape(why || '')}">unavailable</span>`;
@@ -49,16 +52,80 @@ function surprisesHtml(d, note) {
     <p class="mc-meta">${escape(d.releases)} releases since ${escape(d.historySince || '—')}. ${escape(d.note || '')}</p>`;
 }
 
+const G10_ASSETS = new Set(['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD']);
+
+function newsTagsHtml(tags) {
+  if (!tags || typeof tags !== 'object') return '';
+  const biasTone = (b) => /bullish/i.test(b || '') ? 'bullish' : /bearish/i.test(b || '') ? 'bearish' : '';
+  const chips = [];
+  if (tags.goldBias) chips.push(`<span class="news-tag-pill" data-tone="${biasTone(tags.goldBias)}">Gold: ${escape(tags.goldBias)}</span>`);
+  if (tags.usdBias) chips.push(`<span class="news-tag-pill" data-tone="${biasTone(tags.usdBias)}">USD: ${escape(tags.usdBias)}</span>`);
+  if (tags.horizon) chips.push(`<span class="news-tag-pill">${escape(tags.horizon)}</span>`);
+  if (tags.confidence) chips.push(`<span class="news-tag-pill" data-tone="${/high/i.test(tags.confidence) ? 'accent' : ''}">${escape(tags.confidence)} conf</span>`);
+  if (Array.isArray(tags.affectedAssets) && tags.affectedAssets.length) {
+    chips.push(`<span class="news-tag-pill">${tags.affectedAssets.map(escape).join(', ')}</span>`);
+  }
+  return chips.length ? `<div class="news-ai-tags">${chips.join('')}</div>` : '';
+}
+
+function matchesNewsFilter(item, filter, query) {
+  const assets = new Set((item.assets || []).map(a => String(a).toUpperCase()));
+  for (const a of (item.aiImpactTags?.affectedAssets || [])) assets.add(String(a).toUpperCase());
+  if (filter === 'xau' && !assets.has('XAU')) return false;
+  if (filter === 'usd' && !assets.has('USD')) return false;
+  if (filter === 'g10' && ![...assets].some(a => G10_ASSETS.has(a))) return false;
+  if (filter === 'high' && item.impact !== 'high') return false;
+  if (filter === 'ai' && !item.aiImpact && !item.aiImpactTags) return false;
+  if (query) {
+    const hay = `${item.title || ''} ${item.summary || ''} ${item.source || ''} ${[...assets].join(' ')}`.toLowerCase();
+    if (!hay.includes(query)) return false;
+  }
+  return true;
+}
+
 function newsHtml(d, note) {
   if (!d) return errorState(note || 'Headlines unavailable.', '#mk-refresh');
-  const feeds = (d.feeds || []).map(f => `<span class="fx-chip" data-state="${f.ok ? 'ok' : 'error'}" title="${escape(f.error || f.url)}">${escape(f.name)}${f.ok ? '' : ' · unavailable'}</span>`).join(' ');
-  return `${notice(note)}<div class="exo-fx-strength">${feeds}<button type="button" class="btn-secondary" data-news-ai>Add AI impact notes</button></div>
+  const allItems = Array.isArray(d.items) ? d.items : [];
+  const allFeeds = Array.isArray(d.feeds) ? d.feeds : [];
+  const okCount = allFeeds.filter(f => f.ok).length;
+  const feedsList = allFeeds.map(f => `<span class="fx-chip" data-state="${f.ok ? 'ok' : 'error'}" title="${escape(f.error || f.url || '')}">${escape(f.name || '')}${f.ok ? '' : ' · unavailable'}</span>`).join(' ');
+  const aiCount = allItems.filter(i => i.aiImpact || i.aiImpactTags).length;
+  const query = String(marketState.newsQuery || '').trim().toLowerCase();
+  const filtered = allItems.filter(i => matchesNewsFilter(i, marketState.newsFilter, query));
+  const filterBtns = [
+    ['all', `All (${allItems.length})`],
+    ['xau', 'XAU'],
+    ['usd', 'USD'],
+    ['g10', 'G10 FX'],
+    ['high', 'High impact'],
+    ['ai', `AI-tagged${aiCount ? ` (${aiCount})` : ''}`],
+  ].map(([id, label]) => `<button type="button" class="news-filter-btn${marketState.newsFilter === id ? ' active' : ''}" data-news-filter="${id}">${escape(label)}</button>`).join('');
+  const aiBtnLabel = marketState.newsAiBusy ? 'Analyzing headlines…' : aiCount ? 'Refresh AI notes' : 'Add AI impact notes';
+  const feedsSummary = allFeeds.length
+    ? `<details class="news-feeds-details"><summary><span class="news-feeds-dot" data-state="${okCount === allFeeds.length ? 'ok' : 'warn'}"></span>${okCount}/${allFeeds.length} RSS feeds live</summary><div class="news-feeds-list">${feedsList}</div></details>`
+    : '';
+  return `${notice(note)}
+    <div class="news-toolbar">
+      <div class="news-filters" role="group" aria-label="Filter headlines">${filterBtns}</div>
+      <div class="news-toolbar-actions">
+        <input type="search" class="news-search-input" data-news-search aria-label="Search headlines" placeholder="Filter headlines…" value="${escape(marketState.newsQuery || '')}">
+        <button type="button" class="btn-secondary" data-news-ai ${marketState.newsAiBusy ? 'disabled aria-busy="true"' : ''}>${escape(aiBtnLabel)}</button>
+      </div>
+    </div>
+    ${feedsSummary}
     ${d.aiNote ? `<p class="mc-meta">${escape(d.aiNote)}</p>` : ''}
-    <ul class="news-list">${(d.items || []).map(i => `<li data-impact="${escape(i.impact)}"><span class="news-impact">${escape(i.impact)}</span>
-      <a href="${escape(i.link)}" target="_blank" rel="noopener noreferrer">${escape(i.title)}</a>
-      <small>${escape(i.source)} · ${escape(i.published ? formatTimestamp(i.published) : 'no date')} · ${(i.assets || []).map(escape).join(', ') || 'untagged'}</small>
-      ${i.aiImpact ? `<small class="claim-opinion">AI view: ${escape(i.aiImpact)} ${singleMark(i.aiImpactCheck)}</small>` : ''}</li>`).join('')}</ul>
-    <p class="mc-meta">Tags and impact use transparent keyword rules (scripts/config.py NEWS_*); they are not sentiment analysis.</p>`;
+    ${filtered.length ? `<ul class="news-list">${filtered.map(i => {
+      const impact = i.impact || 'low';
+      const tags = newsTagsHtml(i.aiImpactTags);
+      const rationale = i.aiImpact || i.aiImpactTags?.rationale || '';
+      return `<li data-impact="${escape(impact)}"><span class="news-impact">${escape(impact)}</span>
+      <a href="${escape(i.link || '#')}" target="_blank" rel="noopener noreferrer">${escape(i.title || '')}</a>
+      ${i.summary ? `<small class="news-summary">${escape(i.summary)}</small>` : ''}
+      <small>${escape(i.source || 'RSS')} · ${escape(i.published ? formatTimestamp(i.published) : 'no date')} · ${(i.assets || []).map(escape).join(', ') || 'untagged'}</small>
+      ${tags}
+      ${rationale ? `<small class="news-ai-rationale">AI view: ${escape(rationale)} ${singleMark(i.aiImpactCheck)}</small>` : ''}</li>`;
+    }).join('')}</ul>` : '<p class="accuracy-note">No headlines match the current filter.</p>'}
+    <p class="mc-meta">Tags and impact use transparent keyword rules (scripts/config.py NEWS_*); AI impact lines are model output, not advice.</p>`;
 }
 
 function briefHtml(d, note) {
@@ -79,41 +146,97 @@ function briefContext() {
 
 export async function loadCross(force = false) {
   if (marketState.cross && !force) return marketState.cross;
-  const r = await runFeed('cross-asset', force ? ['--refresh'] : [], undefined, { cacheKey: 'cross-asset' });
+  const r = await runFeed('cross-asset', force ? ['--refresh'] : [], undefined, {
+    cacheKey: 'cross-asset', onCached: c => { marketState.crossNote = c.note; set('mk-cross-content', crossHtml(c.data, c.note)); },
+  });
   marketState.cross = r.data; marketState.crossNote = r.note;
   return r.data;
 }
 
+// One panel: load, then draw. A failure is drawn into that panel only, so it never holds up or blanks the others.
+async function panel(id: string, load: () => Promise<string>) {
+  try { set(id, await load()); } catch (err) { set(id, errorState(err instanceof Error ? err.message : 'Unavailable.', '#mk-refresh')); }
+}
+
+// Every panel loads side by side and is drawn when its own data arrives. Only the brief waits, for FX:
+// its context reads the FX scores.
 export async function renderMarkets(force = false) {
   set('mk-status', force ? 'Refreshing free sources…' : '');
-  const [cross, sur, news] = await Promise.all([
-    loadCross(force),
-    runFeed('surprises', [], undefined, { cacheKey: 'surprises' }),
-    runFeed('news', force ? ['--refresh'] : [], undefined, { cacheKey: 'news' }),
-  ]);
-  set('mk-cross-content', crossHtml(cross, marketState.crossNote));
-  set('mk-surprise-content', surprisesHtml(sur.data, sur.note));
-  set('mk-news-content', newsHtml(news.data, news.note));
-  await loadFx();
-  const brief = await runFeed('brief', force ? ['--refresh'] : [], briefContext(), { cacheKey: 'brief' });
-  set('mk-brief-content', briefHtml(brief.data, brief.note));
-  await renderAnalytics(force);
-  set('mk-status', '');
+  try {
+    await Promise.allSettled([
+      panel('mk-cross-content', async () => crossHtml(await loadCross(force), marketState.crossNote)),
+      panel('mk-surprise-content', async () => {
+        const r = await runFeed('surprises', [], undefined, { cacheKey: 'surprises', force, onCached: c => set('mk-surprise-content', surprisesHtml(c.data, c.note)) });
+        return surprisesHtml(r.data, r.note);
+      }),
+      panel('mk-news-content', async () => {
+        const r = await runFeed('news', force ? ['--refresh'] : [], undefined, {
+          cacheKey: 'news',
+          onCached: c => {
+            marketState.news = c.data;
+            marketState.newsNote = c.note;
+            set('mk-news-content', newsHtml(c.data, c.note));
+          },
+        });
+        marketState.news = r.data;
+        marketState.newsNote = r.note;
+        return newsHtml(r.data, r.note);
+      }),
+      panel('mk-brief-content', async () => {
+        await loadFx();
+        const r = await runFeed('brief', force ? ['--refresh'] : [], briefContext(), { cacheKey: 'brief', onCached: c => set('mk-brief-content', briefHtml(c.data, c.note)) });
+        return briefHtml(r.data, r.note);
+      }),
+      renderAnalytics(force),
+    ]);
+  } finally {
+    set('mk-status', '');
+  }
 }
 
 export function initMarkets() {
   scheduleMorningBrief();
   $('mk-refresh')?.addEventListener('click', () => void renderMarkets(true));
   document.addEventListener('click', async e => {
-    if (e.target.closest?.('[data-news-ai]')) {
-      set('mk-news-content', '<p class="mc-meta">Asking Gemini (if a key is configured)…</p>');
-      const r = await runFeed('news', ['--ai'], undefined, { cacheKey: 'news' });
-      set('mk-news-content', newsHtml(r.data, r.note));
+    const filterBtn = e.target.closest?.('[data-news-filter]');
+    if (filterBtn && marketState.news) {
+      marketState.newsFilter = filterBtn.dataset.newsFilter || 'all';
+      set('mk-news-content', newsHtml(marketState.news, marketState.newsNote));
+      return;
+    }
+    const aiBtn = e.target.closest?.('[data-news-ai]');
+    if (aiBtn && !marketState.newsAiBusy) {
+      marketState.newsAiBusy = true;
+      aiBtn.disabled = true;
+      aiBtn.setAttribute('aria-busy', 'true');
+      aiBtn.textContent = 'Analyzing headlines…';
+      try {
+        const r = await runFeed('news', ['--ai'], undefined, { cacheKey: 'news' });
+        marketState.news = r.data;
+        marketState.newsNote = r.note;
+      } finally {
+        marketState.newsAiBusy = false;
+        set('mk-news-content', newsHtml(marketState.news, marketState.newsNote));
+      }
+      return;
     }
     if (e.target.closest?.('[data-brief-refresh]')) {
       set('mk-brief-content', '<p class="mc-meta">Rebuilding…</p>');
       const r = await runFeed('brief', ['--refresh'], briefContext(), { cacheKey: 'brief' });
       set('mk-brief-content', briefHtml(r.data, r.note));
+    }
+  });
+  document.addEventListener('input', e => {
+    const searchInput = e.target.closest?.('[data-news-search]');
+    if (searchInput && marketState.news) {
+      const caret = searchInput.selectionStart;
+      marketState.newsQuery = searchInput.value;
+      set('mk-news-content', newsHtml(marketState.news, marketState.newsNote));
+      const nextInput = $('mk-news-content')?.querySelector?.('[data-news-search]');
+      if (nextInput) {
+        nextInput.focus();
+        if (typeof caret === 'number') nextInput.setSelectionRange?.(caret, caret);
+      }
     }
   });
 }

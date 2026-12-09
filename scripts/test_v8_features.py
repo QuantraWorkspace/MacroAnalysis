@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import alfred
 import cross_asset
@@ -75,10 +77,125 @@ class News(unittest.TestCase):
         self.assertFalse(next(f for f in out['feeds'] if f['id'] == 'ecb')['ok'])
 
     def test_ai_notes_degrade(self):
-        payload = dict(items=[dict(title='Fed raises rates', impact='high', assets=['USD'])])
-        self.assertIn('GEMINI_API_KEY', news.add_ai_notes(dict(payload), generate=lambda p, n: None)['aiNote'])
-        got = news.add_ai_notes(dict(payload), generate=lambda p, n: '1. USD up, gold down')
-        self.assertEqual(got['items'][0]['aiImpact'], 'USD up, gold down')
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_file = Path(tmp) / 'news_ai_cache.json'
+            with patch.object(news, 'NEWS_AI_CACHE_FILE', cache_file):
+                base_items = [dict(title='Fed raises rates', impact='high', assets=['USD'])]
+                no_key = news.add_ai_notes(
+                    {'items': [dict(i) for i in base_items]},
+                    generate=lambda p, n: None,
+                    backdrop={},
+                    cache_path=cache_file,
+                )
+                self.assertIn('GEMINI_API_KEY', no_key['aiNote'])
+                got = news.add_ai_notes(
+                    {'items': [dict(i) for i in base_items]},
+                    generate=lambda p, n: '1. USD up, gold down',
+                    backdrop={},
+                    cache_path=cache_file,
+                )
+                self.assertEqual(got['items'][0]['aiImpact'], 'USD up, gold down')
+
+    def test_rss_summary_nested_html_and_asset_rules(self):
+        rss = '''<rss><channel><item>
+          <title>French inflation cools ahead of ECB meeting</title>
+          <description><![CDATA[<p>German and <b>Eurozone</b> bond yields dipped &amp; EURUSD firmed.</p>]]></description>
+          <link>https://example.com/eur</link>
+          <pubDate>Thu, 29 Oct 2026 12:00:00 GMT</pubDate>
+        </item></channel></rss>'''
+        feed = dict(id='reuters', name='Reuters', url='u', bank=False)
+        parsed = news.parse_feed(rss, feed)
+        self.assertEqual(parsed[0]['summary'], 'German and Eurozone bond yields dipped & EURUSD firmed.')
+        tagged_fr = news.tag(parsed[0])
+        self.assertIn('EUR', tagged_fr['assets'])
+        self.assertEqual(tagged_fr['impact'], 'high')
+        self.assertIn('EUR', news.tag({'title': 'German industrial orders rise'})['assets'])
+        self.assertIn('EUR', news.tag({'title': 'EURUSD breaks higher'})['assets'])
+        self.assertIn('JPY', news.tag({'title': 'BoJ signals policy shift'})['assets'])
+
+    def test_near_dedupe_xau_g10_priority_structured_tags_and_persistent_cache(self):
+        f_reuters = dict(id='reuters', name='Reuters', url='u1', bank=False)
+        f_bbg = dict(id='bbg', name='Bloomberg', url='u2', bank=False)
+        items_r = [dict(title='Gold surges past record high after soft CPI - Reuters', summary='Bullion rallies as US real yields drop.',
+                        link='https://x/1', published='2026-10-29T14:00:00+00:00', source='Reuters', feed='reuters')]
+        items_b = [dict(title='Gold surges past record high after soft CPI | Bloomberg', summary='',
+                        link='https://x/2', published='2026-10-29T14:01:00+00:00', source='Bloomberg', feed='bbg')]
+        # Add 70 low-priority crypto/oil items across 7 feeds (10 per feed) so NEWS_MAX_ITEMS (60) slicing exercises _priority_key.
+        noise_feeds = [
+            (
+                dict(id=f'f{fi}', name=f'Feed {fi}', url=f'u{fi}', bank=False),
+                [
+                    dict(title=f'Crypto desk topic{fi} item{i} venue{fi * 10 + i} update', summary='Digital asset flows.',
+                         link=f'https://x/c{fi}_{i}',
+                         published=f'2026-10-29T15:{(fi * 10 + i) % 60:02d}:00+00:00', source=f'Feed {fi}', feed=f'f{fi}')
+                    for i in range(10)
+                ],
+            )
+            for fi in range(7)
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_file = Path(tmp) / 'news_ai_cache.json'
+            built = news.build([(f_reuters, items_r), (f_bbg, items_b), *noise_feeds], {}, cache_path=cache_file)
+            gold_items = [it for it in built['items'] if 'Gold surges' in it['title']]
+            self.assertEqual(len(gold_items), 1)
+            self.assertEqual(gold_items[0]['source'], 'Reuters')  # richer summary kept
+            self.assertEqual(len(built['items']), news.NEWS_MAX_ITEMS)
+
+            # Test macro backdrop loading (from feed_cache.load) + structured JSON schema notes + persistent cache
+            def fake_load(name):
+                if name == 'cross-asset':
+                    return {'payload': {'gold': {'available': True, 'value': 2750.0, 'changes': {'1d': 1.2, '1w': 2.5}},
+                                        'assets': [{'id': 'real10', 'available': True, 'value': 1.95},
+                                                   {'id': 'dollar', 'available': True, 'changes': {'1d': -0.4}}]}}
+                if name == 'fed':
+                    return {'payload': {'policy': {'available': True, 'lower': 4.25, 'upper': 4.50}}}
+                return None
+
+            prompts_seen = []
+            def fake_gen(prompt, max_tokens):
+                prompts_seen.append(prompt)
+                return json.dumps({
+                    'notes': [{
+                        'index': 1,
+                        'affectedAssets': ['XAU', 'USD'],
+                        'goldBias': 'Bullish',
+                        'usdBias': 'Bearish',
+                        'horizon': '1-5d',
+                        'confidence': 'high',
+                        'rationale': 'Softer CPI and falling real yields support gold.',
+                    }],
+                })
+
+            payload = {'items': [
+                {'title': 'Bitcoin minor move #1', 'summary': 'Quiet crypto session.', 'impact': 'low', 'assets': ['CRYPTO'],
+                 'source': 'Bloomberg', 'published': '2026-10-29T15:01:00+00:00'},
+                {'title': 'Gold surges past record high after soft CPI - Reuters', 'summary': 'Bullion rallies as real yields drop.',
+                 'impact': 'high', 'assets': ['XAU', 'USD'], 'source': 'Reuters', 'published': '2026-10-29T14:00:00+00:00'},
+            ]}
+            with patch('feed_cache.load', side_effect=fake_load):
+                out = news.add_ai_notes(payload, generate=fake_gen, cache_path=cache_file)
+
+            self.assertEqual(len(prompts_seen), 1)
+            self.assertIn('2750.0', prompts_seen[0])  # macroBackdrop passed
+            self.assertIn('Bullion rallies as real yields drop.', prompts_seen[0])
+            gold_out = next(it for it in out['items'] if 'Gold surges' in it['title'])
+            self.assertEqual(gold_out['aiImpactTags']['goldBias'], 'Bullish')
+            self.assertEqual(gold_out['aiImpactTags']['usdBias'], 'Bearish')
+            self.assertEqual(gold_out['aiImpact'], 'Softer CPI and falling real yields support gold.')
+
+            # Second run with same headline (different trailing source suffix) hits persistent cache with 0 LLM calls.
+            payload2 = {'items': [
+                {'title': 'Gold surges past record high after soft CPI | Bloomberg', 'summary': 'Bullion rallies.',
+                 'impact': 'high', 'assets': ['XAU', 'USD'], 'source': 'Bloomberg', 'published': '2026-10-29T14:01:00+00:00'},
+            ]}
+            out2 = news.add_ai_notes(payload2, generate=lambda p, n: self.fail('cache should prevent LLM call'),
+                                     backdrop={}, cache_path=cache_file)
+            self.assertEqual(out2['items'][0]['aiImpactTags']['goldBias'], 'Bullish')
+
+            # Refresh hydration (build / hydrate_cached_ai_notes without --ai) restores cached AI notes with 0 LLM calls.
+            built_refresh = news.build([(f_bbg, items_b)], {}, cache_path=cache_file)
+            self.assertEqual(built_refresh['items'][0]['aiImpactTags']['goldBias'], 'Bullish')
 
 
 class Brief(unittest.TestCase):

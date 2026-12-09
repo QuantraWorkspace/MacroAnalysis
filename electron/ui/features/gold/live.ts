@@ -20,7 +20,10 @@ export async function loadGoldLive(force = false) {
   if (loading && !force) return loading;
   loading = (async () => {
     try {
-      const r = await runFeed('gold-bias-v2', force ? ['--refresh'] : [], undefined, { cacheKey: 'gold-bias-v2' });
+      const r = await runFeed('gold-bias-v2', force ? ['--refresh'] : [], undefined, {
+        cacheKey: 'gold-bias-v2',
+        onCached: c => { payload = c.data || null; note = c.note || null; listeners.forEach(fn => { try { fn(); } catch {} }); },
+      });
       payload = r.data || null; note = r.note || null;
     } catch (e: any) { payload = null; note = String(e?.message || e); }
     listeners.forEach(fn => { try { fn(); } catch {} });

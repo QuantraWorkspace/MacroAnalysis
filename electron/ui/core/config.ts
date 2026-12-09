@@ -29,6 +29,7 @@ export const CHART_COLORS = {
 };
 
 export const FEED_TIMEOUT_MS = 200000;
+export const FEED_FRESH_MS = 5 * 60000;   // a plain feed read younger than this is reused instead of re-running the script
 
 // Trade ideas: model output from bias + pair scores, never advice.
 export const IDEAS = {

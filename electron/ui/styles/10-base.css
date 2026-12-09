@@ -33,6 +33,7 @@ a:hover { text-decoration: underline; }
 /* Figures: tabular lining numerals wherever numbers line up; mono where they are read as data */
 .num, td, kbd, .value, [data-num], .update-val, .world-clock, .kpi-value, .home-tile-value, .fx-score { font-variant-numeric: tabular-nums lining-nums; font-feature-settings: var(--num-features); }
 svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+:where(svg.lucide) { width: 1em; height: 1em; flex-shrink: 0; }
 
 .bullish, .positive, .up { color: var(--bullish); }
 .bearish, .down { color: var(--bearish); }

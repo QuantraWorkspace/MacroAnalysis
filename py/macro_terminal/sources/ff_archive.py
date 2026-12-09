@@ -57,9 +57,20 @@ def coverage_of(rows):
     return normalize(rows)['coverageStart']
 
 
-def refresh(now=None, get=http_get, actuals_fn=None, archive_dir=None):
+def refresh(now=None, get=http_get, actuals_fn=None, archive_dir=None, skip_if_fresh_s=0):
+    from datetime import timedelta
     now = now or datetime.now(timezone.utc)
     d = archive_dir or FF_ARCHIVE_DIR
+    if skip_if_fresh_s:
+        today_et = now.date()
+        approx_week = (today_et - timedelta(days=(today_et.weekday() + 1) % 7)).isoformat()
+        try:
+            existing = json.loads((d / f'{approx_week}.json').read_text())
+            age = (now - datetime.fromisoformat(existing['updatedAt'])).total_seconds()
+            if 0 <= age < skip_if_fresh_s:
+                return existing
+        except (OSError, ValueError, KeyError):
+            pass
     raw = json.loads(get(FF_FEED_URL, browser=True))
     week = coverage_of(raw)
     path = d / f'{week}.json'

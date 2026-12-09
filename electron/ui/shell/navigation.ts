@@ -1,4 +1,6 @@
 import { closeAnalysisModal } from '../features/calendar/analysis-modal';
+import { isResearchTerminalOpen } from '../components/research-terminal';
+import { isSourcePopupOpen } from '../components/source-popup';
 import { $ } from '../core/dom';
 import { renderSourceStatus } from '../core/sources';
 import { state } from '../core/state';
@@ -14,16 +16,24 @@ const VIEW_META = {
   cockpit:     { group: 'Macro',  label: 'Overview',           key: '1' },
   observatory: { group: 'Macro',  label: 'Indicators',         key: '2' },
   calendar:    { group: 'Macro',  label: 'Calendar',           key: '3' },
-  fx:          { group: 'Macro',  label: 'FX & central banks', key: '8' },
-  fed:         { group: 'Macro',  label: 'Fed',                key: '=' },
-  markets:     { group: 'Macro',  label: 'Markets & news',     key: '9' },
-  trading:     { group: 'Macro',  label: 'Trading desk',       key: '0' },
-  exogenous:   { group: 'Gold',   label: 'XAU/USD value',      key: '4' },
-  technical:   { group: 'Gold',   label: 'Technical analysis', key: '5' },
-  accuracy:    { group: 'Review', label: 'Accuracy',           key: '6' },
+  fx:          { group: 'Macro',  label: 'FX & central banks', key: '4' },
+  fed:         { group: 'Macro',  label: 'Fed',                key: '5' },
+  markets:     { group: 'Macro',  label: 'Markets & news',     key: '6' },
+  trading:     { group: 'Macro',  label: 'Trading desk',       key: '7' },
+  exogenous:   { group: 'Gold',   label: 'XAU/USD value',      key: '8' },
+  technical:   { group: 'Gold',   label: 'Technical analysis', key: '9' },
+  accuracy:    { group: 'Review', label: 'Accuracy',           key: '0' },
   pro:         { group: 'Review', label: 'Risk & models',      key: '-' },
-  workspace:   { group: 'Review', label: 'My workspace',       key: '7' }
+  workspace:   { group: 'Review', label: 'My workspace',       key: '=' }
 };
+
+const GLOBAL_SHORTCUTS = [
+  { label: 'Command Bar (Search Views & Actions)', key: '⌘K' },
+  { label: 'Refresh Live FRED Data', key: 'R' },
+  { label: 'Toggle Dark / Light Theme', key: 'T' },
+  { label: 'Open Keyboard Help', key: '?' },
+  { label: 'Close Modal', key: 'ESC' },
+];
 
 function switchView(targetView: any) {
   state.view = targetView;
@@ -63,6 +73,7 @@ function initNavigation() {
 
   // Keyboard Shortcuts (1-7 for views in sidebar order, R for refresh, T for theme, ? for help)
   document.addEventListener('keydown', e => {
+    if (isSourcePopupOpen() || isResearchTerminalOpen()) return;
     if ((e.target as any).tagName === 'INPUT' || (e.target as any).tagName === 'SELECT' || (e.target as any).tagName === 'TEXTAREA') return;
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).isContentEditable) return;
 
@@ -92,17 +103,46 @@ function initNavigation() {
   });
 }
 
+let lastFocusedBeforeShortcuts: HTMLElement | null = null;
+
+function renderShortcutsModalList() {
+  const list = $('shortcuts-modal-list');
+  if (!list) return;
+  const rows = [
+    ...Object.values(VIEW_META).map(m => `<div class="shortcut-row"><span>${m.label}</span><span class="kbd">${m.key}</span></div>`),
+    ...GLOBAL_SHORTCUTS.map(s => `<div class="shortcut-row"><span>${s.label}</span><span class="kbd">${s.key}</span></div>`),
+  ];
+  list.innerHTML = rows.join('');
+}
+
 function openShortcutsModal() {
   const m = $('shortcuts-modal');
-  if (m) m.classList.add('open');
+  if (!m) return;
+  renderShortcutsModalList();
+  const activeEl = typeof document !== 'undefined' ? (document.activeElement as any) : null;
+  lastFocusedBeforeShortcuts = activeEl && typeof activeEl.focus === 'function' ? activeEl : null;
+  m.removeAttribute?.('aria-hidden');
+  m.classList.add('open');
+  const closeBtn = $('close-shortcuts-modal');
+  if (closeBtn && typeof closeBtn.focus === 'function') {
+    try { closeBtn.focus(); } catch {}
+  }
 }
 
 function closeShortcutsModal() {
   const m = $('shortcuts-modal');
-  if (m) m.classList.remove('open');
+  if (m) {
+    m.classList.remove('open');
+    m.setAttribute?.('aria-hidden', 'true');
+  }
+  if (lastFocusedBeforeShortcuts && typeof lastFocusedBeforeShortcuts.focus === 'function') {
+    try { lastFocusedBeforeShortcuts.focus(); } catch {}
+  }
+  lastFocusedBeforeShortcuts = null;
 }
 
 function initShortcuts() {
+  renderShortcutsModalList();
   $('shortcuts-btn').addEventListener('click', openShortcutsModal);
   $('close-shortcuts-modal').addEventListener('click', closeShortcutsModal);
   $('shortcuts-modal').addEventListener('click', (e: any) => {

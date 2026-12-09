@@ -58,10 +58,38 @@ SERVER_HOST = '127.0.0.1'
 SERVER_PORT = 8765
 LOOPBACK_NAMES = ('127.0.0.1', 'localhost')
 
-# Intelligent Engine (Gemini). The key comes only from the environment or .env.
+# Intelligent Engine providers (failover order: Gemini -> CoArena -> NVIDIA NIM -> SEA-LION).
+# Keys come only from keychain, environment, or the git-ignored .env.
 GEMINI_GENERATE_URL = 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+GEMINI_DEFAULT_MODELS = ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest')
+RESEARCH_ENSEMBLE_N = 3
+RESEARCH_TEMPERATURE = 0.1
+COARENA_BASE_URL = 'https://coarena.ai/api/v1'
+COARENA_DEFAULT_MODELS = ('gemini-3.8-flash', 'claude-haiku-5.5', 'gpt-6-luna', 'deepseek-v4.1-flash-1017', 'glm-5.3-flash')
+NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1'
+NVIDIA_DEFAULT_MODELS = (
+    'meta/llama-3.3-70b-instruct',
+    'meta/llama-3.1-70b-instruct',
+    'qwen/qwen2.5-72b-instruct',
+    'nvidia/llama-3.1-nemotron-70b-instruct',
+)
+SEALION_BASE_URL = 'https://api.sea-lion.ai/v1'
+SEALION_DEFAULT_MODELS = (
+    'aisingapore/Qwen-SEA-LION-v4.5-27B-IT',
+    'aisingapore/Qwen-SEA-LION-v4-32B-IT',
+    'aisingapore/Gemma-SEA-LION-v4-27B-IT',
+    'aisingapore/Llama-SEA-LION-v3.5-70B-R',
+)
 TIMEOUT_GEMINI = 60
 GEMINI_RETRY_429_S = 2.0
+LLM_STATE_FILE = CACHE_DIR / 'llm_key_state.json'
+LLM_MODELS_CACHE_FILE = CACHE_DIR / 'llm_models_cache.json'
+LLM_RATE_LIMIT_COOLDOWN_S = 180     # 3 min cooldown after transient RPM/TPM 429
+LLM_QUOTA_COOLDOWN_S = 1800         # 30 min cooldown after daily/quota 429
+LLM_CREDIT_COOLDOWN_S = 3600        # 60 min cooldown after 402 / insufficient credits
+LLM_AUTH_COOLDOWN_S = 3600          # 60 min cooldown after 401/403 bad/suspended key
+LLM_MODELS_CACHE_TTL_S = 21600      # 6 hours cache for /v1/models auto-discovery
+LLM_OPENAI_MAX_TOKENS = 4096        # safe output cap across OpenAI-compatible gateways
 
 # ---- Cross-asset context (free FRED daily series; gold from XAUS). ----
 # DXY (ICE) is not free; the Fed broad dollar index is used and labelled as a substitute.
@@ -116,6 +144,8 @@ NEWS_UNAVAILABLE = [dict(id='kitco', name='Kitco', url='https://www.kitco.com/ne
 NEWS_MAX_ITEMS = 60
 NEWS_PER_FEED_MAX = 10
 NEWS_TTL_MIN = 20
+NEWS_AI_CACHE_FILE = CACHE_DIR / 'news_ai_cache.json'
+NEWS_AI_CACHE_TTL_H = 168
 
 # ---- Morning brief ----
 BRIEF_DIR = LOCAL_DIR / 'brief'
@@ -131,12 +161,13 @@ ALFRED_KEY_URL = 'https://fred.stlouisfed.org/docs/api/api_key.html'
 NEWS_ASSET_RULES = {
     'XAU': r'\bgold\b|bullion|xau',
     'USD': r'\bfed\b|fomc|powell|dollar|treasur|\bu\.?s\.?\b|payroll|\bcpi\b',
-    'EUR': r'\becb\b|lagarde|euro\b|eurozone|euro area|\beur',
-    'GBP': r'bank of england|\bboe\b|bailey|sterling|\bgbp|\buk\b|britain',
-    'JPY': r'\bboj\b|bank of japan|ueda|\byen\b|\bjpy|japan',
-    'AUD': r'\brba\b|reserve bank of australia|aussie|\baud\b|australia',
-    'CAD': r'bank of canada|\bboc\b|loonie|\bcad\b|canada',
-    'CHF': r'\bsnb\b|swiss|franc|\bchf\b',
+    'EUR': r'\becb\b|lagarde|euro\b|eurozone|euro area|\beur|\bfrench\b|\bgerman\b|\bfrance\b|\bgermany\b|\bitaly\b|\bspain\b|bundesbank|\bbunds?\b',
+    'GBP': r'bank of england|\bboe\b|bailey|sterling|\bgbp|gbp\b|\buk\b|britain|british|gilts?',
+    'JPY': r'\bboj\b|bank of japan|ueda|\byen\b|\bjpy|jpy\b|japan|japanese|tankan|\bjgb\b',
+    'AUD': r'\brba\b|reserve bank of australia|aussie|\baud\b|\baud(?=/|(?:usd|jpy|nzd|cad|chf)\b)|(?:eur|gbp)aud\b|australia|australian|bullock',
+    'CAD': r'bank of canada|\bboc\b|loonie|\bcad\b|\bcad(?=/|jpy\b|chf\b)|(?:usd|eur|gbp|aud|nzd)cad\b|canada|canadian|macklem',
+    'CHF': r'\bsnb\b|swiss|franc|\bchf|chf\b|schlegel',
+    'NZD': r'\brbnz\b|reserve bank of new zealand|kiwi|\bnzd|nzd\b|new zealand',
     'OIL': r'\boil\b|crude|opec|brent|\bwti\b',
     'EQ': r'stocks|equities|s&p|nasdaq|dow\b',
     'CRYPTO': r'bitcoin|crypto|\bbtc\b',

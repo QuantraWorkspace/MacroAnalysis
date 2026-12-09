@@ -46,6 +46,35 @@ class FeedCacheTests(unittest.TestCase):
             self.assertEqual(list(history), ['a'])
             self.assertEqual(append_history(events, path)['a']['actual'], '0.4%')
 
+    def test_failed_refresh_backs_off_instead_of_refetching_every_call(self):
+        from feed_cache import cached_or_fetch, save
+        with tempfile.TemporaryDirectory() as tmp:
+            save('slow', [1, 2], tmp, now=datetime(2026, 1, 1, tzinfo=timezone.utc))   # stale: past the 1h TTL
+            calls = []
+
+            def fail():
+                calls.append(1)
+                raise ValueError('ALFRED HTTP 400 for X.')
+            self.assertEqual(cached_or_fetch('slow', fail, 1, cache_dir=tmp), [1, 2])
+            self.assertEqual(cached_or_fetch('slow', fail, 1, cache_dir=tmp), [1, 2])
+            self.assertEqual(len(calls), 1)                                  # second call served from cache, no fetch
+            self.assertEqual(cached_or_fetch('slow', lambda: [3], 1, force=True, cache_dir=tmp), [3])
+            self.assertEqual(cached_or_fetch('slow', fail, 1, cache_dir=tmp), [3])   # success cleared the backoff; fresh
+            self.assertEqual(len(calls), 1)
+
+    def test_backoff_keeps_dict_payloads_marked_offline(self):
+        from feed_cache import cached_or_fetch, save
+        with tempfile.TemporaryDirectory() as tmp:
+            save('d', {'v': 1}, tmp, now=datetime(2026, 1, 1, tzinfo=timezone.utc))
+
+            def fail():
+                raise ValueError('Source down.')
+            cached_or_fetch('d', fail, 1, cache_dir=tmp)
+            again = cached_or_fetch('d', lambda: self.fail('should not refetch during backoff'), 1, cache_dir=tmp)
+            self.assertTrue(again['offline'])
+            self.assertEqual(again['offlineReason'], 'Source down.')
+            self.assertEqual(again['cachedAt'], '2026-01-01T00:00:00+00:00')
+
 
 if __name__ == '__main__':
     unittest.main()

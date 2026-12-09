@@ -1,6 +1,36 @@
 /* --------------------------------------------------------------------------
    ACCURACY ANALYTICS, RISK & MODELS
    -------------------------------------------------------------------------- */
+.acc-win { color: var(--bullish); font-weight: 600; }
+.acc-loss { color: var(--bearish); }
+.acc-gate-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.acc-gate-bar {
+  display: inline-block;
+  width: 56px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  vertical-align: middle;
+}
+.acc-gate-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent-cyan);
+  border-radius: inherit;
+}
+.acc-gate-fill.is-ready { background: var(--bullish); }
+.acc-move-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 2px;
+}
 .heatmap td.heat-cell { text-align: center; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .heat-cell[data-heat="1"] { background: var(--accent-tint-2); }
 .heat-cell[data-heat="2"] { background: var(--accent-tint-3); }

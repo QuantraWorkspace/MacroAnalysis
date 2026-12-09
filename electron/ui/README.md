@@ -16,6 +16,11 @@ A high-performance institutional macro trading workstation that bridges live mac
 3. **📊 Indicator Monitor & Observatory**:
    - 15 macroeconomic indicators with sparklines, percentiles, interactive time-series SVG chart, and Intelligent Engine forward nowcasting.
 
+4. **🧭 Research & Risk Review**:
+   - Combines the current deterministic gold-bias model context with journal portfolio risk.
+   - Shows expected shortfall, stop-loss risk, exposure concentration, risk-budget checks, review flags, next actions, and an immutable input fingerprint.
+   - This view is deliberately not an order generator; AI can explain the record later, but it cannot change the numerical controls.
+
 ## Start
 
 Double-click `Start Dashboard.command`, or run `python3 scripts/serve_dashboard.py --open` from the project folder. Open http://127.0.0.1:8765.
@@ -170,3 +175,7 @@ Record simulated XAU/USD trades in USD per troy ounce and quantities in troy oun
 Record an exit price, exit time, total additional costs, and exit notes. Prices should already include intended spread/slippage; only additional costs belong in the cost field to avoid double counting. Net result is `(exit − entry) × ounces × direction − additional costs`, with direction +1 for long and −1 for short. Closed records are frozen; exit time cannot precede entry. Journal totals describe manually recorded paper trades, not validated live strategy performance or AI accuracy. CSV export includes analysis IDs and protects free-text cells against spreadsheet formula injection.
 
 Preferences and trade records are stored locally in `.local/workspace/journal.json` with locked atomic writes. Browser and Electron share the same workspace. Nothing is sent to a broker or an AI provider by these workspace actions. Restart Electron after updating IPC/preload; reload browser pages after UI changes.
+
+### Research & Risk Engine
+
+The `research-risk` feed is a deterministic review snapshot built from the local trade journal, the risk model, and the cached gold-bias-v2 result. It records the engine version, generated time, source list, and SHA-256 input fingerprint. Expected shortfall is withheld until at least 50 common daily observations exist; stop-loss risk excludes missing or incorrectly placed stops and raises a review flag. Supplying `equity` and `riskBudgetPct` as feed input enables a portfolio budget check. The engine never creates an order, entry, target, or size recommendation.

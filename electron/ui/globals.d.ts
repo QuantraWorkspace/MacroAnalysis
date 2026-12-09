@@ -4,10 +4,12 @@ declare const lucide: { createIcons(options?: any): void };
 
 interface Window {
   electronAPI?: any;
+  lucide?: { createIcons(options?: { root?: ParentNode | null }): void };
   showToast: typeof import('./core/notifications').showToast;
-  analyzeEvent: (eventId: string) => Promise<void>;
+  analyzeEvent: (eventId: string, opts?: { force?: boolean }) => Promise<void>;
   viewEventAnalysis: (eventId: string) => Promise<void>;
   runPostMortem: (eventId: string) => Promise<void>;
+  openResearchTerminal?: (eventId: string) => void;
   quantraTerminal: {
     state: typeof import('./core/state').state;
     summary: typeof import('./features/macro/calculations').summary;
@@ -21,5 +23,7 @@ interface Window {
     openEventDay?: (eventId: string) => void;
     selectTab?: (view: string, tab: string) => void;
     renderHomeStrip?: () => void;
+    openSourcePopup?: (url: string, meta?: { title?: string; agency?: string }) => Promise<void>;
+    openResearchTerminal?: (eventId: string) => void;
   };
 }

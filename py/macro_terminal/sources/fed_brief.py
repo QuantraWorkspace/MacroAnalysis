@@ -297,9 +297,10 @@ def write(crawled, now=None, settings=None, generate=None):
     """Gemini brief over the crawled documents, closed-book, with every quote checked."""
     from economic_calendar import generate_report
     from forecast import config
+    from llm_client import has_any_key
     now = now or datetime.now(timezone.utc)
     settings = settings or config()
-    if not settings.get('key'):
+    if not has_any_key(settings):
         raise ValueError(NO_KEY)
     docs = crawled['docs']
     raw, model, _, _ = (generate or generate_report)(

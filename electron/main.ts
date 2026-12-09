@@ -78,8 +78,91 @@ async function dbCommand(action: string, ...args: string[]) {
   }
 }
 
-async function calendarCommand(action: string, eventId?: string, payload?: object) {
+const RESEARCH_STREAM_PREFIX = '__MT_STREAM__';
+
+function emitResearchLog(eventId: string, entry: Record<string, unknown>) {
+  try {
+    mainWindow?.webContents?.send?.(('macro:research-log' satisfies IpcChannel), { eventId, ...entry });
+  } catch {}
+}
+
+function streamResearchCommand(eventId: string, force = false): Promise<any> {
+  return new Promise(resolve => {
+    const args = ['-u', path.join(PROJECT_DIR, 'scripts', 'economic_calendar.py'), 'research', '--data', getDataFilePath(), '--event', eventId];
+    if (force) args.push('--force');
+    let child: any;
+    try {
+      child = spawn(PYTHON, args, {
+        env: { ...process.env, PYTHONUNBUFFERED: '1', MACRO_TERMINAL_STREAM: '1' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch {
+      resolve({ error: 'The calendar service is unavailable. Please try again.' });
+      return;
+    }
+
+    let settled = false;
+    let stdout = '';
+    let stderrBuf = '';
+    const finish = (result: any) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+
+    const flushLine = (rawLine: string) => {
+      const line = rawLine.trim();
+      if (!line) return;
+      if (line.startsWith(RESEARCH_STREAM_PREFIX)) {
+        try {
+          const parsed = JSON.parse(line.slice(RESEARCH_STREAM_PREFIX.length));
+          if (parsed && typeof parsed === 'object') {
+            emitResearchLog(eventId, parsed);
+            return;
+          }
+        } catch {}
+      }
+      emitResearchLog(eventId, { ts: Date.now() / 1000, stage: 'engine', level: 'warn', tag: 'LOG', msg: line.slice(0, 400) });
+    };
+
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch {}
+      emitResearchLog(eventId, { ts: Date.now() / 1000, stage: 'error', level: 'error', tag: 'TIMEOUT', msg: 'Analysis timed out after 190s.' });
+      finish({ error: 'The calendar service is unavailable or timed out. Please try again.' });
+    }, 190000);
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      if (stdout.length < 2000000) stdout += chunk.toString('utf8');
+    });
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderrBuf += chunk.toString('utf8');
+      let nl = stderrBuf.indexOf('\n');
+      while (nl !== -1) {
+        flushLine(stderrBuf.slice(0, nl));
+        stderrBuf = stderrBuf.slice(nl + 1);
+        nl = stderrBuf.indexOf('\n');
+      }
+    });
+    child.on('error', () => {
+      finish({ error: 'The calendar service is unavailable or timed out. Please try again.' });
+    });
+    child.on('close', () => {
+      if (stderrBuf) flushLine(stderrBuf);
+      try {
+        finish(JSON.parse(stdout));
+      } catch {
+        finish({ error: 'The calendar service is unavailable or timed out. Please try again.' });
+      }
+    });
+  });
+}
+
+async function calendarCommand(action: string, eventId?: string, payload?: any) {
   if (!['calendar', 'accuracy'].includes(action) && (typeof eventId !== 'string' || !/^[a-f0-9]{24}$/.test(eventId))) return { error: 'Invalid calendar event.' };
+  if (action === 'research' && eventId) {
+    return streamResearchCommand(eventId, Boolean(payload?.force));
+  }
   try {
     const args = [path.join(PROJECT_DIR, 'scripts', 'economic_calendar.py'), action, '--data', getDataFilePath()];
     if (eventId) args.push('--event', eventId);
@@ -289,6 +372,10 @@ async function refreshForeignBenchmarks(previous: any = {}) {
   };
 }
 
+function isHttpUrl(url: unknown): boolean {
+  return /^https?:\/\//i.test(String(url || '').trim());
+}
+
 // Create the native window
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -304,10 +391,35 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      webviewTag: true,
       spellcheck: false,
       devTools: true
     }
   });
+
+  if (mainWindow.webContents) {
+    mainWindow.webContents.on?.('will-attach-webview', (event: any, webPreferences: any, params: any) => {
+      delete webPreferences.preload;
+      webPreferences.nodeIntegration = false;
+      webPreferences.contextIsolation = true;
+      webPreferences.sandbox = true;
+      if (!isHttpUrl(params?.src)) {
+        event.preventDefault();
+      }
+    });
+    mainWindow.webContents.setWindowOpenHandler?.(({ url }: { url: string }) => {
+      if (isHttpUrl(url)) {
+        mainWindow?.webContents?.send?.(('macro:open-source' satisfies IpcChannel), { url });
+      }
+      return { action: 'deny' };
+    });
+    mainWindow.webContents.on?.('will-navigate', (event: any, url: string) => {
+      if (isHttpUrl(url)) {
+        event.preventDefault();
+        mainWindow?.webContents?.send?.(('macro:open-source' satisfies IpcChannel), { url });
+      }
+    });
+  }
 
   const indexPath = path.join(UI_DIR, 'index.html');
   mainWindow.loadFile(indexPath);
@@ -361,6 +473,17 @@ app.whenReady().then(() => {
   startAutoUpdate();
   // Optional local web API (browser mode on 127.0.0.1): supervised and restarted with backoff if it dies.
   if (process.env.MACRO_TERMINAL_SERVE === '1' || readSettings().serveDashboard === true) runtime.supervise('serve_dashboard', [path.join(SCRIPTS_DIR, 'serve_dashboard.py')]);
+
+  app.on('web-contents-created', (_event: any, contents: any) => {
+    if (contents?.getType?.() !== 'webview') return;
+    contents.setWindowOpenHandler?.(({ url }: { url: string }) => {
+      if (isHttpUrl(url)) contents.loadURL(url);
+      return { action: 'deny' };
+    });
+    contents.on?.('will-navigate', (navEvent: any, url: string) => {
+      if (!isHttpUrl(url)) navEvent.preventDefault();
+    });
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

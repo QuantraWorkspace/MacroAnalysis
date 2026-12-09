@@ -21,10 +21,12 @@ export const IPC_CHANNELS = [
   'macro:get-setting',
   'macro:gold-market-data',
   'macro:notify',
+  'macro:open-source',
   'macro:record-actual',
   'macro:refresh-fred',
   'macro:renderer-log',
   'macro:research-event',
+  'macro:research-log',
   'macro:save-data',
   'macro:save-setting',
   'macro:technical-analysis',
@@ -62,11 +64,13 @@ export interface ElectronApi {
   notify: Invoke<[payload: unknown]>;
   onAlertClicked: (callback: (id: string | null) => void) => void;
   getEventResearch: Invoke<[eventId: string]>;
-  researchEvent: Invoke<[eventId: string]>;
+  researchEvent: Invoke<[eventId: string, opts?: { force?: boolean }]>;
+  onResearchLog: (callback: (entry: any) => void) => () => void;
   exportEventAnalysis: Invoke<[eventId: string, format: 'xlsx' | 'pdf']>;
   getSetting: Invoke<[key: string]>;
   saveSetting: Invoke<[key: string, value: unknown]>;
   getAllSettings: Invoke;
   openExternal: (url: string) => Promise<void>;
+  onOpenSource: (callback: (payload: { url: string; title?: string }) => void) => () => void;
   onDataUpdated: (callback: (value: unknown) => void) => () => void;
 }

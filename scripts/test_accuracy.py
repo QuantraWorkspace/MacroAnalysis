@@ -1,9 +1,11 @@
-"""Forecast integrity and arithmetic checks, isolated from real saved forecasts."""
+"""Forecast integrity, cohort separation, benchmarks, and 15m/60m gold grading checks (isolated)."""
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+
 import accuracy as a
 import gold_call
 
@@ -12,11 +14,13 @@ class AccuracyTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        patcher = patch.object(a, 'LEDGER', Path(tmp.name) / 'accuracy.json')
+        self.tmp_dir = Path(tmp.name)
+        patcher = patch.object(a, 'LEDGER', self.tmp_dir / 'accuracy.json')
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.event = {'id': 'a' * 24, 'title': 'Payrolls', 'date': '2026-10-02T12:30:00+00:00', 'timeKnown': True, 'consensus': '120K'}
-        self.prediction = {'predictedValue': '100K', 'model': 'test'}
+        self.event = {'id': 'a' * 24, 'title': 'Payrolls', 'date': '2026-10-02T12:30:00+00:00', 'timeKnown': True,
+                      'consensus': '120K', 'previous': '110K'}
+        self.prediction = {'predictedValue': '100K', 'model': 'test', 'promptVersion': 2}
         self.before = '2026-10-02T12:00:00+00:00'
         self.after = datetime(2026, 10, 2, 13, tzinfo=timezone.utc)
 
@@ -28,7 +32,7 @@ class AccuracyTests(unittest.TestCase):
 
     def test_prediction_and_actual_are_immutable(self):
         self.assertTrue(self.freeze())
-        self.assertFalse(a.freeze(self.event, {'predictedValue': '200K'}, self.before))
+        self.assertFalse(a.freeze(self.event, {'predictedValue': '200K', 'promptVersion': 2}, self.before))
         self.actual()
         with self.assertRaisesRegex(ValueError, 'already frozen'):
             self.actual('200K')
@@ -41,7 +45,8 @@ class AccuracyTests(unittest.TestCase):
             self.assertFalse(a.freeze(self.event, self.prediction, completion))
         self.assertFalse(a.freeze({**self.event, 'timeKnown': False}, self.prediction, self.before))
         self.assertFalse(a.freeze(self.event, {**self.prediction, 'isPostRelease': True}, self.before))
-        self.assertFalse(a.freeze(self.event, {'predictedValue': 'Insufficient evidence'}, self.before))
+        self.assertFalse(a.freeze(self.event, {'predictedValue': 'Insufficient evidence', 'promptVersion': 4}, self.before))
+        self.assertFalse(a.freeze(self.event, {'predictedValue': '120K', 'abstained': True, 'promptVersion': 4}, self.before))
         self.assertEqual(a.report()['events'], [])
 
     def test_unit_conversion_error_and_consensus(self):
@@ -51,21 +56,26 @@ class AccuracyTests(unittest.TestCase):
         self.assertEqual(row['error'], -50)
         self.assertEqual(row['absoluteError'], 50)
         self.assertEqual(row['consensusError'], 30)
+        self.assertEqual(row['persistenceError'], 40)
+        self.assertEqual(row['hoursBeforeRelease'], 0.5)
         self.assertEqual(group['unit'], 'K')
         self.assertEqual(group['bias'], -50)
         self.assertEqual(group['mae'], 50)
         self.assertEqual(group['consensusMae'], 30)
+        self.assertEqual(group['persistenceMae'], 40)
 
     def test_missing_consensus_uses_paired_subset(self):
         self.freeze(); self.actual()
         second = {**self.event, 'id': 'b' * 24, 'consensus': ''}
-        a.freeze(second, {'predictedValue': '150K'}, self.before)
+        a.freeze(second, {'predictedValue': '150K', 'promptVersion': 2}, self.before)
         a.record_actual(second['id'], '150K', 'https://www.bls.gov/', self.after)
         group = a.report()['groups'][0]
         self.assertEqual(group['count'], 2)
         self.assertEqual(group['mae'], 25)
         self.assertEqual(group['pairedModelMae'], 50)
         self.assertEqual(group['consensusCount'], 1)
+        self.assertEqual(group['persistenceCount'], 2)
+        self.assertEqual(group['persistenceMae'], 40)
 
     def test_actual_validation_and_pre_release_rejection(self):
         self.freeze()
@@ -79,10 +89,9 @@ class AccuracyTests(unittest.TestCase):
     def test_groups_never_mix_percent_and_levels(self):
         self.freeze(); self.actual()
         second = {**self.event, 'id': 'b' * 24, 'consensus': '0.3%'}
-        a.freeze(second, {'predictedValue': '0.2%'}, self.before)
+        a.freeze(second, {'predictedValue': '0.2%', 'promptVersion': 2}, self.before)
         a.record_actual(second['id'], '0.4%', 'https://www.bls.gov/', self.after)
         self.assertEqual(len(a.report()['groups']), 2)
-
 
     def add(self, n, consensus, predicted, actual=None, version=2, grounding='grounded', **extra):
         """Freeze one prediction (and optionally record its actual) under a unique event id."""
@@ -102,6 +111,7 @@ class AccuracyTests(unittest.TestCase):
         row = a.report()['events'][0]
         self.assertEqual((row['promptVersion'], row['searchUsed'], row['previous']), (2, True, '80K'))
         self.assertEqual(row['cohort'], 'blind-grounded')
+        self.assertEqual(row['hoursBeforeRelease'], 0.5)
 
     def test_legacy_rows_without_new_fields_are_cohort_legacy(self):
         a.freeze(self.event, {'predictedValue': '100K'}, self.before)
@@ -146,7 +156,6 @@ class AccuracyTests(unittest.TestCase):
             self.assertTrue(self.cohort('blind-grounded')['enough'])
             self.assertEqual(a.report()['minIndependent'], 3)
 
-
     def test_estimates_with_fetched_indicators_are_their_own_cohort(self):
         self.add(1, '120K', '100K', '110K', version=3, grounding='unverified', leadingInputs=['ADPMNUSNERSA'])
         self.add(2, '120K', '100K', '110K', version=3, grounding='unverified')
@@ -162,17 +171,24 @@ class AccuracyTests(unittest.TestCase):
     def test_gold_move_is_graded_once_after_the_window_closes(self):
         self.add(1, '120K', '130K', goldDirection='Bearish (Down)', goldBasis='rule')   # released 12:30 UTC
         self.add(2, '120K', '130K', goldDirection='Bullish (Up)', goldBasis='rule')
-        # Candles 11:30 to 14:00: the close at 12:30 is 2000, at 13:30 it is 1990.
+        # Candles 11:30 to 14:00: close at 12:30 is 2000, at 12:45 is 1998 (-0.1%), at 13:30 is 1990 (-0.5%).
         candles = self.candles('2026-10-02T11:30:00+00:00', [2001, 2002, 2003, 2000, 1998, 1995, 1992, 1990, 1991, 1989])
+        open_window = datetime(2026, 10, 2, 12, 40, tzinfo=timezone.utc)
+        self.assertEqual(gold_call.grade_gold(open_window, fetch=lambda: candles), 0)   # 15m window still open
         early = datetime(2026, 10, 2, 13, 30, tzinfo=timezone.utc)
-        self.assertEqual(gold_call.grade_gold(early, fetch=lambda: candles), 0)   # the 60-minute window is still open
+        self.assertEqual(gold_call.grade_gold(early, fetch=lambda: candles), 2)   # 15m window closed; 60m still open
+        rows = {r['eventId']: r for r in a.report()['events']}
+        self.assertEqual(rows[f'{1:024x}']['goldMove15m']['pct'], -0.1)
+        self.assertNotIn('goldMove', rows[f'{1:024x}'])
         late = datetime(2026, 10, 2, 14, 0, tzinfo=timezone.utc)
-        self.assertEqual(gold_call.grade_gold(late, fetch=lambda: candles), 2)
+        self.assertEqual(gold_call.grade_gold(late, fetch=lambda: candles), 2)   # 60m window closed
         rows = {r['eventId']: r for r in a.report()['events']}
         self.assertEqual(rows[f'{1:024x}']['goldMove']['pct'], -0.5)
         c = self.cohort('blind-grounded')
         self.assertEqual((c['goldN'], c['goldHits'], c['goldPending']), (2, 1, 0))
+        self.assertEqual((c['gold15mN'], c['gold15mHits'], c['gold15mPending']), (2, 1, 0))
         self.assertAlmostEqual(c['goldHitRate'], 0.5)
+        self.assertAlmostEqual(c['gold15mHitRate'], 0.5)
         self.assertFalse(c['goldEnough'])
         self.assertEqual(gold_call.grade_gold(late + timedelta(hours=1), fetch=lambda: self.fail('already graded')), 0)
 
@@ -189,6 +205,100 @@ class AccuracyTests(unittest.TestCase):
         self.assertEqual(self.cohort('blind-grounded')['goldPending'], 1)
         self.assertEqual(gold_call.grade_gold(now + timedelta(days=40), fetch=failing), 0)       # beyond the candle history
         self.assertEqual(len(calls), 1)
+
+    def test_realistic_ledger_separates_legacy_computes_persistence_hours_bundles_and_reruns(self):
+        # Fixture modeled on real .local/calendar/accuracy.json (v1 legacy + v2/v4 blind + bundle sibling + re-run research).
+        legacy_id = '1' * 24
+        primary_id = '2' * 24
+        sibling_id = '3' * 24
+        ledger_payload = {
+            'version': 1,
+            'events': {
+                legacy_id: {
+                    'eventId': legacy_id,
+                    'title': 'Non-Farm Employment Change',
+                    'scheduledAt': '2026-10-02T12:30:00+00:00',
+                    'predictedAt': '2026-10-02T09:00:00+00:00',  # missing hoursBeforeRelease -> 3.5h computed dynamically
+                    'prediction': '107K',
+                    'consensus': '89K',
+                    'model': 'gemini-flash-lite-latest',
+                    'groundingStatus': 'unverified',
+                    'actual': '150K',
+                },
+                primary_id: {
+                    'eventId': primary_id,
+                    'title': 'Core CPI m/m',
+                    'scheduledAt': '2026-11-12T13:30:00+00:00',
+                    'predictedAt': '2026-11-11T13:30:00+00:00',
+                    'hoursBeforeRelease': 24.0,
+                    'prediction': '0.3%',
+                    'consensus': '0.2%',
+                    'previous': '0.2%',
+                    'model': 'gemini-2.5-flash',
+                    'promptVersion': 4,
+                    'searchUsed': False,
+                    'groundingStatus': 'unverified',
+                    'inputs': ['CUSR0000SAH1'],
+                    'actual': '0.4%',
+                    'goldDirection': 'Bearish (Down)',
+                    'goldBasis': 'bundle-composite',
+                    'bundlePrimaryEventId': primary_id,
+                    'goldMove': {'pct': -0.45, 'window': '60m'},
+                    'goldMove15m': {'pct': -0.20, 'window': '15m'},
+                },
+                sibling_id: {
+                    'eventId': sibling_id,
+                    'title': 'CPI y/y',
+                    'scheduledAt': '2026-11-12T13:30:00+00:00',
+                    'predictedAt': '2026-11-11T13:30:00+00:00',
+                    'hoursBeforeRelease': 24.0,
+                    'prediction': '2.7%',
+                    'consensus': '2.6%',
+                    'previous': '2.5%',
+                    'model': 'gemini-2.5-flash',
+                    'promptVersion': 4,
+                    'searchUsed': False,
+                    'groundingStatus': 'unverified',
+                    'inputs': ['CPIAUCSL'],
+                    'actual': '2.8%',
+                    'goldDirection': 'Neutral (Sideways)',
+                    'goldBasis': 'bundle-sibling',
+                    'bundlePrimaryEventId': primary_id,
+                },
+            },
+        }
+        a.LEDGER.write_text(json.dumps(ledger_payload))
+        research_dir = self.tmp_dir / 'research'
+        research_dir.mkdir(parents=True)
+        (research_dir / f'{primary_id}.json').write_text(json.dumps({
+            'predictedValue': '0.2%',
+            'generatedAt': '2026-11-12T01:00:00+00:00',
+            'isPostRelease': False,
+        }))
+
+        rep = a.report()
+        self.assertEqual((rep['scored'], rep['blindScored'], rep['legacyScored']), (3, 2, 1))
+        # Legacy Non-Farm Employment Change must NOT be in groups; must be in legacyGroups.
+        self.assertEqual([g['title'] for g in rep['groups']], ['CPI y/y', 'Core CPI m/m'])
+        self.assertEqual([g['title'] for g in rep['legacyGroups']], ['Non-Farm Employment Change'])
+
+        core_grp = next(g for g in rep['groups'] if g['title'] == 'Core CPI m/m')
+        self.assertAlmostEqual(core_grp['mae'], 0.1)
+        self.assertAlmostEqual(core_grp['consensusMae'], 0.2)
+        self.assertAlmostEqual(core_grp['persistenceMae'], 0.2)
+        self.assertEqual(core_grp['persistenceCount'], 1)
+
+        by_id = {r['eventId']: r for r in rep['events']}
+        self.assertEqual(by_id[legacy_id]['hoursBeforeRelease'], 3.5)
+        self.assertEqual(by_id[primary_id]['latestResearchPrediction'], '0.2%')
+        self.assertEqual(by_id[primary_id]['latestResearchAt'], '2026-11-12T01:00:00+00:00')
+
+        # Bundle sibling must be excluded from both goldN and goldPending.
+        bi = next(c for c in rep['cohorts'] if c['id'] == 'blind-inputs')
+        self.assertEqual((bi['goldN'], bi['goldHits'], bi['goldPending']), (1, 1, 0))
+        self.assertEqual((bi['gold15mN'], bi['gold15mHits'], bi['gold15mPending']), (1, 1, 0))
+        self.assertEqual(bi['closerThanPrevious'], 2)
+
 
 if __name__ == '__main__':
     unittest.main()

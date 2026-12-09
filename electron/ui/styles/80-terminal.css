@@ -12,7 +12,7 @@
   --accent-tint-1: rgba(74,150,223,.07); --accent-tint-2: rgba(74,150,223,.14);
   --bullish: #8fd65a; --bullish-bg: rgba(143,214,90,.1); --bullish-border: rgba(143,214,90,.3);
   --bearish: #ff6b57; --bearish-bg: rgba(255,107,87,.1); --bearish-border: rgba(255,107,87,.3);
-  --neutral: #b6b8bc; --warn-dot: #f0a23c;
+  --neutral: #b6b8bc; --warn-dot: #f0a23c; --mt-negative-soft: #ff6b57; --mt-warning: #f0a23c;
   --mt-head: #1d3550; --mt-head-text: #e4e5e7; --mt-stripe: rgba(255,255,255,.018);
   --radius-card: 3px; --radius-control: 3px; --radius-sm: 3px; --radius-md: 3px; --radius-lg: 4px; --radius-xl: 4px; --radius-tag: 2px;
   --card-pad: 12px; --card-gap: 8px; --section-gap: 12px; --cell-pad-y: 6px; --cell-pad-x: 10px; --row-h: 32px;
@@ -21,7 +21,7 @@
 }
 [data-theme="light"] {
   --mt-head: #dce7f3; --mt-head-text: #1c2a3a; --mt-stripe: rgba(0,0,0,.02); --border: #d6dae0; --border-subtle: #e7eaee; --border-hover: #b9bec6;
-  --bullish: #3f8f1f; --bearish: #d4412e; --neutral: #5d6168;
+  --bullish: #3f8f1f; --bearish: #d4412e; --neutral: #5d6168; --mt-negative-soft: #d4412e; --mt-warning: #b47309;
   --radius-card: 3px; --radius-control: 3px; --radius-tag: 2px;
   --card-pad: 12px; --card-gap: 8px; --section-gap: 12px; --control-h: 28px; --topbar-h: 44px; --tabbar-h: 40px;
   --shadow-card: none;
@@ -154,3 +154,9 @@ body .view-section .indicators-table .scorecard-group-row td, .scorecard-group-r
 .gold-lean { display: block; margin-top: 2px; color: var(--text-muted); font-size: 11px; font-weight: 400; }
 .text-up { color: var(--bullish); }
 .text-down { color: var(--bearish); }
+
+/* Keep crisp keyboard focus indicators across interactive elements. */
+:where(button, a[href], input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}

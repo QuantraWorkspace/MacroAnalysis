@@ -26,3 +26,8 @@ export function offlineText(savedAt: string | undefined, reason?: string) {
   const when = savedAt ? new Date(savedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : 'unknown time';
   return `Offline · last updated ${when}${reason ? ` · ${reason}` : ''}`;
 }
+
+export function updatingText(savedAt: string | undefined) {
+  const when = savedAt ? new Date(savedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : 'unknown time';
+  return `Updating… · showing data from ${when}`;
+}

@@ -6,6 +6,7 @@ over the last RISK_LOOKBACK_DAYS. VaR = loss not exceeded on 95% / 99% of those 
 """
 from datetime import date, timedelta
 import json
+import math
 import sys
 
 from config import RISK_FX_SERIES, RISK_LOOKBACK_DAYS, RISK_STRESS, RISK_VAR_LEVELS
@@ -80,6 +81,64 @@ def var(pnl, level):
     return round(-s[int(len(s) * (1 - level / 100))], 2)
 
 
+def expected_shortfall(pnl, level):
+    """Average loss in the worst tail; withheld until the history is useful."""
+    if len(pnl) < 50:
+        return None
+    # Subtract a tiny epsilon so 95% of 100 observations produces exactly the
+    # five-observation tail instead of six because of binary float rounding.
+    tail_n = max(1, math.ceil(len(pnl) * (100 - level) / 100 - 1e-12))
+    worst = sorted(pnl)[:tail_n]
+    return round(-sum(worst) / len(worst), 2)
+
+
+def stop_risk(trades, contract_size, usd_per_currency=None):
+    """Per-trade loss to the recorded stop, converted to USD when rates exist."""
+    usd_per_currency = usd_per_currency or {'USD': 1.0}
+    rows, total, missing, invalid, missing_rates = [], 0.0, [], [], []
+    for trade in trades:
+        if trade.get('status', 'open') != 'open':
+            continue
+        symbol = str(trade.get('symbol') or '').upper()
+        stop, entry = trade.get('stop'), trade.get('entry')
+        if stop is None:
+            missing.append(symbol or 'unknown')
+            continue
+        try:
+            entry, stop = float(entry), float(stop)
+            lots = float(trade.get('lots', 0))
+            distance = entry - stop if trade.get('direction') == 'long' else stop - entry
+            _, quote = split(symbol)
+            quote_usd = usd_per_currency.get(quote) if quote else None
+            if not quote_usd or quote_usd <= 0:
+                missing_rates.append(symbol or 'unknown')
+                continue
+            loss_quote = distance * lots * contract_size(symbol)
+            loss = loss_quote * quote_usd
+        except (TypeError, ValueError, KeyError):
+            invalid.append(symbol or 'unknown')
+            continue
+        if not math.isfinite(loss) or loss <= 0:
+            invalid.append(symbol or 'unknown')
+            continue
+        loss = round(loss, 2)
+        total += loss
+        rows.append(dict(id=trade.get('id'), symbol=symbol, direction=trade.get('direction'), lossUsd=loss,
+                         quote=quote, lossQuote=round(loss_quote, 2)))
+    return dict(totalUsd=round(total, 2), trades=rows, missing=sorted(set(missing)),
+                invalid=sorted(set(invalid)), missingRates=sorted(set(missing_rates)))
+
+
+def concentration(exposures):
+    """Absolute non-USD exposure share by currency."""
+    rows = [e for e in exposures if e[0] != 'USD']
+    gross = sum(abs(v) for _, v in rows)
+    if not gross:
+        return []
+    return [dict(ccy=c, sharePct=round(abs(v) / gross * 100, 1), usd=round(v, 2))
+            for c, v in sorted(rows, key=lambda x: -abs(x[1]))]
+
+
 def stress(exp, beta):
     real_beta_pct_per_pp, r2 = beta if beta else (None, None)
     out = []
@@ -129,11 +188,24 @@ def build(trades=None):
     pnl, days = hist_pnl({c: v for c, v in exp.items() if c not in lacking}, rets)
     beta = real_rate_beta()
     gross = sum(abs(v) for c, v in exp.items() if c != 'USD')
+    stops = stop_risk(trades, contract_size, spot)
+    flags = []
+    if stops['missing']:
+        flags.append('Open trades without a stop are not bounded by the journal.')
+    if stops['invalid']:
+        flags.append('Some stops are on the wrong side of entry and were excluded.')
+    if stops['missingRates']:
+        flags.append('Some stop risks lack a current quote-currency-to-USD conversion.')
+    if len(pnl) < 50:
+        flags.append('Tail risk is withheld until at least 50 common daily observations exist.')
     return dict(available=True, trades=len(trades), exposures=[dict(ccy=c, usd=v) for c, v in sorted(exp.items(), key=lambda kv: -abs(kv[1]))],
-                grossUsd=round(gross, 2), var={str(lv): var(pnl, lv) for lv in RISK_VAR_LEVELS}, days=len(pnl),
+                grossUsd=round(gross, 2), var={str(lv): var(pnl, lv) for lv in RISK_VAR_LEVELS},
+                expectedShortfall={str(lv): expected_shortfall(pnl, lv) for lv in RISK_VAR_LEVELS},
+                stopRisk=stops, concentration=concentration(list(exp.items())), days=len(pnl),
                 window=dict(start=days[0], end=days[-1]) if days else None, stress=stress(exp, beta),
                 unsupported=unknown, missing={c: missing.get(c, 'no USD rate') for c in lacking},
-                note='One-day historical-simulation VaR on current exposures (no fat-tail scaling). FX from FRED H.10 (about a week behind), gold from XAUS.')
+                flags=flags,
+                note='One-day historical-simulation VaR and expected shortfall on current exposures. FX from FRED H.10 (about a week behind), gold from XAUS.')
 
 
 if __name__ == '__main__':

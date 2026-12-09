@@ -10,6 +10,6 @@ export function register(ctx: IpcContext) {
   });
   handle('macro:get-calendar', () => calendarCommand('calendar'));
   handle('macro:get-event-research', (_event, eventId) => calendarCommand('saved', eventId));
-  handle('macro:research-event', (_event, eventId) => calendarCommand('research', eventId));
+  handle('macro:research-event', (_event, eventId, opts) => calendarCommand('research', eventId, opts));
   handle('macro:export-event-analysis', (_event, payload) => exportEventAnalysis(payload));
 }

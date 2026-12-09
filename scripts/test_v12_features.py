@@ -172,4 +172,21 @@ def test_first_release_chunks_when_too_many_vintages(monkeypatch):
     monkeypatch.setattr(s, '_alfred_obs', fake)
     out = s.fetch_first_release('X', start='2018-01-01', today=date(2026, 11, 1))
     assert [c['observation_start'] for c in calls[1:]] == ['2018-01-01', '2022-01-01', '2026-01-01'] and len(out) == 3
-    assert calls[-1]['realtime_end'] == '2026-11-01'
+    assert calls[-1]['realtime_end'] == '9999-12-31'       # FRED rejects a realtime_end after its own (US) today
+
+
+def test_first_release_chunks_never_send_a_dated_realtime_end_at_or_after_today(monkeypatch):
+    # Local date can be a day ahead of FRED's US date; only the open-ended max date is accepted for the present.
+    import alfred as s
+    from datetime import date
+    calls = []
+
+    def fake(params, get):
+        calls.append(params)
+        if 'observation_end' not in params:
+            raise ValueError('too many vintage dates')
+        return []
+    monkeypatch.setattr(s, '_alfred_obs', fake)
+    s.fetch_first_release('X', start='2019-01-01', today=date(2027, 2, 10))    # 2023-2026 chunk's window would end 2027-03-31
+    ends = [c['realtime_end'] for c in calls[1:]]
+    assert ends == ['2023-03-31', '9999-12-31', '9999-12-31']

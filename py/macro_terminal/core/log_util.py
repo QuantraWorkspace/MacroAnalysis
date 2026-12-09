@@ -11,7 +11,7 @@ from logging.handlers import RotatingFileHandler
 import re
 import sys
 
-_SECRET = re.compile(r'((?:api_key|key|token|password)=)[^&\s"\']+', re.I)
+_SECRET = re.compile(r'((?:api_key|key|token|password)=|Bearer\s+)[^&\s"\']+', re.I)
 _installed = False
 # Defaults for callers that do not pass settings; config passes its own values (the same numbers) on import.
 DEFAULT_MAX_BYTES = 1_000_000

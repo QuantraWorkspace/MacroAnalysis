@@ -144,7 +144,11 @@ export async function renderFed(force = false) {
   if (status) status.textContent = force || !loaded ? 'Loading Fed data from FRED and federalreserve.gov…' : '';
   if (!loaded) setHtml('fed-brief-content', '<p class="mc-meta">Reading the latest FOMC statements, minutes, Beige Book, speeches and Fed headlines…</p>');
   void renderFedBrief(force);
-  const r = await runFeed('fed', force ? ['--refresh'] : [], undefined, { cacheKey: 'fed' });
+  draw(await runFeed('fed', force ? ['--refresh'] : [], undefined, { cacheKey: 'fed', onCached: draw }));
+}
+
+function draw(r: any) {
+  const status = $('fed-status');
   loaded = true;
   if (status) status.textContent = r.data ? `${r.note ? `${r.note} · ` : ''}Updated ${formatTimestamp(r.data.generatedAt)}${r.data.missing?.length ? ` · ${r.data.missing.length} series unavailable` : ''}` : '';
   if (status && r.data?.missing?.length) status.title = `Unavailable: ${r.data.missing.join(', ')}`;

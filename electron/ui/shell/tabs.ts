@@ -33,7 +33,7 @@ export function selectTab(view: string, tab: string, { focus = false, persist = 
     if (active && focus) button.focus();
   });
   section.querySelectorAll<HTMLElement>('[data-tab]').forEach(panel => {
-    const visible = panel.dataset.tab === tab || (tab === 'summary' && panel.hasAttribute('data-tab-summary'));
+    const visible = panel.dataset.tab === tab || panel.hasAttribute(`data-tab-${tab}`);
     panel.classList.toggle('tab-hidden', !visible);
     panel.setAttribute('aria-labelledby', `tab-${view}-${visible ? tab : panel.dataset.tab}`);
   });
@@ -86,7 +86,7 @@ export function initTabs() {
       button.dataset.tabId = t.id;
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-controls', panels.filter(panel => panel.dataset.tab === t.id
-        || (t.id === 'summary' && panel.hasAttribute('data-tab-summary'))).map(panel => panel.id).join(' '));
+        || panel.hasAttribute(`data-tab-${t.id}`)).map(panel => panel.id).join(' '));
       button.textContent = t.label;
       button.addEventListener('click', () => selectTab(view, t.id));
       list.appendChild(button);

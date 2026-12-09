@@ -28,7 +28,7 @@ async function fetchCalendar() {
       calendarState.data = result;
       calendarState.refreshError = '';
       if (!result.offline) saveLastGood('calendar', result);
-      calendarState.offline = result.offline ? offlineText(result.cachedAt || result.fetchedAt, 'provider unreachable') : '';
+      calendarState.offline = result.offline ? offlineText(result.cachedAt || result.fetchedAt, result.offlineReason || 'provider unreachable') : '';
       return true;
     } catch (err: any) {
       calendarState.refreshError = `Refresh failed: ${err.message}. Showing the last received data.`;

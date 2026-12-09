@@ -130,14 +130,44 @@ function riskHtml(d, note) {
   const max = Math.max(...d.exposures.map(e => Math.abs(e.usd)), 1);
   return `<div class="stat-grid"><div class="fx-hero"><span>Open trades</span><strong>${d.trades}</strong><small>gross non-USD exposure ${money(d.grossUsd)}</small></div>
       <div class="fx-hero"><span>1-day VaR 95%</span><strong>${money(d.var['95'])}</strong><small>historical, ${d.days} days</small></div>
-      <div class="fx-hero"><span>1-day VaR 99%</span><strong>${money(d.var['99'])}</strong><small>${d.window ? `${escape(d.window.start)} → ${escape(d.window.end)}` : ''}</small></div></div>
+      <div class="fx-hero"><span>Expected shortfall 95%</span><strong>${money(d.expectedShortfall?.['95'])}</strong><small>average loss in worst tail</small></div></div>
+    <div class="stat-grid"><div class="fx-hero"><span>1-day VaR 99%</span><strong>${money(d.var['99'])}</strong><small>${d.window ? `${escape(d.window.start)} → ${escape(d.window.end)}` : ''}</small></div>
+      <div class="fx-hero"><span>Stop risk</span><strong>${money(d.stopRisk?.totalUsd)}</strong><small>${d.stopRisk?.missing?.length ? `${d.stopRisk.missing.length} trade(s) missing stop` : 'recorded stops only'}</small></div>
+      <div class="fx-hero"><span>Tail sample</span><strong>${d.days} days</strong><small>common observations used</small></div></div>
     <h4 class="section-subtitle">Exposure by currency (USD)</h4><div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Currency</th><th>Net exposure</th><th></th></tr></thead><tbody>
     ${d.exposures.map(e => `<tr><td><strong>${escape(e.ccy)}</strong></td><td data-dir="${Math.sign(e.usd)}">${money(e.usd)}</td><td><div class="fx-bar"><i data-dir="${Math.sign(e.usd)}" style="width:${(Math.abs(e.usd) / max * 50).toFixed(1)}%"></i></div></td></tr>`).join('')}</tbody></table></div>
     <h4 class="section-subtitle">Stress scenarios (instant shock)</h4><div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Scenario</th><th>P&amp;L</th><th>Moves applied</th><th>Note</th></tr></thead><tbody>
     ${d.stress.map(s => `<tr><td>${escape(s.label)}</td><td data-dir="${Math.sign(s.pnl)}">${money(s.pnl)}</td><td>${escape(Object.entries(s.moves).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}%`).join(', ') || '—')}</td><td>${escape(s.note)}</td></tr>`).join('')}</tbody></table></div>
     ${d.unsupported.length ? `<p class="fx-warn">Not in the risk model: ${escape(d.unsupported.join(', '))}.</p>` : ''}
     ${Object.keys(d.missing).length ? `<p class="fx-warn">No USD rate for ${escape(Object.entries(d.missing).map(([k, v]) => `${k} (${v})`).join(', '))}.</p>` : ''}
+    ${d.flags?.length ? `<div class="fx-warn"><strong>Risk controls need review</strong><ul>${d.flags.map(f => `<li>${escape(f)}</li>`).join('')}</ul></div>` : ''}
     <p class="mc-meta">${escape(d.note)}</p>`;
+}
+
+function researchHtml(d, note) {
+  if (!d) return na(note);
+  if (!d.available) return na(d.reason || note);
+  const s = d.signal || {};
+  const p = d.portfolio || {};
+  const b = d.riskBudget;
+  const flags = d.flags || [];
+  const concentration = (p.concentration || []).slice(0, 5);
+  return `<div class="stat-grid"><div class="fx-hero"><span>Review status</span><strong>${escape(String(d.status || 'review').replaceAll('_', ' '))}</strong><small>deterministic controls only</small></div>
+    <div class="fx-hero"><span>Model context</span><strong>${escape(s.available ? (s.bias || 'unavailable') : 'unavailable')}</strong><small>${escape(s.model || 'No cached model')}</small></div>
+    <div class="fx-hero"><span>Audit fingerprint</span><strong>${escape((d.audit?.inputFingerprint || '').slice(0, 12) || '—')}</strong><small>generated ${escape(formatTimestamp(d.generatedAt))}</small></div></div>
+    <p class="mc-intro"><strong>Research context, not an order.</strong> ${escape(d.note)}</p>
+    <h4 class="section-subtitle">Current deterministic signal</h4>
+    <div class="fx-table-wrap"><table class="fx-table"><tbody><tr><td>Live model</td><td>${escape(s.model || '—')}</td></tr><tr><td>Position state</td><td>${escape(s.bias || '—')}</td></tr><tr><td>As of</td><td>${escape(s.asOf || s.month || '—')}</td></tr><tr><td>Reason</td><td>${escape(s.reason || '—')}</td></tr></tbody></table></div>
+    <h4 class="section-subtitle">Portfolio controls</h4>
+    <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Control</th><th>Value</th><th>Interpretation</th></tr></thead><tbody>
+      <tr><td>Stop-loss risk</td><td>${money(p.stopRisk?.totalUsd)}</td><td>${p.stopRisk?.missing?.length ? `${p.stopRisk.missing.length} open trade(s) lack a stop` : 'Recorded stops only'}</td></tr>
+      <tr><td>Expected shortfall 95%</td><td>${money(p.expectedShortfall?.['95'])}</td><td>${p.days || 0} common daily observations</td></tr>
+      <tr><td>Risk budget</td><td>${money(b?.riskBudgetUsd)}</td><td>${b ? `${number(b.riskBudgetPct, 2)}% of ${money(b.equity)}` : 'Not supplied'}</td></tr>
+      <tr><td>Largest exposure</td><td>${concentration.length ? `${escape(concentration[0].ccy)} ${pct(concentration[0].sharePct)}` : '—'}</td><td>${concentration.length ? 'of gross non-USD exposure' : 'No exposure data'}</td></tr>
+    </tbody></table></div>
+    ${flags.length ? `<div class="fx-warn"><strong>Review flags</strong><ul>${flags.map(f => `<li>${escape(f)}</li>`).join('')}</ul></div>` : `<p class="mc-meta">No deterministic review flags were raised.</p>`}
+    <h4 class="section-subtitle">Next actions</h4><ul>${(d.nextActions || []).map(a => `<li>${escape(a)}</li>`).join('')}</ul>
+    <p class="mc-meta">Sources: ${escape((d.audit?.sources || []).join(' · '))}. AI is not used for this decision record.</p>`;
 }
 
 function importHtml(res) {
@@ -161,11 +191,12 @@ async function readStatement() {
 
 let lastImport = null;
 const loaders = {
-  health: async () => { const r = await runFeed('health', [], undefined, { cacheKey: 'health' }); set('pro-health-content', healthHtml(r.data, r.note)); },
+  health: async force => { const draw = r => set('pro-health-content', healthHtml(r.data, r.note)); draw(await runFeed('health', [], undefined, { cacheKey: 'health', force, onCached: draw })); },
   keys: async () => { const r = await runFeed('keys', ['status']); set('pro-keys-content', keysHtml(r.data, r.note)); },
-  models: async () => { const r = await runFeed('model-cards', [], undefined, { cacheKey: 'model-cards' }); set('pro-models-content', modelsHtml(r.data, r.note)); },
-  backtest: async force => { const r = await runFeed('backtest-wf', force ? ['--refresh'] : [], undefined, { cacheKey: 'backtest-wf' }); btData = r; set('pro-backtest-content', backtestHtml(r.data, r.note, btModel)); },
-  risk: async () => { const r = await runFeed('risk', [], undefined, { cacheKey: 'risk' }); set('pro-risk-content', riskHtml(r.data, r.note)); },
+  models: async force => { const draw = r => set('pro-models-content', modelsHtml(r.data, r.note)); draw(await runFeed('model-cards', [], undefined, { cacheKey: 'model-cards', force, onCached: draw })); },
+  backtest: async force => { const draw = r => { btData = r; set('pro-backtest-content', backtestHtml(r.data, r.note, btModel)); }; draw(await runFeed('backtest-wf', force ? ['--refresh'] : [], undefined, { cacheKey: 'backtest-wf', onCached: draw })); },
+  risk: async force => { const draw = r => set('pro-risk-content', riskHtml(r.data, r.note)); draw(await runFeed('risk', [], undefined, { cacheKey: 'risk', force, onCached: draw })); },
+  research: async force => { const draw = r => set('pro-research-content', researchHtml(r.data, r.note)); draw(await runFeed('research-risk', [], undefined, { cacheKey: 'research-risk', force, onCached: draw })); },
   import: async () => { if (!$('mt-file')) set('pro-import-content', importHtml(lastImport)); },
 };
 

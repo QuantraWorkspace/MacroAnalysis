@@ -20,5 +20,6 @@
   "fed":           {"script": "fed.py", "flags": ["--refresh"], "timeoutMs": 180000},
   "fed-brief":     {"script": "fed_brief.py", "flags": ["--refresh", "--write"], "timeoutMs": 240000},
   "risk":          {"script": "risk.py", "flags": [], "timeoutMs": 120000},
+  "research-risk": {"script": "research_risk.py", "flags": [], "timeoutMs": 120000},
   "broker-import": {"script": "mt_import.py", "commands": ["preview", "import"], "timeoutMs": 60000}
 }

@@ -13,7 +13,7 @@ LEDGER = CALENDAR_DIR / 'accuracy.json'
 # Direction hit rates are not shown as evidence of skill until this many independent calls have been graded.
 MIN_INDEPENDENT = 30
 # Estimates made while the prompt still contained the consensus (prompt version 1) are not comparable with blind ones.
-COHORTS = [('blind-grounded', 'Blind, web-grounded'), ('blind-inputs', 'Blind, with fetched indicators'),
+COHORTS = [('blind-grounded', 'Blind, source-grounded'), ('blind-inputs', 'Blind, with fetched indicators'),
            ('blind-unverified', 'Blind, no inputs'), ('legacy', 'Earlier (consensus was in the prompt)')]
 
 
@@ -44,27 +44,46 @@ def ledger():
         temp.replace(LEDGER)
 
 
+def _is_bundle_sibling(row):
+    if row.get('goldBasis') == 'bundle-sibling':
+        return True
+    primary = row.get('bundlePrimaryEventId')
+    return bool(primary and primary != row.get('eventId'))
+
+
 def freeze(event, report, completed_at):
     """First eligible prediction wins; later research cannot rewrite its benchmark."""
-    if not event.get('timeKnown') or event.get('actual') or report.get('isPostRelease') or not numeric(report.get('predictedValue')):
+    if (
+        not event.get('timeKnown')
+        or event.get('actual')
+        or report.get('isPostRelease')
+        or report.get('abstained')
+        or not numeric(report.get('predictedValue'))
+    ):
         return False
     completed = datetime.fromisoformat(completed_at)
     deadline = datetime.fromisoformat(event['date'])
     if completed.tzinfo is None or deadline.tzinfo is None or completed >= deadline:
         return False
+    hours_before = round((deadline - completed).total_seconds() / 3600.0, 2)
     with ledger() as data:
         if event['id'] in data['events']:
             return False
-        data['events'][event['id']] = {
+        row = {
             'eventId': event['id'], 'title': event['title'], 'scheduledAt': event['date'],
-            'predictedAt': completed_at, 'prediction': report['predictedValue'],
+            'predictedAt': completed_at, 'hoursBeforeRelease': hours_before,
+            'prediction': report['predictedValue'],
             'consensus': event.get('consensus', ''), 'previous': event.get('previous', ''), 'model': report.get('model', ''),
             'promptVersion': report.get('promptVersion', 1), 'searchUsed': report.get('searchUsed'),
+            'crawlUsed': bool(report.get('crawlUsed')),
             'dataFingerprint': report.get('dataFingerprint'), 'groundingStatus': report.get('groundingStatus', 'unverified'), 'actual': None,
             'inputs': list(report.get('leadingInputs') or []),
             'goldDirection': report.get('goldDirection'), 'goldBasis': report.get('goldBasis'),
             'goldIfAbove': report.get('goldIfAbove'), 'goldIfBelow': report.get('goldIfBelow'),
         }
+        if report.get('bundlePrimaryEventId'):
+            row['bundlePrimaryEventId'] = report['bundlePrimaryEventId']
+        data['events'][event['id']] = row
     return True
 
 
@@ -121,24 +140,51 @@ def wilson(hits, n, z=1.96):
 
 
 def summarize(cohort_id, label, rows):
-    """Does the estimate add anything beyond the consensus? Counts only; no claim of skill below MIN_INDEPENDENT."""
-    stats = dict(scored=0, pending=0, echo=0, independent=0, actualEqualsConsensus=0,
-                 directionN=0, directionHits=0, closer=0, further=0, tie=0, goldN=0, goldHits=0, goldPending=0)
+    """Does the estimate add anything beyond consensus and persistence? Counts only; no skill claim below MIN_INDEPENDENT."""
+    stats = dict(
+        scored=0, pending=0, echo=0, independent=0, actualEqualsConsensus=0,
+        directionN=0, directionHits=0, closer=0, further=0, tie=0,
+        closerThanPrevious=0, furtherFromPrevious=0, tiePrevious=0,
+        goldN=0, goldHits=0, goldPending=0,
+        gold15mN=0, gold15mHits=0, gold15mPending=0,
+    )
     for row in rows:
-        graded = gold_hit(row.get('goldDirection'), row.get('goldMove'))
-        if graded is not None:
-            stats['goldN'] += 1
-            stats['goldHits'] += graded
-        elif row.get('goldDirection') and 'goldMove' not in row:
-            stats['goldPending'] += 1
+        if not _is_bundle_sibling(row):
+            graded_60 = gold_hit(row.get('goldDirection'), row.get('goldMove'))
+            if graded_60 is not None:
+                stats['goldN'] += 1
+                stats['goldHits'] += graded_60
+            elif row.get('goldDirection') and 'goldMove' not in row:
+                stats['goldPending'] += 1
+
+            graded_15 = gold_hit(row.get('goldDirection'), row.get('goldMove15m'))
+            if graded_15 is not None:
+                stats['gold15mN'] += 1
+                stats['gold15mHits'] += graded_15
+            elif row.get('goldDirection') and 'goldMove15m' not in row:
+                stats['gold15mPending'] += 1
+
         if row['error'] is None:
             stats['pending'] += 1
             continue
         stats['scored'] += 1
-        predicted, actual, consensus = numeric(row['prediction']), numeric(row['actual']), numeric(row.get('consensus'))
+        predicted, actual = numeric(row['prediction']), numeric(row['actual'])
+        p, a = predicted[0], actual[0]
+        model_error = abs(p - a)
+        prev_num = numeric(row.get('previous'))
+        if prev_num and prev_num[1] == predicted[1]:
+            prev_error = abs(prev_num[0] - a)
+            if math.isclose(model_error, prev_error, rel_tol=1e-9, abs_tol=1e-12):
+                stats['tiePrevious'] += 1
+            elif model_error < prev_error:
+                stats['closerThanPrevious'] += 1
+            else:
+                stats['furtherFromPrevious'] += 1
+
+        consensus = numeric(row.get('consensus'))
         if not consensus or consensus[1] != predicted[1]:
             continue
-        p, a, c = predicted[0], actual[0], consensus[0]
+        c = consensus[0]
         if math.isclose(p, c, rel_tol=1e-9, abs_tol=1e-12):
             stats['echo'] += 1
         else:
@@ -148,7 +194,7 @@ def summarize(cohort_id, label, rows):
             else:
                 stats['directionN'] += 1
                 stats['directionHits'] += (p > c) == (a > c)
-        model_error, consensus_error = abs(p - a), abs(c - a)
+        consensus_error = abs(c - a)
         if math.isclose(model_error, consensus_error, rel_tol=1e-9, abs_tol=1e-12):
             stats['tie'] += 1
         elif model_error < consensus_error:
@@ -157,30 +203,87 @@ def summarize(cohort_id, label, rows):
             stats['further'] += 1
     interval = wilson(stats['directionHits'], stats['directionN'])
     gold = wilson(stats['goldHits'], stats['goldN'])
-    return dict(id=cohort_id, label=label, **stats,
-                hitRate=stats['directionHits'] / stats['directionN'] if stats['directionN'] else None,
-                hitLow=interval[0] if interval else None, hitHigh=interval[1] if interval else None,
-                enough=stats['directionN'] >= MIN_INDEPENDENT,
-                goldHitRate=stats['goldHits'] / stats['goldN'] if stats['goldN'] else None,
-                goldLow=gold[0] if gold else None, goldHigh=gold[1] if gold else None,
-                goldEnough=stats['goldN'] >= MIN_INDEPENDENT)
+    return dict(
+        id=cohort_id, label=label, **stats,
+        hitRate=stats['directionHits'] / stats['directionN'] if stats['directionN'] else None,
+        hitLow=interval[0] if interval else None, hitHigh=interval[1] if interval else None,
+        enough=stats['directionN'] >= MIN_INDEPENDENT,
+        goldHitRate=stats['goldHits'] / stats['goldN'] if stats['goldN'] else None,
+        goldLow=gold[0] if gold else None, goldHigh=gold[1] if gold else None,
+        goldEnough=stats['goldN'] >= MIN_INDEPENDENT,
+        gold15mHitRate=stats['gold15mHits'] / stats['gold15mN'] if stats['gold15mN'] else None,
+    )
+
+
+def _summarize_groups(groups_dict):
+    summaries = []
+    for group in groups_dict.values():
+        errors = group.pop('errors')
+        paired = group.pop('paired')
+        paired_pers = group.pop('pairedPersistence')
+        summaries.append({
+            **group,
+            'count': len(errors),
+            'mae': sum(map(abs, errors)) / len(errors),
+            'bias': sum(errors) / len(errors),
+            'consensusCount': len(paired),
+            'pairedModelMae': sum(p[0] for p in paired) / len(paired) if paired else None,
+            'consensusMae': sum(p[1] for p in paired) / len(paired) if paired else None,
+            'persistenceCount': len(paired_pers),
+            'pairedModelPersistenceMae': sum(p[0] for p in paired_pers) / len(paired_pers) if paired_pers else None,
+            'persistenceMae': sum(p[1] for p in paired_pers) / len(paired_pers) if paired_pers else None,
+        })
+    return sorted(summaries, key=lambda g: (g['title'], g['unit']))
+
+
+def _latest_research_for_row(row):
+    event_id = str(row.get('eventId') or '')
+    if not re.fullmatch(r'[a-f0-9]{24}', event_id):
+        return
+    path = LEDGER.parent / 'research' / f'{event_id}.json'
+    if not path.exists():
+        return
+    try:
+        saved = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return
+    if not isinstance(saved, dict) or saved.get('isPostRelease'):
+        return
+    pred = str(saved.get('predictedValue') or '').strip()
+    if pred and pred != str(row.get('prediction') or '').strip():
+        row['latestResearchPrediction'] = pred
+        if saved.get('generatedAt'):
+            row['latestResearchAt'] = saved['generatedAt']
 
 
 def report():
     # Reads do not create ledger files.
     if not LEDGER.exists():
-        return {'events': [], 'groups': [], 'scored': 0, 'pending': 0, 'minIndependent': MIN_INDEPENDENT,
-                'cohorts': [summarize(cohort_id, label, []) for cohort_id, label in COHORTS]}
+        return {
+            'events': [], 'groups': [], 'legacyGroups': [],
+            'scored': 0, 'blindScored': 0, 'legacyScored': 0, 'pending': 0,
+            'minIndependent': MIN_INDEPENDENT,
+            'cohorts': [summarize(cohort_id, label, []) for cohort_id, label in COHORTS],
+        }
     with ledger() as data:
         rows = [dict(row) for row in data['events'].values()]
     groups = {}
+    legacy_groups = {}
     for row in rows:
         predicted = numeric(row['prediction'])
         actual = numeric(row.get('actual'))
-        row['error'] = row['absoluteError'] = row['consensusError'] = None
+        row['error'] = row['absoluteError'] = row['consensusError'] = row['persistenceError'] = None
         row['errorUnit'] = predicted[3]
         row['promptVersion'] = row.get('promptVersion', 1)
         row['cohort'] = cohort_of(row)
+        if row.get('hoursBeforeRelease') is None and row.get('scheduledAt') and row.get('predictedAt'):
+            try:
+                sched_dt = datetime.fromisoformat(row['scheduledAt'])
+                pred_dt = datetime.fromisoformat(row['predictedAt'])
+                row['hoursBeforeRelease'] = round((sched_dt - pred_dt).total_seconds() / 3600.0, 2)
+            except (TypeError, ValueError):
+                pass
+        _latest_research_for_row(row)
         if not actual or actual[1] != predicted[1]:
             continue
         error = (predicted[0] - actual[0]) / predicted[2]
@@ -188,20 +291,31 @@ def report():
         consensus = numeric(row.get('consensus'))
         if consensus and consensus[1] == predicted[1]:
             row['consensusError'] = abs(consensus[0] - actual[0]) / predicted[2]
+        previous = numeric(row.get('previous'))
+        if previous and previous[1] == predicted[1]:
+            row['persistenceError'] = abs(previous[0] - actual[0]) / predicted[2]
         key = (row['title'], predicted[1], predicted[2])
-        group = groups.setdefault(key, {'title': row['title'], 'unit': predicted[3], 'errors': [], 'paired': []})
+        target_groups = legacy_groups if row['cohort'] == 'legacy' else groups
+        group = target_groups.setdefault(
+            key,
+            {'title': row['title'], 'unit': predicted[3], 'errors': [], 'paired': [], 'pairedPersistence': []},
+        )
         group['errors'].append(error)
         if row['consensusError'] is not None:
             group['paired'].append((abs(error), row['consensusError']))
-    summaries = []
-    for group in groups.values():
-        errors, paired = group.pop('errors'), group.pop('paired')
-        summaries.append({**group, 'count': len(errors), 'mae': sum(map(abs, errors)) / len(errors),
-                          'bias': sum(errors) / len(errors), 'consensusCount': len(paired),
-                          'pairedModelMae': sum(p[0] for p in paired) / len(paired) if paired else None,
-                          'consensusMae': sum(p[1] for p in paired) / len(paired) if paired else None})
+        if row['persistenceError'] is not None:
+            group['pairedPersistence'].append((abs(error), row['persistenceError']))
     scored = sum(row['error'] is not None for row in rows)
-    return {'events': sorted(rows, key=lambda r: r['scheduledAt'], reverse=True),
-            'groups': sorted(summaries, key=lambda g: (g['title'], g['unit'])),
-            'scored': scored, 'pending': len(rows) - scored, 'minIndependent': MIN_INDEPENDENT,
-            'cohorts': [summarize(cohort_id, label, [r for r in rows if r['cohort'] == cohort_id]) for cohort_id, label in COHORTS]}
+    blind_scored = sum(row['error'] is not None and row['cohort'] != 'legacy' for row in rows)
+    legacy_scored = sum(row['error'] is not None and row['cohort'] == 'legacy' for row in rows)
+    return {
+        'events': sorted(rows, key=lambda r: r['scheduledAt'], reverse=True),
+        'groups': _summarize_groups(groups),
+        'legacyGroups': _summarize_groups(legacy_groups),
+        'scored': scored,
+        'blindScored': blind_scored,
+        'legacyScored': legacy_scored,
+        'pending': len(rows) - scored,
+        'minIndependent': MIN_INDEPENDENT,
+        'cohorts': [summarize(cohort_id, label, [r for r in rows if r['cohort'] == cohort_id]) for cohort_id, label in COHORTS],
+    }
