@@ -634,7 +634,7 @@ def _load_ism_snapshot(kind, cutoff):
 def download(series_id, today):
     start = (today - timedelta(days=HISTORY_DAYS)).isoformat()
     url = f'{FRED_CSV_URL.format(series_id)}&cosd={start}'
-    text = http_get(url, timeout=TIMEOUT_FRED, limit=2_000_000, headers={'User-Agent': UA_FRED_CSV, 'Accept': 'text/csv'})
+    text = http_get(url, timeout=TIMEOUT_FRED, limit=2_000_000, headers={'User-Agent': UA_FRED_CSV})
     return parse_fred(text, series_id, today)
 
 

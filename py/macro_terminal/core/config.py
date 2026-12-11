@@ -16,6 +16,7 @@ ANALYTICS_DIR = LOCAL_DIR / 'analytics'
 WORKSPACE_DIR = LOCAL_DIR / 'workspace'
 UI_DIR = ROOT / 'electron' / 'ui'
 ENV_FILE = DATA_HOME / '.env'
+SEED_ENV_FILE = ROOT / 'seed.env'
 
 # Free, keyless sources.
 FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id={}'
@@ -326,6 +327,12 @@ GOLD_TREND_MONTHS = 10   # |composite| needed to trade; chosen walk-forward only
 GOLD_V2_COT_HISTORY_START = '2003-01-01'
 GOLD_V2_TTL_H = 24
 GOLD_LIVE_MODEL_FILE = 'gold_bias_live.json'          # in data/: records which model version is live and why
+GOLD_LIVE_MODEL_WRITE_PATH = (DATA_HOME / 'data' / GOLD_LIVE_MODEL_FILE) if DATA_HOME != ROOT else (ROOT / 'data' / GOLD_LIVE_MODEL_FILE)
+
+
+def live_model_paths():
+    """Return (writable_path, bundled_fallback_path) for gold_bias_live.json."""
+    return GOLD_LIVE_MODEL_WRITE_PATH, ROOT / 'data' / GOLD_LIVE_MODEL_FILE
 GOLD_DAILY_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?period1=946684800&period2={now}&interval=1d'   # explicit period: range=max silently downsamples
 GOLD_DAILY_TTL_H = 24
 

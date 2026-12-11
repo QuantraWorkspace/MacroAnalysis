@@ -20,8 +20,8 @@ from statistics import fmean, stdev
 import sys
 
 from config import (BACKTEST_COST_BPS_PER_SIDE, BACKTEST_START_MONTH, BACKTEST_TEST_MONTHS, BACKTEST_TRAIN_MONTHS, COT_MARKETS, COT_URL,
-                    GOLD_LIVE_MODEL_FILE, GOLD_MOM_MONTHS, GOLD_TREND_MONTHS, GOLD_V2_CANDIDATES, GOLD_V2_COT_HISTORY_START, GOLD_V2_FEATURES, GOLD_V2_THRESHOLD_GRID, GOLD_V2_TTL_H,
-                    GOLD_V2_UNAVAILABLE, GOLD_V2_Z_CLIP, GOLD_V2_Z_MIN_MONTHS, ROOT)
+                    GOLD_MOM_MONTHS, GOLD_TREND_MONTHS, GOLD_V2_CANDIDATES, GOLD_V2_COT_HISTORY_START, GOLD_V2_FEATURES, GOLD_V2_THRESHOLD_GRID, GOLD_V2_TTL_H,
+                    GOLD_V2_UNAVAILABLE, GOLD_V2_Z_CLIP, GOLD_V2_Z_MIN_MONTHS, live_model_paths)
 from series_registry import BROAD_USD, FED_ASSETS, GOLD_V2_INPUTS, NET_LIQUIDITY_INPUTS, REAL_YIELD_10Y, REVERSE_REPO, TGA
 
 
@@ -286,7 +286,9 @@ def build():
                goldSeries='Yahoo GC=F front-month futures, daily closes to month-end closes (contract rolls add small jumps; no roll adjustment).',
                note='All models on the same out-of-sample months, point-in-time inputs, costs per side included, equity compounded. '
                     'The "Since 2006" line repeats the parameter-free rules over every month from 2006 for comparison with Dev.')
-    (ROOT / 'data' / GOLD_LIVE_MODEL_FILE).write_text(json.dumps(dict(live=decision['live'], v2Model=best, decidedAt=built, decision=decision,
+    write_path, _ = live_model_paths()
+    write_path.parent.mkdir(parents=True, exist_ok=True)
+    write_path.write_text(json.dumps(dict(live=decision['live'], v2Model=best, decidedAt=built, decision=decision,
         summary={k: dict(deflated=v['deflated'].get('probability'), sharpe=v['strategy']['sharpeAnn'], maxDD=v['strategy']['maxDrawdownPct'])
                  for k, v in models.items()}), indent=2) + '\n')
     return out

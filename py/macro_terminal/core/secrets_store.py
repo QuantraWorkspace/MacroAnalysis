@@ -9,7 +9,7 @@ import shlex
 import subprocess
 import sys
 
-from .config import ENV_FILE, KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_SERVICE, MANAGED_KEYS
+from .config import ENV_FILE, KEYCHAIN_SERVICE, LEGACY_KEYCHAIN_SERVICE, MANAGED_KEYS, SEED_ENV_FILE
 from .env_file import env_file_value
 
 SECURITY = '/usr/bin/security'
@@ -102,7 +102,9 @@ def remove_key(name):
 
 
 def _in_env_file(name):
-    return bool(env_file_value(name, ENV_FILE))
+    if env_file_value(name, ENV_FILE):
+        return True
+    return not ENV_FILE.exists() and SEED_ENV_FILE.exists() and bool(env_file_value(name, SEED_ENV_FILE))
 
 
 def status():

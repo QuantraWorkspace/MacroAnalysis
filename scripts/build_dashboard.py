@@ -126,3 +126,6 @@ if __name__ == "__main__":
             warn('build_dashboard', error)
 
     render(payload)
+    current_tmp = OUT / "current.json.tmp"
+    current_tmp.write_text(json.dumps(payload, indent=2, allow_nan=False))
+    current_tmp.replace(OUT / "current.json")

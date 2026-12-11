@@ -108,12 +108,14 @@ def observe_market(market):
 
 
 def live_model():
-    """'v1' or 'v2' from data/gold_bias_live.json (written by gold_bias_v2.py's ship rule)."""
-    from config import GOLD_LIVE_MODEL_FILE, ROOT
-    try:
-        return json.loads((ROOT / 'data' / GOLD_LIVE_MODEL_FILE).read_text()).get('live', 'v1')
-    except (OSError, ValueError):
-        return 'v1'
+    """'v1' or 'v2' from gold_bias_live.json (writable data dir first, then bundled data/ fallback)."""
+    from config import live_model_paths
+    for path in dict.fromkeys(live_model_paths()):
+        try:
+            return json.loads(path.read_text()).get('live', 'v1')
+        except (OSError, ValueError):
+            continue
+    return 'v1'
 
 
 def freeze_live_v2():

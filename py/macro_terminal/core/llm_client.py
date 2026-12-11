@@ -175,7 +175,10 @@ def load_config(env_file=None):
     Preserves duplicate GEMINI_API_KEY lines and numbered keys (_1/_2 or 1/2) even when Electron's dotenv
     pre-populates a single key into os.environ.
     """
-    path = _cfg.ENV_FILE if env_file is None else env_file
+    if env_file is None:
+        path = _cfg.ENV_FILE if _cfg.ENV_FILE.exists() or not _cfg.SEED_ENV_FILE.exists() else _cfg.SEED_ENV_FILE
+    else:
+        path = env_file
     file_keys, file_vars = _read_env_entries(path)
 
     providers = []

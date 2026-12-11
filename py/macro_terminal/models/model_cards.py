@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import datetime, timezone
 import json
 
-from config import ACCURACY_MIN_N, CACHE_DIR, GOLD_LIVE_MODEL_FILE, GOLD_V2_FEATURES, ROOT
+from config import ACCURACY_MIN_N, CACHE_DIR, GOLD_V2_FEATURES, ROOT, live_model_paths
 
 SIGN = lambda x: (x > 0) - (x < 0)  # noqa: E731
 
@@ -119,10 +119,13 @@ def cards():
         fx = json.loads((CACHE_DIR / 'fx-scorecards.json').read_text())['payload']
     except (OSError, ValueError, KeyError):
         fx = {}
-    try:
-        live = json.loads((ROOT / 'data' / GOLD_LIVE_MODEL_FILE).read_text())
-    except (OSError, ValueError):
-        live = {}
+    live = {}
+    for path in dict.fromkeys(live_model_paths()):
+        try:
+            live = json.loads(path.read_text())
+            break
+        except (OSError, ValueError):
+            continue
     gold = dict(id='gold-bias', name='Gold monthly bias v1', status='live' if live.get('live', 'v1') == 'v1' else 'selectable', output='Bullish / bearish / choppy for XAU/USD this month, with strength',
                 inputs=[dict(name=d['name'], weight=d['weight'], id=d['id']) for d in model['drivers']],
                 method='Change-led score of US drivers from the prior completed month (month-start vintage): each driver scores its '

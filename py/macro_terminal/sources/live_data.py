@@ -89,7 +89,7 @@ def parse_fred(text, series_id, today=None):
 
 def fetch_fred(series_id):
     url = FRED_CSV_URL.format(series_id)
-    request = Request(url, headers={'User-Agent':UA_FRED_CSV, 'Accept':'text/csv'})
+    request = Request(url, headers={'User-Agent': UA_FRED_CSV})
     try:
         with open_url(request, timeout=TIMEOUT_FRED) as response:
             text = response.read(5_000_001).decode('utf-8-sig')
@@ -241,7 +241,10 @@ def refresh():
         checkpoint_db()
     except Exception as error:
         warn('live_data', error)
-    render(payload)
+    try:
+        render(payload)
+    except OSError as error:
+        warn('live_data', error)
     return payload
 
 if __name__=='__main__':

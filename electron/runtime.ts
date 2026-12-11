@@ -1,5 +1,6 @@
 // Runtime plumbing for the desktop app: where the project lives, which python to use, structured logs with
 // rotation, local-only crash dumps, uncaught-error handlers, and a supervised python backend with a heartbeat.
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawn, execFile } = require('child_process');
@@ -31,16 +32,97 @@ function packagedConfig() {
 const PACKAGED = packagedConfig();
 const PROJECT_DIR = process.env.MACRO_TERMINAL_PROJECT_DIR || PACKAGED.projectDir || path.join(__dirname, '..');
 const PYTHON = process.env.MACRO_TERMINAL_PYTHON || PACKAGED.python || 'python3';
-if (PACKAGED.pathPrefix) process.env.PATH = `${PACKAGED.pathPrefix}:${process.env.PATH || ''}`;   // Finder launches get a bare PATH
+if (PACKAGED.pathPrefix) process.env.PATH = `${PACKAGED.pathPrefix}${path.delimiter}${process.env.PATH || ''}`;   // Finder launches get a bare PATH
 if (process.platform === 'win32') process.env.PYTHONUTF8 = '1';   // Windows defaults to cp1252; the scripts read and write UTF-8
 // Updates replace the install folder, so an installed build keeps user data in the per-user app data folder.
 if (PACKAGED.userData && !process.env.MACRO_TERMINAL_DATA_DIR) process.env.MACRO_TERMINAL_DATA_DIR = require('electron').app.getPath('userData');
 const DATA_HOME = process.env.MACRO_TERMINAL_DATA_DIR || PROJECT_DIR;
-// A private build (package_windows.sh with MACRO_TERMINAL_BUNDLE_ENV=1) ships the builder's .env as seed.env. It becomes the
-// user's .env on first run and never replaces one that is already there.
+// Packaged builds ship .env as seed.env. On first run (or when seed.env updates), missing keys are seeded into DATA_HOME/.env
+// without overwriting non-empty user values or re-adding keys the user explicitly deleted after seeding.
 const SEED_ENV = path.join(PROJECT_DIR, 'seed.env');
-if (PACKAGED.userData && fs.existsSync(SEED_ENV) && !fs.existsSync(path.join(DATA_HOME, '.env'))) {
-  try { fs.mkdirSync(DATA_HOME, { recursive: true }); fs.copyFileSync(SEED_ENV, path.join(DATA_HOME, '.env')); } catch {}
+
+function parseEnvLine(line: string): { key: string; hasValue: boolean } | null {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#')) return null;
+  const body = trimmed.startsWith('export ') ? trimmed.slice(7) : trimmed;
+  const eq = body.indexOf('=');
+  if (eq === -1) return null;
+  const key = body.slice(0, eq).trim();
+  if (!key) return null;
+  const raw = body.slice(eq + 1).trim();
+  if (!raw || raw.startsWith('#')) return { key, hasValue: false };
+  if (raw.startsWith('"') || raw.startsWith("'")) {
+    const q = raw[0];
+    const close = raw.indexOf(q, 1);
+    const inner = close === -1 ? raw.slice(1) : raw.slice(1, close);
+    return { key, hasValue: inner.length > 0 };
+  }
+  const commentIdx = raw.search(/\s+#/);
+  const unquoted = (commentIdx === -1 ? raw : raw.slice(0, commentIdx)).trim();
+  return { key, hasValue: unquoted.length > 0 };
+}
+
+function splitEnvLines(text: string): string[] {
+  const lines = text.split(/\r?\n/);
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+function seedEnvFile(seedPath: string, dataHome: string) {
+  const seedRaw = fs.readFileSync(seedPath, 'utf-8');
+  const seedHash = crypto.createHash('sha256').update(seedRaw).digest('hex');
+  const envPath = path.join(dataHome, '.env');
+  const markerPath = path.join(dataHome, '.seeded-env');
+
+  if (!fs.existsSync(envPath)) {
+    fs.mkdirSync(dataHome, { recursive: true });
+    fs.writeFileSync(envPath, seedRaw, { mode: 0o600 });
+    fs.writeFileSync(markerPath, seedHash, { mode: 0o600 });
+    return;
+  }
+
+  let markerHash = '';
+  try {
+    markerHash = fs.readFileSync(markerPath, 'utf-8').trim();
+  } catch {}
+  if (markerHash === seedHash) return;
+
+  const seedLines = splitEnvLines(seedRaw);
+  const seedEntries: Array<{ key: string; line: string }> = [];
+  const seedNonEmptyKeys = new Set<string>();
+  for (const line of seedLines) {
+    const parsed = parseEnvLine(line);
+    if (parsed?.hasValue) {
+      seedNonEmptyKeys.add(parsed.key);
+      seedEntries.push({ key: parsed.key, line });
+    }
+  }
+
+  const existingLines = splitEnvLines(fs.readFileSync(envPath, 'utf-8'));
+  const nonEmptyKeys = new Set<string>();
+  for (const line of existingLines) {
+    const parsed = parseEnvLine(line);
+    if (parsed?.hasValue) nonEmptyKeys.add(parsed.key);
+  }
+
+  const surviving = existingLines.filter((line) => {
+    const parsed = parseEnvLine(line);
+    if (parsed && !parsed.hasValue && seedNonEmptyKeys.has(parsed.key)) return false;
+    return true;
+  });
+
+  const toAppend = seedEntries.filter((entry) => !nonEmptyKeys.has(entry.key)).map((entry) => entry.line);
+  const base = surviving.length ? `${surviving.join('\n')}\n` : '';
+  const merged = toAppend.length ? `${base}${toAppend.join('\n')}\n` : base;
+
+  fs.mkdirSync(dataHome, { recursive: true });
+  fs.writeFileSync(envPath, merged, { mode: 0o600 });
+  try { fs.chmodSync(envPath, 0o600); } catch {}
+  fs.writeFileSync(markerPath, seedHash, { mode: 0o600 });
+}
+
+if (PACKAGED.userData && fs.existsSync(SEED_ENV)) {
+  try { seedEnvFile(SEED_ENV, DATA_HOME); } catch {}
 }
 
 // ---- logging -----------------------------------------------------------------------------
@@ -146,7 +228,7 @@ function startHeartbeat() {
 
 function setLogDir(dir: string) { LOG_DIR = dir; LOG_FILE = path.join(dir, 'app.log'); }
 
-module.exports = { CONFIG, PROJECT_DIR, PYTHON, log, captureConsole, installCrashHandling, supervise, startHeartbeat, heartbeatOnce,
+module.exports = { CONFIG, PROJECT_DIR, DATA_HOME, SEED_ENV, PYTHON, log, captureConsole, installCrashHandling, supervise, startHeartbeat, heartbeatOnce,
   backendStatus: () => ({ ...backend }), onBackendStatus: (fn: any) => { listeners.add(fn); return () => listeners.delete(fn); }, setLogDir,
-  _rotateForTest: rotate, _logFile: () => LOG_FILE };
+  _rotateForTest: rotate, _logFile: () => LOG_FILE, _seedEnvForTest: seedEnvFile };
 export {};

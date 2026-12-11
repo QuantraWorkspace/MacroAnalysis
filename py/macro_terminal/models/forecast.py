@@ -6,12 +6,14 @@ import math
 import secrets
 from live_data import OUT, shift_month, fingerprint, stamp, atomic_json
 from llm_client import DEFAULT_MODEL, generate_content, has_any_key, load_config
+from log_util import warn
 
-from config import LOCAL_DIR as LOCAL, ENV_FILE, GEMINI_DEFAULT_MODELS, GEMINI_RETRY_429_S, RESEARCH_TEMPERATURE, TIMEOUT_GEMINI
+from config import LOCAL_DIR as LOCAL, ENV_FILE, SEED_ENV_FILE, GEMINI_DEFAULT_MODELS, GEMINI_RETRY_429_S, RESEARCH_TEMPERATURE, TIMEOUT_GEMINI
 
 
 def config():
-    return load_config(env_file=ENV_FILE)
+    env_path = ENV_FILE if ENV_FILE.exists() or not SEED_ENV_FILE.exists() else SEED_ENV_FILE
+    return load_config(env_file=env_path)
 
 def contiguous_tail(s):
     tail=[s['points'][-1]]
@@ -176,7 +178,10 @@ def generate(data, today=None):
         pass
     clean_result = {k: v for k, v in result.items() if k != 'input'}
     atomic_json(LOCAL/'forecasts'/f'{run_id}.json', result)
-    atomic_json(OUT/'forecast.json', clean_result)
+    try:
+        atomic_json(OUT/'forecast.json', clean_result)
+    except OSError as error:
+        warn('forecast', error)
     from app_accuracy import freeze_forecast
     freeze_forecast(clean_result, data)
     return clean_result

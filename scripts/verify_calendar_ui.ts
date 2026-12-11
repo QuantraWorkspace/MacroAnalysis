@@ -77,7 +77,7 @@ const window = {
 };
 const document = {
   visibilityState: 'visible', getElementById: element, querySelectorAll() { return []; },
-  addEventListener(type, fn) { documentEvents[type] = fn; (documentListeners[type] ||= []).push(fn); },
+  addEventListener(type, fn) { documentEvents[type] = fn; if (!documentListeners[type]) documentListeners[type] = []; documentListeners[type].push(fn); },
   documentElement: { setAttribute() {} }, createElement: element, body: { appendChild() {} },
   createElementNS(ns: string, tagName: string) {
     const attrs: Record<string, string> = {};

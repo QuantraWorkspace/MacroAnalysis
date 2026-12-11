@@ -203,10 +203,18 @@ async function exportEventAnalysis(payload: any) {
   }
 }
 
-// Load .env from project root if present
+// Load .env from DATA_HOME (or project root), falling back to bundled seed.env for unset keys
 try {
-  require('dotenv').config({ path: path.join(PROJECT_DIR, '.env') });
-} catch (e) {
+  const dotenv = require('dotenv');
+  const dataEnvPath = path.join(runtime.DATA_HOME, '.env');
+  const projectEnvPath = path.join(PROJECT_DIR, '.env');
+  const targetEnvPath = fs.existsSync(dataEnvPath) ? dataEnvPath : projectEnvPath;
+  if (fs.existsSync(targetEnvPath)) {
+    dotenv.config({ path: targetEnvPath, quiet: true });
+  } else if (fs.existsSync(runtime.SEED_ENV)) {
+    dotenv.config({ path: runtime.SEED_ENV, quiet: true });
+  }
+} catch (_e) {
   // dotenv optional
 }
 
@@ -229,21 +237,57 @@ function getSettingsFilePath() {
   return path.join(getUserDataDir(), 'settings.json');
 }
 
-// Seed local storage with default current.json if missing
+function extractDataFromHtml(htmlPath: string): string | null {
+  try {
+    if (!fs.existsSync(htmlPath)) return null;
+    const html = fs.readFileSync(htmlPath, 'utf-8');
+    const marker = 'const DATA = ';
+    const start = html.indexOf(marker);
+    if (start === -1) return null;
+    const jsonStart = start + marker.length;
+    const end = html.indexOf(';</script>', jsonStart);
+    if (end === -1) return null;
+    const rawJson = html.slice(jsonStart, end).trim();
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return JSON.stringify(parsed, null, 2);
+  } catch (err) {
+    console.error('[Storage] Error extracting initial data from index.html:', err);
+    return null;
+  }
+}
+
+// Seed local storage with default current.json (or embedded index.html snapshot) if missing
 function ensureDataFile() {
   const target = getDataFilePath();
   if (!fs.existsSync(target)) {
+    let seeded = false;
     const candidates = [
       path.join(UI_DIR, 'current.json')
     ];
     for (const c of candidates) {
       if (fs.existsSync(c)) {
         try {
+          fs.mkdirSync(path.dirname(target), { recursive: true });
           fs.copyFileSync(c, target);
           console.log(`[Storage] Initialized local storage from ${c}`);
+          seeded = true;
           break;
         } catch (err) {
           console.error('[Storage] Error copying initial data:', err);
+        }
+      }
+    }
+    if (!seeded) {
+      const htmlPath = path.join(UI_DIR, 'index.html');
+      const extracted = extractDataFromHtml(htmlPath);
+      if (extracted) {
+        try {
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, extracted, 'utf-8');
+          console.log(`[Storage] Initialized local storage from ${htmlPath}`);
+        } catch (err) {
+          console.error('[Storage] Error writing initial data from index.html:', err);
         }
       }
     }
