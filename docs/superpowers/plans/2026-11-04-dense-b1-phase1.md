@@ -4,7 +4,7 @@
 
 **Goal:** Give every view of the Electron terminal the dense B1 look (flat surfaces, hairlines, 28px table rows, monospaced figures, Macro Terminal blue) by rewriting the design tokens, replacing four stacked override layers with one set of shared components, and trimming shell chrome, with no TypeScript change.
 
-**Architecture:** The stylesheet is 15 ordered partials in `electron/ui/styles/`, joined by name by `scripts/build_renderer.ts`. Four new partials (`00-tokens`, `10-base`, `20-shell`, `30-components`) are written in full; an apply script (`fold.py`) deletes the old shared partials and override layers, moves their view-specific rules into the view partials by exact line range, and deletes view rules that would re-style a shared component. A second apply script edits `template.html` for the shell. A check script (`check_phase1.py`) is written first, fails on the current tree, and passes after each task.
+**Architecture:** The stylesheet is 15 ordered partials in `web/styles/`, joined by name by `scripts/build_renderer.ts`. Four new partials (`00-tokens`, `10-base`, `20-shell`, `30-components`) are written in full; an apply script (`fold.py`) deletes the old shared partials and override layers, moves their view-specific rules into the view partials by exact line range, and deletes view rules that would re-style a shared component. A second apply script edits `template.html` for the shell. A check script (`check_phase1.py`) is written first, fails on the current tree, and passes after each task.
 
 **Tech Stack:** Plain CSS partials, HTML template, TypeScript renderer (unchanged), Electron 44 for offscreen screenshots, Python 3 apply and check scripts, Biome and ruff lint, CI on GitHub Actions.
 
@@ -14,7 +14,7 @@
 
 ## Read this first
 
-**Verified.** Every script below was replayed, in order, on a clean worktree of branch `ui/dense-b1` at commit `fdc155e`. `check_phase1.py` failed first (33 failures for `css`, 8 for `shell`) and passed after each task. After each task `npm run test:renderer` passed (all 9 suites), `npm run lint` and `npm run lint:py` exited 0 (Biome warnings went from 397 on `main` to 388; no errors), and `scripts/build_dashboard.py` rebuilt `electron/ui/index.html` with 17 indicators. Screenshots of all 11 views in both themes were taken before and after against the live dashboard.
+**Verified.** Every script below was replayed, in order, on a clean worktree of branch `ui/dense-b1` at commit `fdc155e`. `check_phase1.py` failed first (33 failures for `css`, 8 for `shell`) and passed after each task. After each task `npm run test:renderer` passed (all 9 suites), `npm run lint` and `npm run lint:py` exited 0 (Biome warnings went from 397 on `main` to 388; no errors), and `scripts/build_dashboard.py` rebuilt `web/index.html` with 17 indicators. Screenshots of all 11 views in both themes were taken before and after against the live dashboard.
 
 **Scope.** This plan is phase 1 of the spec (sections 1, 2, 3, 5 and 6). Phase 2 (the 11 per-view markup changes of spec section 4) gets its own plan, written after this one lands, because each view's markup is rewritten against the classes and screenshots this phase produces.
 
@@ -26,7 +26,7 @@
 - Helper scripts live in `.local/ui-b1/` (git-ignored, like the rest of `.local/`). They are not committed.
 - Stage only the files each commit step lists. Never `git add -A` or `git add .`: `electron/runtime.ts` and `scripts/package_windows.sh` carry unrelated uncommitted changes (the private Windows build) and must stay out of these commits.
 - `python -m pytest -q scripts` has 6 failures in `scripts/test_analysis_export.py` on this machine before and after this work: `/usr/local/bin/python3` lacks `reportlab`. They are unrelated (CI installs `requirements.txt`). Expect `6 failed, 224 passed` locally; CI must be fully green.
-- `electron/ui/index.html` and `electron/ui/style.css` are generated and git-ignored. Rebuild them, never edit them.
+- `web/index.html` and `web/style.css` are generated and git-ignored. Rebuild them, never edit them.
 
 **Deviations from the approved spec** (found while building; the spec stays the record of intent)
 
@@ -42,15 +42,15 @@
 
 | File | Change | Responsibility |
 |---|---|---|
-| `electron/ui/styles/00-tokens.css` | rewrite (Task 1) | B1 tokens, both themes; `@font-face` for Inter and JetBrains Mono |
-| `electron/ui/styles/10-base.css` | create (Task 1) | Reset, document, form elements, links, focus ring, figures, motion |
-| `electron/ui/styles/20-shell.css` | create (Task 1) | Sidebar, top bar, page header, operation line, command bar |
-| `electron/ui/styles/30-components.css` | create (Task 1) | Panel, tabs, toolbar, buttons, fields, tag, stat strip, data table, notice, figures, states, popovers |
-| `electron/ui/styles/40-overview.css` … `43-calendar-analysis.css`, `50-toasts-alerts.css`, `60-workspace-controls.css` | modify (Task 1, by `fold.py`) | View layout only; receive their rules from the deleted layers |
-| `electron/ui/styles/44-markets-trading.css`, `45-review.css` | create (Task 1, by `fold.py`) | Markets/Trading and Accuracy/Risk rules from the deleted layers |
-| `electron/ui/styles/10-base-brand.css`, `20-shell-layout.css`, `30-panels.css`, `61-badges-scorecard.css`, `70-readability-v2.css`, `80-components.css`, `90-v17-design.css`, `95-v18-identity.css` | delete (Task 1) | Replaced by 10/20/30 and the moves above |
-| `electron/ui/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2`, `JetBrainsMono-LICENSE.txt` | create (Task 1) | Bundled figure font (OFL), so Windows renders like macOS |
-| `electron/ui/template.html` | modify (Task 2) | "Refresh data" label, six page Refresh icon buttons, footer removed |
+| `web/styles/00-tokens.css` | rewrite (Task 1) | B1 tokens, both themes; `@font-face` for Inter and JetBrains Mono |
+| `web/styles/10-base.css` | create (Task 1) | Reset, document, form elements, links, focus ring, figures, motion |
+| `web/styles/20-shell.css` | create (Task 1) | Sidebar, top bar, page header, operation line, command bar |
+| `web/styles/30-components.css` | create (Task 1) | Panel, tabs, toolbar, buttons, fields, tag, stat strip, data table, notice, figures, states, popovers |
+| `web/styles/40-overview.css` … `43-calendar-analysis.css`, `50-toasts-alerts.css`, `60-workspace-controls.css` | modify (Task 1, by `fold.py`) | View layout only; receive their rules from the deleted layers |
+| `web/styles/44-markets-trading.css`, `45-review.css` | create (Task 1, by `fold.py`) | Markets/Trading and Accuracy/Risk rules from the deleted layers |
+| `web/styles/10-base-brand.css`, `20-shell-layout.css`, `30-panels.css`, `61-badges-scorecard.css`, `70-readability-v2.css`, `80-components.css`, `90-v17-design.css`, `95-v18-identity.css` | delete (Task 1) | Replaced by 10/20/30 and the moves above |
+| `web/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2`, `JetBrainsMono-LICENSE.txt` | create (Task 1) | Bundled figure font (OFL), so Windows renders like macOS |
+| `web/template.html` | modify (Task 2) | "Refresh data" label, six page Refresh icon buttons, footer removed |
 | `.local/ui-b1/check_phase1.py` | create (Task 0), not committed | The phase-1 checks |
 | `.local/ui-b1/capture.js` | create (Task 0), not committed | Offscreen screenshots of all views in both themes |
 | `.local/ui-b1/new/*.css`, `fold.py`, `shell_template.py` | create (Tasks 1, 2), not committed | Sources and apply scripts |
@@ -77,7 +77,7 @@ import sys
 
 root = pathlib.Path(sys.argv[1])
 scope = sys.argv[2] if len(sys.argv) > 2 else 'all'
-styles = root / 'electron' / 'ui' / 'styles'
+styles = root / 'web' / 'styles'
 fails = []
 
 
@@ -113,7 +113,7 @@ if scope in ('css', 'all'):
                  '--bg: #F5F7FA;', '--text-main: #141C2B;', '--font-num: var(--font-mono);'):
         check(decl in tokens, f'00-tokens.css lacks {decl}')
     check('"JetBrains Mono Variable"' in tokens, 'JetBrains Mono @font-face missing')
-    font = root / 'electron' / 'ui' / 'vendor' / 'fonts' / 'jetbrains-mono-latin-wght-normal.woff2'
+    font = root / 'web' / 'vendor' / 'fonts' / 'jetbrains-mono-latin-wght-normal.woff2'
     check(font.exists() and font.read_bytes()[:4] == b'wOF2', 'bundled JetBrains Mono woff2 missing or not WOFF2')
     check((font.parent / 'JetBrainsMono-LICENSE.txt').exists(), 'JetBrains Mono licence file missing')
     components = css('30-components.css')
@@ -123,7 +123,7 @@ if scope in ('css', 'all'):
     check('.nav-item kbd { display: none; }' in css('20-shell.css'), 'sidebar shortcut numbers still shown')
 
 if scope in ('shell', 'all'):
-    html = (root / 'electron' / 'ui' / 'template.html').read_text()
+    html = (root / 'web' / 'template.html').read_text()
     check('<span>Refresh data</span>' in html, 'top-bar Refresh is not labelled "Refresh data"')
     check('<footer' not in html, 'page footer still present')
     for ident in ('mk-refresh', 'tr-refresh', 'fx-refresh', 'pro-refresh', 'refresh-analytics', 'refresh-workspace'):
@@ -215,7 +215,7 @@ Expected: `200`. If port 8765 is taken by an old server, stop it first.
 
 - [ ] **Step 5: Capture the baseline**
 
-Run: `env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .local/ui-b1/capture.js .local/ui-b1/shots/before electron/ui/styles`
+Run: `env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .local/ui-b1/capture.js .local/ui-b1/shots/before web/styles`
 Expected: last line `done 22`; 22 PNGs named `dark-<view>.png` and `light-<view>.png`.
 
 ---
@@ -223,11 +223,11 @@ Expected: last line `done 22`; 22 PNGs named `dark-<view>.png` and `light-<view>
 ### Task 1: Tokens, fonts and the layer fold
 
 **Files:**
-- Rewrite: `electron/ui/styles/00-tokens.css`
-- Create: `electron/ui/styles/10-base.css`, `20-shell.css`, `30-components.css`, `44-markets-trading.css`, `45-review.css`
-- Modify: `electron/ui/styles/40-overview.css`, `41-fx-matrix.css`, `42-indicators.css`, `43-calendar-analysis.css`, `50-toasts-alerts.css`, `60-workspace-controls.css`
-- Delete: `electron/ui/styles/10-base-brand.css`, `20-shell-layout.css`, `30-panels.css`, `61-badges-scorecard.css`, `70-readability-v2.css`, `80-components.css`, `90-v17-design.css`, `95-v18-identity.css`
-- Create: `electron/ui/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2`, `electron/ui/vendor/fonts/JetBrainsMono-LICENSE.txt`
+- Rewrite: `web/styles/00-tokens.css`
+- Create: `web/styles/10-base.css`, `20-shell.css`, `30-components.css`, `44-markets-trading.css`, `45-review.css`
+- Modify: `web/styles/40-overview.css`, `41-fx-matrix.css`, `42-indicators.css`, `43-calendar-analysis.css`, `50-toasts-alerts.css`, `60-workspace-controls.css`
+- Delete: `web/styles/10-base-brand.css`, `20-shell-layout.css`, `30-panels.css`, `61-badges-scorecard.css`, `70-readability-v2.css`, `80-components.css`, `90-v17-design.css`, `95-v18-identity.css`
+- Create: `web/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2`, `web/vendor/fonts/JetBrainsMono-LICENSE.txt`
 - Test: `.local/ui-b1/check_phase1.py . css`
 
 - [ ] **Step 1: Confirm the CSS checks fail**
@@ -238,13 +238,13 @@ Expected: `FAIL (33):` and exit 1.
 - [ ] **Step 2: Add JetBrains Mono (same package family and file naming as the bundled Inter)**
 
 ```bash
-curl -fsSL -o electron/ui/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2 \
+curl -fsSL -o web/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2 \
   "https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@5.2.8/files/jetbrains-mono-latin-wght-normal.woff2"
-curl -fsSL -o electron/ui/vendor/fonts/JetBrainsMono-LICENSE.txt \
+curl -fsSL -o web/vendor/fonts/JetBrainsMono-LICENSE.txt \
   "https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@5.2.8/LICENSE"
 shasum -a 256 -c <<'EOF'
-18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e  electron/ui/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2
-403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b  electron/ui/vendor/fonts/JetBrainsMono-LICENSE.txt
+18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e  web/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2
+403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b  web/vendor/fonts/JetBrainsMono-LICENSE.txt
 EOF
 ```
 
@@ -252,7 +252,7 @@ Expected: both lines end in `OK`.
 
 - [ ] **Step 3: Write the token file source**
 
-Create `.local/ui-b1/new/00-tokens.css` (it replaces `electron/ui/styles/00-tokens.css` in Step 8). Every token name that TypeScript, the template or a kept partial reads is still defined; the glass, glow and hero tokens are gone.
+Create `.local/ui-b1/new/00-tokens.css` (it replaces `web/styles/00-tokens.css` in Step 8). Every token name that TypeScript, the template or a kept partial reads is still defined; the glass, glow and hero tokens are gone.
 
 ```css
 @font-face { font-family: "Inter Variable"; src: url("./vendor/fonts/inter-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 100 900; font-style: normal; font-display: swap; }
@@ -876,12 +876,12 @@ Create `.local/ui-b1/new/40-overview-hero.css` (`fold.py` appends it to `40-over
 
 - [ ] **Step 8: Write the fold script**
 
-Create `.local/ui-b1/fold.py`. It reads the original partials from `git HEAD`, so it is safe to re-run after `git checkout -- electron/ui/styles && git clean -f electron/ui/styles`. Every cut asserts the text it expects:
+Create `.local/ui-b1/fold.py`. It reads the original partials from `git HEAD`, so it is safe to re-run after `git checkout -- web/styles && git clean -f web/styles`. Every cut asserts the text it expects:
 
 ```python
 """Phase 1 layer fold for the dense B1 redesign.
 
-Rebuilds electron/ui/styles/ from the committed partials (git HEAD) plus the hand-written
+Rebuilds web/styles/ from the committed partials (git HEAD) plus the hand-written
 00-tokens, 10-base, 20-shell and 30-components in NEW_DIR:
   * the shared rules of 10-base-brand, 20-shell-layout, 30-panels, 61, 70, 80, 90, 95 and the
     top of 60 are replaced by 10/20/30;
@@ -900,8 +900,8 @@ import sys
 
 ROOT = pathlib.Path(sys.argv[1]).resolve()
 NEW = pathlib.Path(sys.argv[2]).resolve()
-STYLES = ROOT / 'electron' / 'ui' / 'styles'
-REL = 'electron/ui/styles/'
+STYLES = ROOT / 'web' / 'styles'
+REL = 'web/styles/'
 
 
 def original(name):
@@ -1094,7 +1094,7 @@ MACRO_TERMINAL_NO_KEYCHAIN=1 $PY -m pytest -q scripts   # expect 6 failed (repor
 
 - [ ] **Step 12: Screenshot and compare**
 
-Run: `env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .local/ui-b1/capture.js .local/ui-b1/shots/task1 electron/ui/styles`
+Run: `env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron .local/ui-b1/capture.js .local/ui-b1/shots/task1 web/styles`
 Expected: `done 22`. Open each `task1/*.png` next to `before/*.png` and confirm:
 - no view lost its styling (the failure mode is a toolbar or table falling back to browser defaults, which means a brace or a moved block went wrong);
 - panels are flat with hairline borders, no glow or glass; tabs are underlined, with spacing, on all tabbed views (Overview, FX, Markets, Trading, Risk & models);
@@ -1106,20 +1106,20 @@ Known and left for phase 2: mono font on a few prose lines (Calendar status, Ind
 - [ ] **Step 13: Commit**
 
 ```bash
-git add electron/ui/styles electron/ui/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2 electron/ui/vendor/fonts/JetBrainsMono-LICENSE.txt
+git add web/styles web/vendor/fonts/jetbrains-mono-latin-wght-normal.woff2 web/vendor/fonts/JetBrainsMono-LICENSE.txt
 git commit -m "UI B1 phase 1a: dense tokens (both themes), bundled JetBrains Mono, shared components; four override layers folded away (15 partials to 12, !important 12 to 2)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
 
-`git add electron/ui/styles` stages the deletions and the new partials; check `git status --short` shows nothing else staged.
+`git add web/styles` stages the deletions and the new partials; check `git status --short` shows nothing else staged.
 
 ---
 
 ### Task 2: Shell markup
 
 **Files:**
-- Modify: `electron/ui/template.html` (top-bar Refresh label, six page Refresh buttons, footer)
+- Modify: `web/template.html` (top-bar Refresh label, six page Refresh buttons, footer)
 - Test: `.local/ui-b1/check_phase1.py . shell`
 
 - [ ] **Step 1: Confirm the shell checks fail**
@@ -1144,7 +1144,7 @@ FAIL (8):
 Create `.local/ui-b1/shell_template.py`. Button IDs stay (TypeScript binds by ID, and error states use them as retry targets); only class, tooltip, accessible name and content change. The icon is the same inline SVG as the top-bar Refresh, so it renders offline:
 
 ```python
-"""Shell markup for the dense B1 redesign (electron/ui/template.html):
+"""Shell markup for the dense B1 redesign (web/template.html):
   * the top-bar Refresh says what it refreshes ("Refresh data");
   * the six page-header Refresh buttons become 26px icon buttons with a tooltip (IDs unchanged);
   * the page footer is removed.
@@ -1153,7 +1153,7 @@ usage: python3 shell_template.py <repo root>
 import pathlib
 import sys
 
-path = pathlib.Path(sys.argv[1]) / 'electron' / 'ui' / 'template.html'
+path = pathlib.Path(sys.argv[1]) / 'web' / 'template.html'
 html = path.read_text()
 
 ICON = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'
@@ -1218,7 +1218,7 @@ Restart `$PY scripts/serve_dashboard.py`, then run the capture into `.local/ui-b
 - [ ] **Step 7: Commit**
 
 ```bash
-git add electron/ui/template.html
+git add web/template.html
 git commit -m "UI B1 phase 1b: shell markup: top-bar \"Refresh data\", page Refresh buttons as header icon buttons (IDs unchanged), page footer removed
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"

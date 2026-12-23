@@ -596,9 +596,9 @@ def migrate_existing_data(db_path=None):
     count_observations = 0
 
     # 1. Migrate Macro Series & Snapshots
-    for sid, rel_path in [('current', ROOT / 'electron' / 'ui' / 'current.json'),
-                         ('current_data', ROOT / 'electron' / 'ui' / 'data.json'),
-                         ('archive', ROOT / 'electron' / 'ui' / 'archive.json')]:
+    for sid, rel_path in [('current', ROOT / 'web' / 'current.json'),
+                         ('current_data', ROOT / 'web' / 'data.json'),
+                         ('archive', ROOT / 'web' / 'archive.json')]:
         if rel_path.exists():
             try:
                 data_json = json.loads(rel_path.read_text(encoding='utf-8'))
@@ -632,7 +632,7 @@ def migrate_existing_data(db_path=None):
                 continue
 
     # 4. Migrate Forecasts
-    forecast_ui = ROOT / 'electron' / 'ui' / 'forecast.json'
+    forecast_ui = ROOT / 'web' / 'forecast.json'
     if forecast_ui.exists():
         try:
             f_data = json.loads(forecast_ui.read_text(encoding='utf-8'))

@@ -14,7 +14,7 @@ CALENDAR_DIR = LOCAL_DIR / 'calendar'
 CACHE_DIR = LOCAL_DIR / 'cache'
 ANALYTICS_DIR = LOCAL_DIR / 'analytics'
 WORKSPACE_DIR = LOCAL_DIR / 'workspace'
-UI_DIR = ROOT / 'electron' / 'ui'
+UI_DIR = ROOT / 'web'
 ENV_FILE = DATA_HOME / '.env'
 SEED_ENV_FILE = ROOT / 'seed.env'
 
@@ -52,7 +52,7 @@ MAX_RESPONSE_BYTES = 8_000_000
 
 # Cache freshness (hours) for the standalone feed scripts.
 EVENT_REACTIONS_TTL_H = 12
-FX_SCORECARDS_TTL_H = 6
+FX_SCORECARDS_TTL_H = 2
 
 # Local dashboard server (browser mode). Loopback only.
 SERVER_HOST = '127.0.0.1'
@@ -189,13 +189,15 @@ EXPORT_COLORS = dict(navy='172B4D', blue='315FBD', muted='606B79', body='343B47'
                      heading_fill='E8EDF5', white='FFFFFF', label_fill='F0F3F8', rule='E1E6EE', footer_rule='DCE2EC')
 
 # Australia CPI: ABS SDMX (no key), quarterly all-groups index, weighted average of eight capitals.
-ABS_CPI_URL = 'https://data.api.abs.gov.au/rest/data/ABS,CPI/1.10001.10.50.Q?lastNObservations=8&format=csvfilewithlabels'
+ABS_CPI_URL = 'https://data.api.abs.gov.au/rest/data/ABS,CPI,2.0.0/3.10001.10.50.M?lastNObservations=8&format=csvfilewithlabels'
 
 # Data archive (prerequisite for playbooks, event studies and point-in-time backtests).
 ARCHIVE_DIR = LOCAL_DIR / 'archive'
 FF_ARCHIVE_DIR = ARCHIVE_DIR / 'ff'              # one merged file per FF week + raw timestamped snapshots
 SERIES_ARCHIVE_DIR = ARCHIVE_DIR / 'series'      # timestamped snapshot of every cached feed payload, written on change
 FF_CURRENCIES = ('USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'CNY')
+# Live calendar currencies: the FX board majors. Archive keeps the wider FF_CURRENCIES set.
+CALENDAR_CURRENCIES = ('USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF')
 SURPRISE_HALF_LIFE_DAYS = 30
 SURPRISE_IMPACT_WEIGHTS = {'High': 1.0, 'Medium': 0.6, 'Low': 0.3}
 FF_BACKFILL_WEEKS = 26   # past weeks fetched once by 'ff_archive.py --backfill' (one polite request per week)
@@ -256,6 +258,12 @@ SONIA_INDEX_CODE = 'IUDZOS2'       # SONIA compounded index
 SONIA_TERM_DAYS = 91               # 3m compounded SONIA = (idx_t / idx_{t-91d} - 1) * 365/91
 SONIA_DAYCOUNT = 365
 JP_CPI_FF_TITLE = 'National Core CPI y/y'     # ForexFactory actual (ex fresh food), interim source
+JP_CPI_PAGE = 'https://www.stat.go.jp/data/cpi/sokuhou/tsuki/index-z.html'
+BIS_CBPOL_URL = 'https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/D.{}?format=csv&startPeriod=2023-01-01'
+BOJ_HOME_URL = 'https://www.boj.or.jp/en/index.htm'
+MOF_JGB_URL = 'https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv'
+SNB_10Y_URL = ('https://data.snb.ch/api/warehouse/cube/SNB1A.SNB.NSS.KZS.EID/data/csv/en'
+               '?dimSel=LAUFZEIT(J10M0),ZEITPUNKT(A1100),frequency(P1D_L),AGGREGATIONSMETHODE(ZZ)&fromDate=2023-01-01')
 ESTAT_API = 'https://api.e-stat.go.jp/rest/3.0/app/json/getStatsData'
 ESTAT_CPI_STATS_ID = '0003427113'  # CPI 2020-base monthly (unverified without an appId: any failure falls back to ForexFactory)
 ESTAT_CPI_PARAMS = {'cdCat01': '0161', 'cdArea': '00000', 'cdTab': '3'}   # all items less fresh food, Japan, y/y %

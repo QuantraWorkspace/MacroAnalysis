@@ -13,7 +13,17 @@ def test_parsers():
     assert fx.parse_ons(ons, 'Q') == [('2026-04-01', 1.4)]
     assert fx.parse_boe('DATE,IUDBEDR\n28 Oct 2026,3.75\n29 Oct 2026,3.75\n')[-1] == ('2026-10-29', 3.75)
     assert fx.parse_valet('{"observations":[{"d":"2026-10-29","V1":{"v":"2.50"}}]}', 'V1') == [('2026-10-29', 2.5)]
-    assert fx.parse_snb('"Date";"D0";"Value"\n"2026-10-22";"ZIGBL";"0"\n"2026-10-22";"ZIG";"-0.25"\n', 'ZIG') == [('2026-10-22', -0.25)]
+    assert fx.parse_snb('"Date";"D0";"Value"\n"2026-10-22";"ZIGBL";"0"\n"2026-10-22";"ZIG";"-0.25"\n', 'ZIGBL') == [('2026-10-22', 0.0)]
+    warehouse = '"Date";"LAUFZEIT";"Value"\n"2026-12-16";"J10M0";"0.448"\n"2026-12-17";"J10M0";"0.51"\n'
+    assert fx.parse_snb_warehouse(warehouse)[-1] == ('2026-12-17', 0.51)
+    bis = 'TIME_PERIOD,OBS_VALUE\n2026-12-14,1.25\n2026-12-15,1.25\n'
+    assert fx.parse_bis_cbpol(bis)[-1] == ('2026-12-15', 1.25)
+    mof = 'Date,1Y,10Y\n2026/12/16,1.7,2.70\n2026/12/17,1.75,2.701\n'
+    assert fx.parse_mof_jgb(mof)[-1] == ('2026-12-17', 2.701)
+    jp = '2025年基準 消費者物価指数 全国 2026年（令和8年）11月分（2026年12月18日公表） 生鮮食品を除く総合指数は103.7 前年同月比は2.6％の上昇'
+    assert fx.parse_jp_cpi_page(jp) == [('2026-11-01', 2.6)]
+    boj = fx.apply_boj_guideline([('2026-12-15', 1.25)], 'The Bank will encourage the uncollateralized overnight call rate to remain at around 1.5 percent.')
+    assert boj[-1][1] == 1.5
     es = '{"dimension":{"time":{"category":{"index":{"2026-Q1":0,"2026-Q2":1}}}},"value":{"0":1.1,"1":1.3}}'
     assert fx.parse_eurostat(es) == [('2026-01-01', 1.1), ('2026-04-01', 1.3)]
 
@@ -71,7 +81,11 @@ def test_build_marks_unavailable_and_meetings():
     assert boj['nextMeeting'] is None
 
 
-def test_proxy_policy_does_not_infer_changes():
-    entry = fx.bank_entry('BoJ', 'JPY', fx.CURRENCIES['JPY']['inputs']['policy'], [('2026-08-01', 0.98), ('2026-09-01', 1.04)],
-                          {}, dict(available=False), {}, date(2026, 10, 31))
-    assert entry['lastChange'] is None and 'not inferred' in entry['changeReason']
+def test_official_policy_infers_last_change():
+    entry = fx.bank_entry('BoJ', 'JPY', fx.CURRENCIES['JPY']['inputs']['policy'], [('2026-09-24', 1.25), ('2026-12-19', 1.5)],
+                          {}, dict(available=False), {}, date(2026, 12, 19))
+    assert entry['lastChange']['change'] == 0.25
+    assert fx.CURRENCIES['CHF']['inputs']['policy']['code'] == 'ZIGBL'
+    assert fx.CURRENCIES['GBP']['inputs']['gdp']['fetch'].endswith('/pn2/data')
+    assert fx.CURRENCIES['AUD']['inputs']['cpi']['id'] == 'CPI 3.10001.10.50.M'
+    assert 'USD' in fx.CURRENCIES

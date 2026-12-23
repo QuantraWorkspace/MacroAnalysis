@@ -1183,9 +1183,78 @@ def _cleveland_nowcast_for(tspec, leading_context, ref_month):
     return None
 
 
+def _claims_spec(title):
+    text = (title or '').strip().lower()
+    if 'continuing claims' in text:
+        return {'series_id': 'CCSA', 'name': 'Continuing Claims', 'lag': DEFAULT_LAG_DAYS['CCSA'], 'floor': 20.0}
+    if re.search(r'unemployment claims|jobless claims', text) and 'continuing' not in text:
+        return {'series_id': 'ICSA', 'name': 'Unemployment Claims', 'lag': DEFAULT_LAG_DAYS['ICSA'], 'floor': 8.0}
+    return None
+
+
+def _claims_nowcast(event, spec, historical_series=None, now=None):
+    """Weekly claims nowcast from prints already released before the event date."""
+    now = now or datetime.now(timezone.utc)
+    event_day = ((event or {}).get('date') or now.isoformat())[:10]
+    sid = spec['series_id']
+    rows = None
+    if historical_series is not None and sid in historical_series:
+        rows = historical_series[sid]
+    else:
+        try:
+            rows, _, _ = leading_indicators.cached_rows(sid, now)
+        except Exception:
+            rows = None
+    triples = _normalize_series_rows(rows or [], sid, lag_override=spec['lag'])
+    published = []
+    for obs_d, value, rel_d in triples:
+        if rel_d >= event_day:
+            continue
+        level = float(value)
+        if level >= 10000:
+            level = level / 1000.0
+        published.append((obs_d, level, rel_d))
+    if not published:
+        return {'available': False, 'family': 'claims', 'target': spec['name'], 'reason': 'No released claims print is available yet.'}
+
+    levels = [item[1] for item in published]
+    window = levels[-4:]
+    point = 0.7 * levels[-1] + 0.3 * (sum(window) / len(window))
+    diffs = [abs(levels[i] - levels[i - 1]) for i in range(1, len(levels))]
+    scale = float(np.std(diffs, ddof=0)) if len(diffs) >= 3 else spec['floor']
+    half = 1.28 * max(scale, spec['floor'] / 2.0)
+    persist_errs = [abs(levels[i] - levels[i - 1]) for i in range(max(1, len(levels) - 12), len(levels))]
+    oos_mae = round(sum(persist_errs) / len(persist_errs), 4) if persist_errs else None
+    return {
+        'available': True,
+        'family': 'claims',
+        'target': spec['name'],
+        'targetSeries': sid,
+        'pointEstimate': round(float(point), 4),
+        'formatted': _format_estimate(float(point), 'K', 0),
+        'unit': 'K',
+        'rangeLow': round(point - half, 4),
+        'rangeHigh': round(point + half, 4),
+        'oosMae': oos_mae,
+        'oosRmse': None,
+        'modelType': 'claims_persistence_blend',
+        'drivers': [{
+            'id': sid,
+            'label': 'Latest released claims print (thousands)',
+            'value': round(levels[-1], 4),
+            'beta': 0.7,
+            'contribution': round(0.7 * levels[-1], 4),
+        }],
+        'baselineMean': round(float(sum(window) / len(window)), 4),
+    }
+
+
 def nowcast_event(event, leading_context=None, historical_series=None, now=None):
     """Produce a calibrated quantitative nowcast for a Tier-1 event using full 4-year series history."""
     title = (event or {}).get('title')
+    claims = _claims_spec(title)
+    if claims:
+        return _claims_nowcast(event, claims, historical_series=historical_series, now=now)
     family, _tkey, tspec = resolve_target(title)
     if not family:
         return {'available': False, 'reason': 'Event is not mapped to a Tier-1 quantitative nowcast family.'}

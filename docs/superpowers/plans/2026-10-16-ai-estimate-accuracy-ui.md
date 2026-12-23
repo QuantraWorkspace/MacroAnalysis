@@ -32,10 +32,10 @@
 
 - Run every command from the repository root.
 - Run the checks with: `env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify_ui_redesign.cjs`. The command exits 1 if any check fails.
-- After editing `electron/ui/app.ts`, recompile with: `node_modules/.bin/tsc --ignoreConfig electron/ui/app.ts --target ES2022 --module commonjs --lib ES2022,DOM --skipLibCheck`
-- If an apply script stops with an assertion, edits made earlier in the same script may already be written. Run `git checkout -- electron/ui scripts` to return to the last commit, compare the text named in the message with the current file, and report the difference. Do not loosen an assertion.
+- After editing `web/app.ts`, recompile with: `node_modules/.bin/tsc --ignoreConfig web/app.ts --target ES2022 --module commonjs --lib ES2022,DOM --skipLibCheck`
+- If an apply script stops with an assertion, edits made earlier in the same script may already be written. Run `git checkout -- web scripts` to return to the last commit, compare the text named in the message with the current file, and report the difference. Do not loosen an assertion.
 - Stage only the files listed in each commit step. Never use `git add -A`, and never stage `data/quantra.db`.
-- `electron/ui/index.html` is generated; Task 3 regenerates it.
+- `web/index.html` is generated; Task 3 regenerates it.
 
 ## File structure
 
@@ -43,11 +43,11 @@
 |---|---|---|
 | `scripts/ui_harness.cjs` | modify | `electronApi` option: a stand-in for `window.electronAPI` returning fixture data. |
 | `scripts/verify_ui_redesign.cjs` | modify | One new check group, `estimateAccuracyChecks` (15 checks). |
-| `electron/ui/app.ts` | modify | The four functions, the three places that use them, and two helpers exposed on `quantraTerminal` for the checks. |
-| `electron/ui/app.js` | regenerate | Compiled from `app.ts`. |
-| `electron/ui/style.css` | modify | `.estimate-check`, `.estimate-verdict`, `.estimate-table`, `.cal-vs-consensus`. |
-| `electron/ui/template.html` | modify | AI estimate column 120px to 136px. |
-| `electron/ui/index.html` | regenerate (Task 3 only) | Built by `scripts/build_dashboard.py`. |
+| `web/app.ts` | modify | The four functions, the three places that use them, and two helpers exposed on `quantraTerminal` for the checks. |
+| `web/app.js` | regenerate | Compiled from `app.ts`. |
+| `web/style.css` | modify | `.estimate-check`, `.estimate-verdict`, `.estimate-table`, `.cal-vs-consensus`. |
+| `web/template.html` | modify | AI estimate column 120px to 136px. |
+| `web/index.html` | regenerate (Task 3 only) | Built by `scripts/build_dashboard.py`. |
 
 ---
 
@@ -57,7 +57,7 @@
 
 ```bash
 ls scripts/ui_harness.cjs scripts/verify_ui_redesign.cjs
-grep -c 'class="sidebar"' electron/ui/template.html
+grep -c 'class="sidebar"' web/template.html
 env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scripts/verify_ui_redesign.cjs
 ```
 
@@ -151,7 +151,7 @@ git commit -m "test(ui): let checks stand in for the Electron data bridge" \
 ## Task 2: The estimate accuracy block and the notes under AI estimates
 
 **Files:**
-- Modify: `scripts/verify_ui_redesign.cjs`, `electron/ui/app.ts`, `electron/ui/app.js`, `electron/ui/style.css`, `electron/ui/template.html`
+- Modify: `scripts/verify_ui_redesign.cjs`, `web/app.ts`, `web/app.js`, `web/style.css`, `web/template.html`
 
 - [ ] **Step 1: Add the failing checks**
 
@@ -276,9 +276,9 @@ def edit(path, old, new):
     assert text.count(old) == 1, f'{path}: expected exactly 1 match, found {text.count(old)} for: {old[:70]!r}'
     p.write_text(text.replace(old, new))
 
-APP = 'electron/ui/app.ts'
-STYLE = 'electron/ui/style.css'
-TEMPLATE = 'electron/ui/template.html'
+APP = 'web/app.ts'
+STYLE = 'web/style.css'
+TEMPLATE = 'web/template.html'
 
 # ---------------------------------------------------------------- app.ts: helpers, placed just above renderAccuracy()
 HELPERS = r'''  // Mirrors scripts/accuracy.py numeric(): "120K", "0.3%", "$1.2B", "52.4".
@@ -389,7 +389,7 @@ Expected output: `phase 2 UI applied`.
 - [ ] **Step 4: Recompile `app.ts`**
 
 ```bash
-node_modules/.bin/tsc --ignoreConfig electron/ui/app.ts --target ES2022 --module commonjs --lib ES2022,DOM --skipLibCheck
+node_modules/.bin/tsc --ignoreConfig web/app.ts --target ES2022 --module commonjs --lib ES2022,DOM --skipLibCheck
 ```
 
 Expected: no output.
@@ -405,7 +405,7 @@ Expected: no `FAIL` lines and `93/93 checks passed`.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add electron/ui/app.ts electron/ui/app.js electron/ui/style.css electron/ui/template.html scripts/verify_ui_redesign.cjs
+git add web/app.ts web/app.js web/style.css web/template.html scripts/verify_ui_redesign.cjs
 git commit -m "feat(ui): show whether AI estimates beat the consensus" \
   -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
@@ -415,7 +415,7 @@ git commit -m "feat(ui): show whether AI estimates beat the consensus" \
 ## Task 3: Build and verify with real data
 
 **Files:**
-- Regenerate: `electron/ui/index.html` (and `electron/ui/app.js` if it changed)
+- Regenerate: `web/index.html` (and `web/app.js` if it changed)
 
 - [ ] **Step 1: Run the full build**
 
@@ -431,7 +431,7 @@ Expected: `tsc` finishes without errors and the last line is `Built <N> indicato
 git status --short
 ```
 
-Expected: `M electron/ui/index.html` and `M data/quantra.db`, nothing else.
+Expected: `M web/index.html` and `M data/quantra.db`, nothing else.
 
 - [ ] **Step 3: Run all checks once more**
 
@@ -454,7 +454,7 @@ Start the app with `npm start` (it needs the Python backend). Then:
 - [ ] **Step 5: Commit the regenerated page**
 
 ```bash
-git add electron/ui/index.html electron/ui/app.js
+git add web/index.html web/app.js
 git commit -m "build(ui): regenerate index.html for estimate accuracy" \
   -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```

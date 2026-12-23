@@ -1,0 +1,12 @@
+name = "macro-finhubkh-proxy"
+main = "src/index.js"
+compatibility_date = "2024-12-01"
+account_id = "58d23e6cea5055d977929e001d71cd1a"
+workers_dev = false
+
+[[routes]]
+pattern = "macro.finhubkh.com/*"
+zone_id = "ec6017995082fa559c8f959e1a512842"
+
+[vars]
+ORIGIN = "https://macro-terminal-683220126011.asia-southeast1.run.app"

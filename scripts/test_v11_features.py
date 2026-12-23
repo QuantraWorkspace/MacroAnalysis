@@ -21,8 +21,8 @@ def test_parse_abs_csv_quarters_and_yoy():
 
 def test_aud_cpi_and_chf_unemployment_now_have_sources():
     assert fx_scorecards.CURRENCIES['AUD']['inputs']['cpi']['kind'] == 'abs'
-    assert fx_scorecards.CURRENCIES['CHF']['inputs']['unemployment']['id'] == 'LRHUTTTTCHQ156S'
-    assert fx_scorecards.CURRENCIES['JPY']['inputs']['cpi']['kind'] == 'jp_cpi'   # FF archive interim (or e-Stat with ESTAT_APP_ID)
+    assert fx_scorecards.CURRENCIES['CHF']['inputs']['unemployment']['id'] == 'une_rt_m CH'
+    assert fx_scorecards.CURRENCIES['JPY']['inputs']['cpi']['kind'] == 'jp_cpi'
 
 
 def test_normalize_week_keeps_all_configured_currencies():

@@ -4,7 +4,7 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 
 function load(file: string) {
-  const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../electron/ui', file)], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
+  const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../web', file)], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
   const mod: any = { exports: {} };
   new Function('module', 'exports', 'require', out)(mod, mod.exports, require);
   return mod.exports;
@@ -41,9 +41,22 @@ assert.equal(ideas[1].conviction, 'medium');
 assert.equal(ideas[2].levels, null);
 assert.match(ideas[2].levelNote, /No free daily reference/);
 assert.equal(tradeIdeas({ bias: 'choppy' }, [], cross).length, 0);
+assert.equal(tradeIdeas({ bias: 'cash' }, [{ pair: 'XAUUSD', score: -42, favoured: 'USD' }], cross).length, 0);
 
-const cmds = [{ group: 'Go to', label: 'Trading desk' }, { group: 'Go to', label: 'Calendar' }, { group: 'Action', label: 'Refresh FX data' }];
-assert.equal(matches('trad', cmds)[0].label, 'Trading desk');
+const fs = require('node:fs');
+const template = fs.readFileSync(path.resolve(__dirname, '../../web/template.html'), 'utf8');
+const trading = template.slice(template.indexOf('id="view-trading"'), template.indexOf('id="view-fx"'));
+assert.match(trading, /tr-ideas-content/);
+assert.doesNotMatch(trading, /Position size|Trade journal|Honest backtest|data-tabs|Size it/);
+const commands = fs.readFileSync(path.resolve(__dirname, '../../web/shell/command-bar.ts'), 'utf8');
+assert.doesNotMatch(commands, /Position size calculator|Add journal trade/);
+const tradingView = fs.readFileSync(path.resolve(__dirname, '../../web/features/trading/view.ts'), 'utf8');
+assert.doesNotMatch(tradingView, /Size it|journalCall|backtestHtml|sizerResult/);
+
+const cmds = [{ group: 'Go to', label: 'Trading idea' }, { group: 'Go to', label: 'Calendar' }, { group: 'Action', label: 'Refresh FX data' }];
+assert.equal(matches('trad', cmds)[0].label, 'Trading idea');
+assert.match(fs.readFileSync(path.resolve(__dirname, '../../web/template.html'), 'utf8'), /nav-label">Trading idea</);
+assert.match(fs.readFileSync(path.resolve(__dirname, '../../web/shell/navigation.ts'), 'utf8'), /label: 'Trading idea'/);
 assert.equal(matches('rfx', cmds)[0].label, 'Refresh FX data');
 assert.equal(matches('zzz', cmds).length, 0);
 assert.ok(score('', 'x') > 0);

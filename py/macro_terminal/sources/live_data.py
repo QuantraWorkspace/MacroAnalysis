@@ -12,9 +12,10 @@ import io
 import json
 import math
 
-from build_dashboard import ROOT, OUT, build_archive, render
-from config import FRED_CSV_URL, TIMEOUT_FRED, UA_FRED_CSV
+from build_dashboard import OUT, build_archive, render
+from config import ALFRED_OBS_URL, FRED_CSV_URL, FRED_SERIES_URL, TIMEOUT_FRED, UA_FRED_CSV
 from dates import shift_ym
+from env_util import env_value
 
 FRED = {
     'sentiment': ('UMCSENT', 'level'), 'permits': ('PERMIT', 'level'),
@@ -87,19 +88,71 @@ def parse_fred(text, series_id, today=None):
     rows.sort()
     return rows
 
-def fetch_fred(series_id):
+def fetch_fred_api(series_id):
+    """Official FRED JSON API — preferred when FRED_API_KEY is set (CSV graph endpoint is flaky)."""
+    from urllib.parse import urlencode
+    key = (env_value('FRED_API_KEY') or '').strip()
+    if not key:
+        raise ValueError('FRED_API_KEY not set')
+    query = urlencode({
+        'series_id': series_id,
+        'api_key': key,
+        'file_type': 'json',
+        'observation_start': '1900-01-01',
+        'sort_order': 'asc',
+    })
+    request = Request(f'{ALFRED_OBS_URL}?{query}', headers={'User-Agent': UA_FRED_CSV, 'Accept': 'application/json'})
+    with open_url(request, timeout=TIMEOUT_FRED) as response:
+        payload = json.loads(response.read(5_000_001).decode('utf-8'))
+    today = date.today()
+    rows, seen = [], set()
+    for item in payload.get('observations') or []:
+        d = item.get('date') or ''
+        raw = item.get('value')
+        if not d or raw in (None, '', '.'):
+            continue
+        dt = date.fromisoformat(d)
+        if dt > today:
+            continue
+        value = float(raw)
+        if not math.isfinite(value):
+            raise ValueError(f'{series_id}: non-finite observation')
+        if d in seen:
+            raise ValueError(f'{series_id}: duplicate observation date')
+        seen.add(d)
+        rows.append((d, value))
+    if len(rows) < 12:
+        raise ValueError(f'{series_id}: insufficient published history')
+    rows.sort()
+    return dict(rows=rows, url=FRED_SERIES_URL.format(series_id), retrievedAt=stamp())
+
+
+def fetch_fred_csv(series_id):
     url = FRED_CSV_URL.format(series_id)
     request = Request(url, headers={'User-Agent': UA_FRED_CSV})
+    with open_url(request, timeout=TIMEOUT_FRED) as response:
+        text = response.read(5_000_001).decode('utf-8-sig')
+    if len(text) > 5_000_000:
+        raise ValueError('Source response too large')
+    rows = parse_fred(text, series_id)
+    return dict(rows=rows, url=url, retrievedAt=stamp())
+
+
+def fetch_fred(series_id):
+    # Prefer the official API: the public CSV graph URL often fails from Cloud Run / HTTP2.
     try:
-        with open_url(request, timeout=TIMEOUT_FRED) as response:
-            text = response.read(5_000_001).decode('utf-8-sig')
-        if len(text) > 5_000_000:
-            raise ValueError('Source response too large')
-        rows = parse_fred(text, series_id)
-        return dict(rows=rows, url=url, retrievedAt=stamp())
+        return fetch_fred_api(series_id)
+    except ValueError as api_error:
+        if 'FRED_API_KEY not set' not in str(api_error):
+            # API key present but series/payload failed — still try CSV before giving up.
+            pass
+    except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError, KeyError, TypeError):
+        pass
+    try:
+        return fetch_fred_csv(series_id)
     except HTTPError as e:
         raise ValueError(f'FRED {series_id}: HTTP {e.code}') from None
-    except (URLError, TimeoutError):
+    except (URLError, TimeoutError, OSError, ValueError):
         raise ValueError(f'FRED {series_id}: download unavailable; retry refresh') from None
 
 def transformed(old, source, series_id, transform):
@@ -156,7 +209,14 @@ def transformed(old, source, series_id, transform):
     s['note'] = notes.get(s['id'],s['note'].replace('supplied ','').replace('workbook Sources tab','source-series mapping').replace('from column B, ','').replace('Source levels','Underlying levels'))
     return s
 
-def refresh():
+def refresh(progress=None):
+    def report(done, total, detail=''):
+        if callable(progress):
+            try:
+                progress(done, total, detail)
+            except Exception:
+                pass
+
     archive = build_archive()
     try:
         from database import get_macro_snapshot, save_macro_snapshot
@@ -167,16 +227,21 @@ def refresh():
     old = {s['id']:s for s in prior['series']}
     archive_by_id = {s['id']:s for s in archive['series']}
     downloads, errors = {}, {}
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=12) as executor:
         from market_context import MARKET_SERIES
         wanted = dict.fromkeys([x[0] for x in FRED.values()] + [x[0] for x in MARKET_SERIES.values()])
+        total = len(wanted)
+        report(0, total, 'Starting FRED downloads')
         tasks = {executor.submit(fetch_fred, sid):sid for sid in wanted}
+        done = 0
         for future in as_completed(tasks):
             sid = tasks[future]
             try:
                 downloads[sid] = future.result()
             except Exception as e:
                 errors[sid] = str(e) if isinstance(e,ValueError) else f'{sid}: download or parsing failed'
+            done += 1
+            report(done, total, sid)
     result=[]
     for item in archive['series']:
         sid=item['id']
@@ -211,15 +276,22 @@ def refresh():
                 continue
             s.update(status='refresh_failed', refreshError=errors.get(fred_id, f'{fred_id}: download unavailable'))
         result.append(s)
-    verified=json.loads((ROOT/'data/ism_verified.json').read_text())
-    for sid, item in verified['series'].items():
+    from ism import refresh_series
+    for sid in ('ism', 'services'):
+        item = refresh_series(sid)
         s=copy.deepcopy(archive_by_id[sid])
-        # Keep the manually verified history separate from the incomplete old workbook.
-        s.update(points=[[d,v,'ISM report',v,None] for d,v in item['values']],
-                 provider='ISM',seriesId=sid.upper(),status='manual_snapshot',
-                 retrievedAt=verified['verified_on'],url=item['url'],rawStart=item['values'][0][0],
-                 rawEnd=item['values'][-1][0],skipped=0,gaps=[],frequency='Monthly',
-                 note='Official ISM headline PMI, manually verified from the August 2026 report. Only the report’s 12-month history is included here. Percentiles describe this short window. Use the archive for older workbook data. This series needs manual updates; Refresh does not download it.')
+        values = item['values']
+        live = bool(item.get('live'))
+        s.update(points=[[d,v,'ISM report',v,None] for d,v in values],
+                 provider='ISM',seriesId=sid.upper(),
+                 status='live' if live else 'manual_snapshot',
+                 retrievedAt=item.get('retrievedAt'),url=item['url'],rawStart=values[0][0],
+                 rawEnd=values[-1][0],skipped=0,gaps=[],frequency='Monthly',
+                 note=('Official ISM headline PMI from the latest report’s 12-month history. '
+                       'Percentiles describe this short window. Use the archive for older workbook data.'
+                       if live else
+                       'Official ISM headline PMI from the last verified 12-month snapshot. '
+                       'The live report download was unavailable, so the previous official print was kept.'))
         result.append(s)
     from market_context import MARKET_SERIES, build_market_context, release_status
     for s in result:
@@ -230,7 +302,7 @@ def refresh():
     order={s['id']:i for i,s in enumerate(archive['series'])}
     # Supplemental FRED series (e.g. TIPS) sit after workbook archive indicators.
     result.sort(key=lambda s: order.get(s['id'], len(order) + list(SUPPLEMENTAL).index(s['id']) if s['id'] in SUPPLEMENTAL else 999))
-    payload=dict(source='FRED downloads and verified ISM reports', mode='current', built=stamp(),
+    payload=dict(source='FRED downloads and official ISM reports', mode='current', built=stamp(),
                  refreshedAt=stamp(), errors=errors, series=result, marketContext=market,
                  marketContextErrors=market_errors,
                  latest=max(s['points'][-1][0] for s in result), earliest=min(s['points'][0][0] for s in result))
@@ -249,6 +321,25 @@ def refresh():
 
 if __name__=='__main__':
     data=refresh()
+    try:
+        from alfred import fetch_first_release, status
+        from feed_cache import cached_or_fetch
+        from vintages import attach
+        def _rows(series_id):
+            if not status()['available']:
+                return None
+            rows = cached_or_fetch(f'alfred-first-v3-{series_id}', lambda: fetch_first_release(series_id), 24)
+            return rows if isinstance(rows, list) and rows else None
+        attach(data, fetch=True, loader=_rows)
+        try:
+            from database import save_macro_snapshot, checkpoint_db
+            save_macro_snapshot('current', data)
+            checkpoint_db()
+        except Exception as error:
+            warn('vintages persist', error)
+        render(data)
+    except Exception as error:
+        warn('vintages', error)
     for s in data['series']:
         print(s['id'],s['points'][-1][:2],s['status'])
     print('Refresh errors:',data['errors'])

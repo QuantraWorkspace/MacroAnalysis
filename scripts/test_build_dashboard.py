@@ -21,19 +21,19 @@ class RendererBuildTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.out = self.root / 'electron' / 'ui'
+        self.out = self.root / 'web'
         self.bundle = self.out / 'dist' / 'renderer.js'
         self.sources = [
-            'electron/ui/app.ts', 'electron/ui/features/calendar/research.ts',
+            'web/app.ts', 'web/features/calendar/research.ts',
             'scripts/build_renderer.ts', 'tsconfig.json',
             'tsconfig.renderer.json', 'package.json', 'package-lock.json',
         ]
         for source in self.sources:
             self.write(source, 'fixture source', 10)
-        self.write('electron/ui/template.html', '<style>/*__STYLE__*/</style>'
+        self.write('web/template.html', '<style>/*__STYLE__*/</style>'
                    '<script>const DATA = /*__DATA__*/;</script><script>/*__SCRIPT__*/</script>')
-        self.write('electron/ui/style.css', 'body { color: navy; }')
-        self.write('electron/ui/index.html', 'previous dashboard')
+        self.write('web/style.css', 'body { color: navy; }')
+        self.write('web/index.html', 'previous dashboard')
         self.database = ModuleType('database')
         self.database.save_macro_snapshot = Mock()
         self.database.checkpoint_db = Mock()
@@ -54,11 +54,11 @@ class RendererBuildTests(unittest.TestCase):
         return file
 
     def successful_build(self, *_args, **_options):
-        self.write('electron/ui/dist/renderer.js', 'window.fixture = "rebuilt";', 40)
+        self.write('web/dist/renderer.js', 'window.fixture = "rebuilt";', 40)
         return SimpleNamespace(stdout='Built fixture renderer\n')
 
     def test_current_bundle_needs_no_node_process(self):
-        self.write('electron/ui/dist/renderer.js', 'window.fixture = "current";', 20)
+        self.write('web/dist/renderer.js', 'window.fixture = "current";', 20)
         with patch.object(dashboard.subprocess, 'run') as build:
             self.assertEqual(dashboard.ensure_renderer_bundle(), self.bundle)
         build.assert_not_called()
@@ -75,7 +75,7 @@ class RendererBuildTests(unittest.TestCase):
                 with self.subTest(changed=changed):
                     for source in self.sources:
                         os.utime(self.root / source, (10, 10))
-                    self.write('electron/ui/dist/renderer.js', 'old renderer', 20)
+                    self.write('web/dist/renderer.js', 'old renderer', 20)
                     os.utime(self.root / changed, (30, 30))
                     build.reset_mock()
                     self.assertEqual(dashboard.ensure_renderer_bundle(), self.bundle)

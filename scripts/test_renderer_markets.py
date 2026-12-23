@@ -1,4 +1,4 @@
-"""renderMarkets (electron/ui/features/markets/view.ts) loads its panels side by side: each panel is drawn as soon as
+"""renderMarkets (web/features/markets/view.ts) loads its panels side by side: each panel is drawn as soon as
 its own feed answers, the analytics panels do not wait for the brief, and only the brief waits for FX (its context
 reads the FX scores). One failing panel does not stop the others or leave the status line stuck.
 Bundled with the project's esbuild (data/feed, fx/view and analytics stubbed), run in Node."""
@@ -87,7 +87,7 @@ def run_harness(tmp_path):
         pytest.skip('Node.js or node_modules/esbuild unavailable')
     script = tmp_path / 'harness.cjs'
     script.write_text(HARNESS)
-    env = dict(ESBUILD=str(ESBUILD), VIEW=str(ROOT / 'electron' / 'ui' / 'features' / 'markets' / 'view.ts'),
+    env = dict(ESBUILD=str(ESBUILD), VIEW=str(ROOT / 'web' / 'features' / 'markets' / 'view.ts'),
                TSCONFIG=str(ROOT / 'tsconfig.renderer.json'), PATH=str(Path(node).parent))
     done = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=60, env=env)
     assert done.returncode == 0, done.stderr

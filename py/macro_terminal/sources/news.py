@@ -7,10 +7,12 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from hashlib import sha256
 import html
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
 import sys
+from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
 
 from config import (
@@ -25,6 +27,7 @@ from config import (
     NEWS_TTL_MIN,
     NEWS_UNAVAILABLE,
 )
+from research_stream import emit as _stream_emit, emit_block as _stream_emit_block
 
 ASSET_RE = {k: re.compile(v, re.I) for k, v in NEWS_ASSET_RULES.items()}
 HIGH_RE, MED_RE = re.compile(NEWS_HIGH_IMPACT, re.I), re.compile(NEWS_MEDIUM_IMPACT, re.I)
@@ -54,6 +57,25 @@ NEWS_IMPACT_SCHEMA = {
         },
     },
     'required': ['notes'],
+}
+
+ARTICLE_ANALYSIS_SCHEMA = {
+    'type': 'object',
+    'properties': {
+        'affectedAssets': {'type': 'array', 'items': {'type': 'string'}},
+        'goldBias': {'type': 'string', 'enum': ['Bullish', 'Bearish', 'Neutral', 'Unclear']},
+        'usdBias': {'type': 'string', 'enum': ['Bullish', 'Bearish', 'Neutral', 'Unclear']},
+        'horizon': {'type': 'string', 'enum': ['Intraday', '1-5d', '1-4w', 'Structural']},
+        'confidence': {'type': 'string', 'enum': ['low', 'medium', 'high']},
+        'rationale': {'type': 'string'},
+        'marketTransmission': {'type': 'string'},
+        'keyTakeaways': {'type': 'array', 'items': {'type': 'string'}},
+        'watchNext': {'type': 'string'},
+    },
+    'required': [
+        'affectedAssets', 'goldBias', 'usdBias', 'horizon', 'confidence',
+        'rationale', 'marketTransmission', 'keyTakeaways', 'watchNext',
+    ],
 }
 
 
@@ -301,7 +323,7 @@ def hydrate_cached_ai_notes(payload, cache_path=None, now=None):
     return payload
 
 
-def _parse_impact_json(text):
+def _parse_json_object(text):
     raw = (text or '').strip()
     if not raw:
         return None
@@ -310,12 +332,35 @@ def _parse_impact_json(text):
         return None
     try:
         obj = json.loads(cleaned)
-        return obj if isinstance(obj, dict) and isinstance(obj.get('notes'), list) else None
+        return obj if isinstance(obj, dict) else None
     except (ValueError, TypeError):
         return None
 
 
-def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
+def _parse_impact_json(text):
+    obj = _parse_json_object(text)
+    return obj if isinstance(obj, dict) and isinstance(obj.get('notes'), list) else None
+
+
+def _format_backdrop_detail(backdrop):
+    if not isinstance(backdrop, dict) or not backdrop:
+        return 'No cached macro backdrop yet (scoring from headlines + summaries)'
+    bits = []
+    if backdrop.get('goldPrice') is not None:
+        g1d = backdrop.get('goldChange1d')
+        bits.append(f"Gold ${backdrop['goldPrice']}" + (f' ({g1d:+.2f}% 1d)' if isinstance(g1d, (int, float)) else ''))
+    if backdrop.get('realYield10y') is not None:
+        bits.append(f"10Y Real {backdrop['realYield10y']}%")
+    if backdrop.get('fedTarget'):
+        bits.append(f"Fed {backdrop['fedTarget']}")
+    if backdrop.get('usdSurprise30d') is not None:
+        bits.append(f"USD Surprise {backdrop['usdSurprise30d']:+.1f}")
+    if backdrop.get('goldBiasV2'):
+        bits.append(f"Gold Bias v2: {backdrop['goldBiasV2']}")
+    return ' · '.join(bits) if bits else 'Macro backdrop loaded'
+
+
+def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None, force=False):
     items = payload.get('items') or []
     non_low = [i for i in items if i.get('impact') != 'low']
     top = sorted(non_low, key=_priority_key, reverse=True)
@@ -330,6 +375,7 @@ def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
     else:
         top = top[:AI_NOTE_MAX_SLOTS]
     if not top:
+        _stream_emit('crawl', 'No high/medium macro headlines available to score', level='warn', tag='EMPTY')
         return payload
 
     now = datetime.now(timezone.utc)
@@ -337,20 +383,46 @@ def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
     eff_cache_path, entries, cache_dirty = _load_ai_cache(cache_path=cache_path, now=now)
 
     uncached = []
+    cached_hits = 0
     for item in top:
+        if force:
+            uncached.append(item)
+            continue
         if item.get('aiImpact'):
+            cached_hits += 1
             continue
         entry = entries.get(headline_hash(item.get('title', '')))
         if entry:
             _apply_cached_entry(item, entry)
+            cached_hits += 1
         else:
             uncached.append(item)
 
+    if force:
+        _stream_emit('crawl', f'Selected top {len(top)} macro headlines for fresh AI scoring (--force)', tag='SELECT')
+    else:
+        _stream_emit(
+            'crawl',
+            f'Selected top {len(top)} headlines ({len(uncached)} to analyze, {cached_hits} cached)',
+            tag='SELECT',
+        )
+
+    if uncached:
+        listing = '\n'.join(
+            f"{n + 1}. [{i.get('impact', 'low').upper()}] ({i.get('source', 'RSS')}) {i.get('title', '')}"
+            + (f" [{', '.join(i.get('assets') or [])}]" if i.get('assets') else '')
+            for n, i in enumerate(uncached)
+        )
+        _stream_emit_block('crawl', f'Headlines Queued for AI ({len(uncached)})', listing, tag='QUEUE', collapsed=True)
+
     if not uncached:
         payload['aiNote'] = 'AI impact lines are model output (Gemini), not advice.'
+        _stream_emit('save', f'All {len(top)} selected headlines served from fresh AI cache (24h TTL)', level='ok', tag='CACHE')
         return payload
 
     macro_backdrop = backdrop if backdrop is not None else load_macro_backdrop()
+    _stream_emit('nowcast', 'Injecting live macro & cross-asset backdrop', level='ok', tag='MACRO', detail=_format_backdrop_detail(macro_backdrop))
+
     request_data = {
         'macroBackdrop': macro_backdrop,
         'headlines': [
@@ -373,6 +445,8 @@ def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
         + json.dumps(request_data, ensure_ascii=False)
     )
 
+    used_model = ''
+    _stream_emit('prompt', f'Scoring {len(uncached)} headline(s) with Intelligent Engine', tag='AI')
     try:
         if generate is not None:
             text = generate(prompt, 900)
@@ -383,14 +457,14 @@ def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
             if not has_any_key(settings):
                 text = None
             else:
-                raw, _, _, _ = generate_content(
+                raw, used_model, _, _ = generate_content(
                     contents=[{'role': 'user', 'parts': [{'text': prompt}]}],
                     settings=settings,
                     generation_config={
                         'responseMimeType': 'application/json',
                         'responseSchema': NEWS_IMPACT_SCHEMA,
                         'temperature': 0.1,
-                        'maxOutputTokens': 1200,
+                        'maxOutputTokens': 1600,
                     },
                     search=False,
                 )
@@ -400,14 +474,17 @@ def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
                     raise ValueError('Intelligent Engine returned empty news impact notes.')
     except ValueError as e:
         payload['aiNote'] = f'AI notes unavailable: {e}'
+        _stream_emit('error', f'AI news scoring failed: {e}', level='error', tag='AI')
         return payload
 
     if text is None:
         payload['aiNote'] = 'AI notes need GEMINI_API_KEY in .env; showing rule tags only.'
+        _stream_emit('error', 'No Intelligent Engine API key configured — showing rule tags only', level='warn', tag='KEY')
         return payload
 
     from claim_check import opinion
     structured = _parse_impact_json(text)
+    applied_items = []
     if structured is not None:
         for note in structured['notes']:
             if not isinstance(note, dict):
@@ -431,6 +508,7 @@ def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
             item['aiImpactTags'] = tags
             item['aiImpact'] = rationale
             item['aiImpactCheck'] = opinion(rationale)
+            applied_items.append((item, tags))
             entries[headline_hash(item.get('title', ''))] = {
                 'cachedAt': now_iso,
                 'aiImpact': rationale,
@@ -443,11 +521,31 @@ def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
             if lines.get(n + 1):
                 item['aiImpact'] = lines[n + 1]
                 item['aiImpactCheck'] = opinion(lines[n + 1])
+                applied_items.append((item, None))
                 entries[headline_hash(item.get('title', ''))] = {
                     'cachedAt': now_iso,
                     'aiImpact': item['aiImpact'],
                 }
                 cache_dirty = True
+
+    if applied_items:
+        g_bull = sum(1 for _, t in applied_items if t and t.get('goldBias') == 'Bullish')
+        g_bear = sum(1 for _, t in applied_items if t and t.get('goldBias') == 'Bearish')
+        u_bull = sum(1 for _, t in applied_items if t and t.get('usdBias') == 'Bullish')
+        u_bear = sum(1 for _, t in applied_items if t and t.get('usdBias') == 'Bearish')
+        summary_detail = f'Gold: {g_bull} Bull / {g_bear} Bear · USD: {u_bull} Bull / {u_bear} Bear'
+        _stream_emit('verify', f'Parsed & verified {len(applied_items)} AI impact note(s)', level='ok', tag='VERIFY', detail=summary_detail)
+        breakdown_lines = []
+        for idx_n, (item, t) in enumerate(applied_items, 1):
+            if t:
+                breakdown_lines.append(
+                    f"{idx_n}. {item.get('title', '')}\n"
+                    f"   Gold: {t['goldBias']} | USD: {t['usdBias']} | {t['horizon']} | {t['confidence']} conf\n"
+                    f"   Why: {t['rationale']}"
+                )
+            else:
+                breakdown_lines.append(f"{idx_n}. {item.get('title', '')}\n   Why: {item.get('aiImpact', '')}")
+        _stream_emit_block('verify', f'AI Impact Summary ({len(applied_items)} Headlines)', '\n\n'.join(breakdown_lines), tag='VERDICT', collapsed=False)
 
     if cache_dirty:
         try:
@@ -456,8 +554,264 @@ def add_ai_notes(payload, generate=None, backdrop=None, cache_path=None):
         except OSError:
             pass
 
+    if used_model:
+        payload['aiModel'] = used_model
     payload['aiNote'] = 'AI impact lines are model output (Gemini), not advice.'
+    _stream_emit('save', f'Saved {len(applied_items)} AI headline note(s) to local cache', level='ok', tag='SAVE', detail=used_model)
     return payload
+
+
+def _safe_https_url(url):
+    if not isinstance(url, str) or len(url) > 2000:
+        return False
+    p = urlparse(url)
+    return p.scheme == 'https' and bool(p.hostname) and not p.username and not p.password
+
+
+class _ArticleTextParser(HTMLParser):
+    BLOCK = {'p', 'h1', 'h2', 'h3', 'h4', 'li', 'blockquote', 'div', 'article', 'section', 'br'}
+    SKIP = {'script', 'style', 'nav', 'header', 'footer', 'aside', 'noscript', 'svg', 'form', 'button', 'select', 'iframe'}
+    MAIN = {'article', 'main'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.skip = 0
+        self.main_depth = 0
+        self.buf = []
+        self.paras = []
+        self.main_paras = []
+
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t in self.SKIP:
+            self.skip += 1
+        else:
+            if t in self.MAIN:
+                self.main_depth += 1
+            if t in self.BLOCK:
+                self._flush()
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t in self.SKIP and self.skip:
+            self.skip -= 1
+        else:
+            if t in self.BLOCK:
+                self._flush()
+            if t in self.MAIN and self.main_depth:
+                self.main_depth -= 1
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.buf.append(data)
+
+    def _flush(self):
+        text = re.sub(r'\s+', ' ', ''.join(self.buf)).strip()
+        self.buf = []
+        if len(text) < 28 and not re.search(r'\d', text):
+            return
+        self.paras.append(text)
+        if self.main_depth > 0:
+            self.main_paras.append(text)
+
+
+def _extract_article_text(raw_html, max_chars=4500):
+    parser = _ArticleTextParser()
+    parser.feed(raw_html or '')
+    parser.close()
+    parser._flush()
+    paras = parser.main_paras if sum(len(p) for p in parser.main_paras) >= 160 else parser.paras
+    out, seen, size = [], set(), 0
+    for p in paras:
+        k = p.lower()
+        if k in seen:
+            continue
+        seen.add(k)
+        add = len(p) + (1 if out else 0)
+        if size + add > max_chars:
+            rem = max_chars - size - (1 if out else 0)
+            if rem > 120:
+                out.append(p[:max(1, rem - 3)].rsplit(' ', 1)[0].rstrip(' ,;:') + '...')
+            break
+        out.append(p)
+        size += add
+    return '\n'.join(out)
+
+
+def analyze_article(article, generate=None, backdrop=None, cache_path=None, fetch_html=None):
+    """Deep-fetch a single news article (with RSS fallback) and stream a focused Gold/USD macro analysis."""
+    if not isinstance(article, dict) or not str(article.get('title') or '').strip():
+        return {'error': 'Article headline is required.'}
+
+    title = str(article.get('title') or '').strip()
+    link = str(article.get('link') or '').strip()
+    summary = str(article.get('summary') or '').strip()
+    source = str(article.get('source') or 'RSS').strip()
+    published = str(article.get('published') or '').strip()
+    assets = [str(a).strip() for a in (article.get('assets') or []) if str(a).strip()]
+
+    _stream_emit(
+        'indicators',
+        f'Target headline: {title}',
+        level='ok',
+        tag='NEWS',
+        detail=f"{source}" + (f" · {published[:10]}" if published else '') + (f" · {', '.join(assets)}" if assets else ''),
+    )
+
+    from http_util import http_get
+
+    article_body = ''
+    used_full_text = False
+    if link and _safe_https_url(link):
+        _stream_emit('crawl', f'Fetching full article from {source}', tag='GET', detail=link)
+        try:
+            raw_html = fetch_html(link) if fetch_html is not None else http_get(link, timeout=15, browser=True)
+            extracted = _extract_article_text(raw_html or '', max_chars=4500)
+            if len(extracted) >= 120:
+                article_body = extracted
+                used_full_text = True
+                _stream_emit('crawl', f'Extracted full article text ({len(article_body):,} chars)', level='ok', tag='READ', detail=link)
+                _stream_emit_block('crawl', f'Article Content · {source}', article_body, tag='ARTICLE', detail=link, collapsed=True)
+            else:
+                _stream_emit('crawl', 'Article body is paywalled or too short — using RSS headline + summary', level='warn', tag='FALLBACK')
+        except Exception as e:
+            _stream_emit('crawl', f'Could not fetch full article ({type(e).__name__}) — using RSS headline + summary', level='warn', tag='FALLBACK')
+    else:
+        _stream_emit('crawl', 'No HTTPS article URL — analyzing RSS headline + summary', level='info', tag='RSS')
+
+    macro_backdrop = backdrop if backdrop is not None else load_macro_backdrop()
+    _stream_emit('nowcast', 'Injecting live macro & cross-asset backdrop', level='ok', tag='MACRO', detail=_format_backdrop_detail(macro_backdrop))
+
+    request_data = {
+        'macroBackdrop': macro_backdrop,
+        'article': {
+            'title': title,
+            'source': source,
+            'published': published,
+            'assets': assets,
+            'summary': summary,
+            'fullText': article_body or None,
+        },
+    }
+    prompt = (
+        'You are an institutional macro FX & Gold (XAU/USD) news desk analyst. '
+        'Analyze this news story using the article text/summary and live macroBackdrop. '
+        'Return JSON matching ARTICLE_ANALYSIS_SCHEMA with: affectedAssets, goldBias, usdBias, horizon, confidence, '
+        'rationale (2 concise sentences explaining why it moves Gold/USD), '
+        'marketTransmission (how it flows through Fed policy, real yields, DXY, or risk sentiment), '
+        'keyTakeaways (3 concise bullet strings grounded in the text), and watchNext (1 concrete confirmation trigger). '
+        'Say "Unclear" if evidence is insufficient; never invent numbers or give investment advice.\n'
+        + json.dumps(request_data, ensure_ascii=False)
+    )
+
+    used_model = ''
+    _stream_emit('prompt', 'Streaming deep Gold/USD news analysis from Intelligent Engine', tag='AI')
+    try:
+        if generate is not None:
+            text = generate(prompt, 1200)
+        else:
+            from forecast import config as forecast_config
+            from llm_client import generate_content, has_any_key
+            settings = forecast_config()
+            if not has_any_key(settings):
+                return {'error': 'Configure an Intelligent Engine API key in .env or settings.'}
+            raw, used_model, _, _ = generate_content(
+                contents=[{'role': 'user', 'parts': [{'text': prompt}]}],
+                settings=settings,
+                generation_config={
+                    'responseMimeType': 'application/json',
+                    'responseSchema': ARTICLE_ANALYSIS_SCHEMA,
+                    'temperature': 0.15,
+                    'maxOutputTokens': 1400,
+                },
+                search=False,
+            )
+            parts = (raw.get('candidates') or [{}])[0].get('content', {}).get('parts', [])
+            text = ''.join(p.get('text', '') for p in parts if not p.get('thought')).strip()
+            if not text:
+                raise ValueError('Intelligent Engine returned empty article analysis.')
+    except ValueError as e:
+        _stream_emit('error', f'Article analysis failed: {e}', level='error', tag='AI')
+        return {'error': str(e)}
+
+    parsed = _parse_json_object(text)
+    if not parsed:
+        _stream_emit('error', 'Could not parse structured AI article analysis', level='error', tag='PARSE')
+        return {'error': 'Intelligent Engine returned malformed article analysis.'}
+
+    from claim_check import opinion
+    tags = {
+        'affectedAssets': [str(a).strip() for a in (parsed.get('affectedAssets') or assets) if str(a).strip()],
+        'goldBias': str(parsed.get('goldBias') or 'Unclear'),
+        'usdBias': str(parsed.get('usdBias') or 'Unclear'),
+        'horizon': str(parsed.get('horizon') or '1-5d'),
+        'confidence': str(parsed.get('confidence') or 'low'),
+        'rationale': str(parsed.get('rationale') or '').strip(),
+    }
+    rationale = tags['rationale'] or f"Gold: {tags['goldBias']}, USD: {tags['usdBias']} ({tags['horizon']})"
+    takeaways = [str(t).strip() for t in (parsed.get('keyTakeaways') or []) if str(t).strip()][:5]
+    transmission = str(parsed.get('marketTransmission') or '').strip()
+    watch_next = str(parsed.get('watchNext') or '').strip()
+    check = opinion(rationale)
+
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat(timespec='seconds')
+    eff_cache_path, entries, _ = _load_ai_cache(cache_path=cache_path, now=now)
+    entries[headline_hash(title)] = {
+        'cachedAt': now_iso,
+        'aiImpact': rationale,
+        'aiImpactTags': tags,
+    }
+    try:
+        from live_data import atomic_json
+        atomic_json(eff_cache_path, {'version': 1, 'entries': entries})
+    except OSError:
+        pass
+
+    verdict_lines = [
+        f"Gold Bias: {tags['goldBias']}  |  USD Bias: {tags['usdBias']}  |  Horizon: {tags['horizon']}  |  Confidence: {tags['confidence']}",
+        f"Assets: {', '.join(tags['affectedAssets']) or 'n/a'}",
+        '',
+        f'Why: {rationale}',
+    ]
+    if transmission:
+        verdict_lines.extend(['', f'Transmission: {transmission}'])
+    if takeaways:
+        verdict_lines.extend(['', 'Key Takeaways:'] + [f'• {t}' for t in takeaways])
+    if watch_next:
+        verdict_lines.extend(['', f'Watch Next: {watch_next}'])
+
+    _stream_emit(
+        'verify',
+        f"Gold: {tags['goldBias']} · USD: {tags['usdBias']} ({tags['horizon']}, {tags['confidence']} conf)",
+        level='ok',
+        tag='VERDICT',
+    )
+    _stream_emit_block('verify', 'AI News Desk Verdict', '\n'.join(verdict_lines), tag='VERDICT', collapsed=False)
+    _stream_emit('save', 'Saved upgraded AI impact tags to Markets & News feed', level='ok', tag='SAVE', detail=used_model)
+
+    return {
+        'article': {
+            'title': title,
+            'link': link,
+            'source': source,
+            'published': published,
+            'usedFullText': used_full_text,
+            'crawledChars': len(article_body),
+        },
+        'analysis': {
+            **tags,
+            'rationale': rationale,
+            'marketTransmission': transmission,
+            'keyTakeaways': takeaways,
+            'watchNext': watch_next,
+            'aiImpact': rationale,
+            'aiImpactTags': tags,
+            'aiImpactCheck': check,
+        },
+        'model': used_model,
+        'cachedAt': now_iso,
+    }
 
 
 def feed_error(e):
@@ -474,20 +828,44 @@ def fetch_all():
     from fx_scorecards import _get
     from http_util import http_get
     got, errors = [], {}
+    _stream_emit('indicators', f'Refreshing {len(NEWS_FEEDS)} free macro & FX RSS feeds', tag='RSS')
     for feed in NEWS_FEEDS:
         try:
             text = http_get(feed['url'], timeout=15, browser=True) if feed.get('browser') else _get(feed['url'], timeout=15)
-            got.append((feed, parse_feed(text, feed)))
+            rows = parse_feed(text, feed)
+            got.append((feed, rows))
+            _stream_emit('indicators', f"{feed['name']}: {len(rows)} headline(s)", level='ok', tag='FEED')
         except Exception as e:
-            errors[feed['id']] = feed_error(e)
+            err = feed_error(e)
+            errors[feed['id']] = err
+            _stream_emit('indicators', f"{feed['name']} unavailable: {err}", level='warn', tag='FEED')
     return build(got, errors)
 
 
 if __name__ == '__main__':
-    from feed_cache import cached_or_fetch
-    payload = cached_or_fetch('news', fetch_all, NEWS_TTL_MIN / 60, '--refresh' in sys.argv)
-    if not payload.get('error'):
-        payload = hydrate_cached_ai_notes(payload)
-        if '--ai' in sys.argv:
-            payload = add_ai_notes(payload)
-    print(json.dumps(payload, allow_nan=False))
+    if '--article' in sys.argv:
+        try:
+            raw = sys.stdin.read() if not sys.stdin.isatty() else ''
+            data = json.loads(raw) if raw.strip() else {}
+            if isinstance(data, dict):
+                data.pop('_streamId', None)
+            print(json.dumps(analyze_article(data), allow_nan=False))
+        except Exception as error:
+            print(json.dumps({'error': str(error) if isinstance(error, ValueError) else 'Article analysis unavailable.'}))
+    else:
+        from feed_cache import cached_or_fetch
+        payload = cached_or_fetch('news', fetch_all, NEWS_TTL_MIN / 60, '--refresh' in sys.argv)
+        if not payload.get('error'):
+            if '--ai' in sys.argv:
+                feeds = payload.get('feeds') or []
+                ok_feeds = sum(1 for f in feeds if f.get('ok'))
+                _stream_emit(
+                    'indicators',
+                    f"Loaded {len(payload.get('items') or [])} deduplicated headlines from {ok_feeds}/{len(feeds)} live RSS feeds",
+                    level='ok',
+                    tag='FEEDS',
+                )
+            payload = hydrate_cached_ai_notes(payload)
+            if '--ai' in sys.argv:
+                payload = add_ai_notes(payload, force='--force' in sys.argv)
+        print(json.dumps(payload, allow_nan=False))

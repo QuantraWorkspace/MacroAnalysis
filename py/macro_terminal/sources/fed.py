@@ -397,4 +397,5 @@ def fetch():
 
 if __name__ == '__main__':
     from feed_cache import cached_or_fetch
+    # Web mode (MACRO_WEB_MODE) never blocks on a full FRED crawl — see cached_or_fetch.
     print(json.dumps(cached_or_fetch('fed', fetch, FED_TTL_H, '--refresh' in sys.argv), allow_nan=False))

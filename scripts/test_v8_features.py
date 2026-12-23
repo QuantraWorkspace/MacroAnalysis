@@ -197,6 +197,84 @@ class News(unittest.TestCase):
             built_refresh = news.build([(f_bbg, items_b)], {}, cache_path=cache_file)
             self.assertEqual(built_refresh['items'][0]['aiImpactTags']['goldBias'], 'Bullish')
 
+            # force=True bypasses persistent AI cache and triggers a fresh LLM pass.
+            forced_calls = []
+
+            def fake_force_gen(prompt, max_tokens):
+                forced_calls.append(prompt)
+                return json.dumps({'notes': [{
+                    'index': 1, 'affectedAssets': ['XAU', 'USD'], 'goldBias': 'Neutral', 'usdBias': 'Neutral',
+                    'horizon': '1-5d', 'confidence': 'medium', 'rationale': 'Fresh forced re-evaluation.',
+                }]})
+
+            out3 = news.add_ai_notes(payload2, generate=fake_force_gen, backdrop={}, cache_path=cache_file, force=True)
+            self.assertEqual(len(forced_calls), 1)
+            self.assertEqual(out3['items'][0]['aiImpact'], 'Fresh forced re-evaluation.')
+
+    def test_analyze_article_deep_fetch_and_paywall_fallback(self):
+        with tempfile.TemporaryDirectory() as td:
+            cache_file = Path(td) / 'news_ai_cache.json'
+            seen_prompts = []
+
+            def fake_gen(prompt, max_tokens):
+                seen_prompts.append(prompt)
+                return json.dumps({
+                    'affectedAssets': ['XAU', 'USD'],
+                    'goldBias': 'Bullish',
+                    'usdBias': 'Bearish',
+                    'horizon': '1-5d',
+                    'confidence': 'high',
+                    'rationale': 'Softer core inflation pulls real yields lower and lifts gold.',
+                    'marketTransmission': 'Lower 10Y real TIPS yields reduce the opportunity cost of holding bullion.',
+                    'keyTakeaways': ['Core CPI eased 0.2% m/m', '10Y yields dropped 8 bps'],
+                    'watchNext': 'Watch next week PCE print for confirmation.',
+                })
+
+            article_html = (
+                '<html><body><main><h1>US Core CPI Cools in November</h1>'
+                '<p>Core consumer prices rose 0.2 percent in November as shelter inflation eased, sending 10-year Treasury yields down 8 basis points and lifting spot gold by 1.3 percent.</p>'
+                '</main></body></html>'
+            )
+            res = news.analyze_article(
+                {
+                    'title': 'US Core CPI cools in November',
+                    'link': 'https://www.cnbc.com/2026/12/10/cpi-report.html',
+                    'summary': 'Core inflation eased.',
+                    'source': 'CNBC',
+                    'published': '2026-12-10T13:35:00+00:00',
+                    'assets': ['USD', 'XAU'],
+                },
+                generate=fake_gen,
+                backdrop={'goldPrice': 2760.0, 'realYield10y': 2.1},
+                cache_path=cache_file,
+                fetch_html=lambda _url: article_html,
+            )
+            self.assertTrue(res['article']['usedFullText'])
+            self.assertIn('sending 10-year Treasury yields down 8 basis points', seen_prompts[0])
+            self.assertEqual(res['analysis']['goldBias'], 'Bullish')
+            self.assertEqual(res['analysis']['usdBias'], 'Bearish')
+            self.assertEqual(len(res['analysis']['keyTakeaways']), 2)
+            # Cache updated so subsequent News feed hydration inherits the deep analysis.
+            hydrated = news.hydrate_cached_ai_notes({'items': [{'title': 'US Core CPI cools in November'}]}, cache_path=cache_file)
+            self.assertEqual(hydrated['items'][0]['aiImpactTags']['goldBias'], 'Bullish')
+
+            # Paywall / fetch error falls back gracefully to RSS summary.
+            res_fb = news.analyze_article(
+                {
+                    'title': 'Paywalled WSJ Macro Story',
+                    'link': 'https://www.wsj.com/articles/paywalled',
+                    'summary': 'Fed officials debated slower pace of tightening.',
+                    'source': 'WSJ',
+                    'assets': ['USD'],
+                },
+                generate=fake_gen,
+                backdrop={},
+                cache_path=cache_file,
+                fetch_html=lambda _url: (_ for _ in ()).throw(OSError('HTTP 403')),
+            )
+            self.assertFalse(res_fb['article']['usedFullText'])
+            self.assertEqual(res_fb['analysis']['goldBias'], 'Bullish')
+
 
 class Brief(unittest.TestCase):
     def test_rules_and_daily_cache(self):

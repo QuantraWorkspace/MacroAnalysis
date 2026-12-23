@@ -1,4 +1,4 @@
-"""runFeed (electron/ui/data/feed.ts): a plain read reuses a result younger than FEED_FRESH_MS instead of starting the
+"""runFeed (web/data/feed.ts): a plain read reuses a result younger than FEED_FRESH_MS instead of starting the
 Python script again, shows an older saved copy at once while it refreshes, and shares identical requests in flight.
 Flagged calls (--refresh, --ai, --write, ...) and force always run. Bundled with the project's esbuild, run in Node."""
 import json
@@ -68,7 +68,7 @@ def run_harness(tmp_path):
         pytest.skip('Node.js or node_modules/esbuild unavailable')
     script = tmp_path / 'harness.cjs'
     script.write_text(HARNESS)
-    env = dict(ESBUILD=str(ESBUILD), FEED=str(ROOT / 'electron' / 'ui' / 'data' / 'feed.ts'), TSCONFIG=str(ROOT / 'tsconfig.renderer.json'))
+    env = dict(ESBUILD=str(ESBUILD), FEED=str(ROOT / 'web' / 'data' / 'feed.ts'), TSCONFIG=str(ROOT / 'tsconfig.renderer.json'))
     done = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=60, env={**env, 'PATH': str(Path(node).parent)})
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout.strip().splitlines()[-1])

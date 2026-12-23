@@ -3,13 +3,12 @@
   "root": true,
   "files": {
     "includes": [
-      "electron/**/*.ts",
-      "electron/**/*.css",
+      "web/**/*.ts",
+      "web/**/*.css",
       "scripts/**/*.ts",
-      "!electron/ui/vendor",
+      "!web/vendor",
       "!**/*.d.ts",
-      "!electron/ui/style.css",
-      "!!packaging",
+      "!web/style.css",
       "!!dist"
     ]
   },

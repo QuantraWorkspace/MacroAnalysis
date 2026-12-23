@@ -1,0 +1,32 @@
+# Cloud Build upload for Macro Terminal web image.
+# Intentionally includes built UI + snapshot data that .gitignore excludes.
+
+.git
+.github
+.local
+node_modules
+dist
+docs
+**/.DS_Store
+**/__pycache__
+**/*.pyc
+.env
+.env.*
+!.env.example
+.cursor
+.superpowers
+**/.pytest_cache
+**/.ruff_cache
+
+web/modules
+web/**/*.ts
+web/**/*.tsx
+!web/dist/**
+!web/index.html
+!web/style.css
+!web/current.json
+!web/forecast.json
+!web/vendor/**
+!data/quantra.db
+
+# Baked UI + DB must ship in the image (often gitignored locally).

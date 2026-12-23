@@ -1,0 +1,416 @@
+/* ==========================================================================
+   TERMINAL LAYOUT (final layer)
+   A dense research terminal: neutral graphite surfaces, a top bar plus a view tab bar instead of a
+   sidebar, compact cards, blue table headers, centred KPI tiles. Loaded last, so it settles the look.
+   ========================================================================== */
+
+:root:not([data-theme="light"]) {
+  --bg: #0d0e13; --bg-surface: #17181f; --bg-card: #1c1d25; --bg-card-hover: #22232d; --bg-inset: rgba(255,255,255,.06);
+  --border: rgba(255,255,255,.10); --border-subtle: rgba(255,255,255,.06); --border-hover: rgba(255,255,255,.18);
+  --text-main: #f2f3f7; --text-highlight: #ffffff; --text-secondary: #c3c6d1; --text-muted: #9aa0b0; --text-faint: #6f7484;
+  --accent: #34d399; --accent-cyan: #34d399; --accent-blue: #34d399; --accent-cyan-border: rgba(52,211,153,.36); --on-accent: #06281a;
+  --accent-tint-1: rgba(52,211,153,.06); --accent-tint-2: rgba(52,211,153,.14);
+  --bullish: #7ee0a1; --bullish-bg: rgba(126,224,161,.14); --bullish-border: rgba(126,224,161,.32);
+  --bearish: #ff8a7a; --bearish-bg: rgba(255,138,122,.14); --bearish-border: rgba(255,138,122,.34);
+  --neutral: #f2c46d; --warn-dot: #f2c46d; --mt-negative-soft: #ff8a7a; --mt-warning: #f2c46d;
+  --mt-head: #16161e; --mt-head-text: #f2f3f7; --mt-stripe: rgba(255,255,255,.03);
+  --radius-card: 14px; --radius-control: 12px; --radius-sm: 10px; --radius-md: 12px; --radius-lg: 14px; --radius-xl: 22px; --radius-tag: 8px;
+  --card-pad: 16px; --card-gap: 12px; --section-gap: 16px; --cell-pad-y: 8px; --cell-pad-x: 12px; --row-h: 36px;
+  --control-h: 32px; --topbar-h: 48px; --tabbar-h: 44px;
+  --shadow-card: 0 0 0 1px rgba(255,255,255,.10);
+}
+[data-theme="light"] {
+  --mt-head: #e8eaef; --mt-head-text: #13141a; --mt-stripe: rgba(0,0,0,.02); --border: rgba(18,22,36,.10); --border-subtle: rgba(18,22,36,.06); --border-hover: rgba(18,22,36,.18);
+  --bullish: #059669; --bearish: #e11d48; --neutral: #b45309; --mt-negative-soft: #e11d48; --mt-warning: #b45309;
+  --accent: #059669; --accent-cyan: #059669; --accent-blue: #059669; --on-accent: #ffffff;
+  --radius-card: 14px; --radius-control: 12px; --radius-tag: 8px;
+  --card-pad: 16px; --card-gap: 12px; --section-gap: 16px; --control-h: 32px; --topbar-h: 48px; --tabbar-h: 44px;
+  --shadow-card: 0 0 0 1px rgba(18,22,36,.10);
+}
+
+html { scroll-padding-top: var(--topbar-h); }
+body { font-size: 13px; }
+:root, [data-theme="dark"], [data-theme="light"] { --sidebar-w: 220px; }
+
+/* ---- Shell: left sidebar + content column ---- */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+  align-items: stretch;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-height: 100vh;
+  padding: 0 0 12px;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border);
+  -webkit-app-region: drag;
+}
+.sidebar button, .sidebar a, .sidebar .side-nav { -webkit-app-region: no-drag; }
+.desktop-app .sidebar { padding-top: 36px; }
+.sidebar .side-brand {
+  gap: 10px;
+  padding: 16px 16px 18px;
+}
+.sidebar .brand-glyph {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+.sidebar .brand-glyph .brand-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  display: block;
+}
+.sidebar .brand-title {
+  color: var(--text-highlight);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.sidebar .brand-tag {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.side-nav {
+  position: static;
+  top: auto;
+  z-index: auto;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  padding: 4px 10px 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: transparent;
+  border: 0;
+  scrollbar-width: thin;
+}
+.side-nav::-webkit-scrollbar { width: 6px; display: block; }
+.side-nav .nav-group {
+  display: block;
+  flex: none;
+}
+.side-nav .nav-group + .nav-group {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.side-nav .nav-group-label {
+  display: block;
+  padding: 0 10px 8px;
+  color: var(--text-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.side-nav .nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  gap: 10px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: transparent;
+}
+.side-nav .nav-item + .nav-item { margin-top: 2px; }
+.side-nav .nav-item svg { width: 16px; height: 16px; }
+.side-nav .nav-item:hover { background: var(--overlay-2); color: var(--text-highlight); }
+.side-nav .nav-item.active,
+.side-nav .nav-item[aria-current="page"] {
+  background: var(--accent-tint-2);
+  color: var(--accent-cyan);
+  font-weight: 600;
+}
+.side-nav .nav-item.active svg,
+.side-nav .nav-item[aria-current="page"] svg { color: var(--accent-cyan); }
+.side-nav .nav-item.active::before,
+.side-nav .nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent-cyan);
+}
+.side-nav .nav-item kbd { display: none; }
+
+.sidebar .side-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: calc(100% - 20px);
+  height: auto;
+  margin: 8px 10px 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  text-align: left;
+}
+.sidebar .side-status .status-dot { margin-top: 5px; }
+.sidebar .side-status b {
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: normal;
+}
+.sidebar .side-status small { display: block; }
+
+.app-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+  height: var(--topbar-h);
+  padding: 0 16px;
+  gap: 8px;
+  background: var(--bg-glass, rgba(22, 22, 30, 0.56));
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(26px) saturate(1.5);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+}
+.desktop-app .topbar { padding-left: 16px; }
+
+/* Top bar tools */
+#cmdk-open {
+  width: 260px;
+  height: 32px;
+  padding: 0 12px;
+  gap: 8px;
+  justify-content: space-between;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-inset);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+#cmdk-open:hover { border-color: var(--border-hover); color: var(--text-main); }
+#refresh {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+#refresh:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--border-hover);
+  color: var(--text-highlight);
+  filter: none;
+}
+.topbar .btn-icon { width: 32px; height: 32px; border-radius: 12px; }
+.world-clocks { gap: 14px; margin-right: 6px; font-size: 12px; }
+
+/* ---- Page ---- */
+main { max-width: none; margin: 0; padding: 16px 20px 36px; flex: 1; }
+.section-top-bar { margin-bottom: 10px; align-items: flex-end; }
+.page-title { font-size: 17px; font-weight: 600; letter-spacing: 0; }
+.page-intro p, .page-subtitle { margin-top: 2px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+
+/* Section tabs: plain text with an underline, like a second-level tab bar. */
+.view-tabs, [data-tablist], .tab-bar { gap: 0; margin-bottom: 10px; padding: 0; border-bottom: 1px solid var(--border); background: transparent; }
+.view-tab, [data-tablist] button, .tab-bar button {
+  min-height: 34px; margin: 0 0 -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 500;
+}
+.view-tab:hover, [data-tablist] button:hover, .tab-bar button:hover { background: transparent; color: var(--text-highlight); }
+.view-tab.active, .view-tab[aria-selected="true"], [data-tablist] button[aria-selected="true"], .tab-bar button[aria-selected="true"] {
+  background: transparent; color: var(--accent-cyan); border-bottom-color: var(--accent-cyan); box-shadow: none;
+}
+
+/* ---- Cards ---- */
+.panel, .card, .kpi-card, .home-tile, .detail-panel, .playbook-section, .ta-chart-panel, .ta-insights-panel, .hero-gold {
+  border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-card); box-shadow: none;
+}
+.panel-header { min-height: 0; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
+.panel-title, .panel-header h3, .ta-panel-heading h3 { font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.panel-subtitle { margin-top: 2px; font-size: 12px; }
+
+/* Buttons, chips and inputs share one square-cornered vocabulary. */
+.btn-secondary, .btn, .btn-primary, .btn-ghost, .filter-btn, .scorecard-filter-btn, .regime-switch-btn,
+#cal-period-filters, #cal-period-filters .filter-btn { border-radius: 3px; }
+.badge, .badge-pill, .kpi-pill, .tag, .pill, .playbook-bias, .regime-badge, .status-badge, .impact-badge { border-radius: 2px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { border-radius: 3px; }
+
+/* ---- Overview: gold call plus centred KPI tiles ---- */
+.hero-status, .hero-kpis { gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.hero-status .home-tile, .hero-kpis .home-tile { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-card); }
+.home-tile { align-items: center; gap: 4px; padding: 10px 12px; text-align: center; }
+.home-tile-label { color: var(--text-main); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.home-tile-value, .kpi-hero-value { font-size: 20px; font-weight: 500; }
+.home-tile-meta { font-size: 12px; }
+.kpi-hero-row, .home-tile-row { flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.kpi-hero-row svg, .home-tile-row svg { width: 110px; max-width: 100%; height: 28px; }
+.hero-gold { padding: 14px 16px; }
+.hero-gold-call { margin: 6px 0 4px; font-size: 30px; letter-spacing: -.02em; }
+.hero-gold-stats { margin-top: 10px; padding-top: 10px; }
+
+/* Calendar summary: same centred tiles as Overview. */
+.calendar-summary { gap: 6px; margin-bottom: 10px; }
+.calendar-summary article { align-items: center; gap: 4px; padding: 10px 12px; border-radius: var(--radius-card); text-align: center; }
+.calendar-summary .calendar-stat-label { color: var(--text-main); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.calendar-summary strong, .calendar-summary .calendar-stat-next strong { font-size: 20px; font-weight: 500; letter-spacing: 0; }
+.calendar-summary small { font-size: 12px; }
+.ed-open { border-radius: 2px; }
+
+/* ---- Tables: blue header band, compact striped rows ---- */
+body .view-section table thead th, body .view-section table th,
+.fx-table th, .accuracy-table th, .indicators-table th, .ed-table th, .scorecard-table th, .cal-table th {
+  padding: 7px var(--cell-pad-x); background: var(--mt-head); color: var(--mt-head-text);
+  font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; border-bottom: 0;
+}
+body .view-section table td { padding: var(--cell-pad-y) var(--cell-pad-x); font-size: 13px; border-bottom: 1px solid var(--border-subtle); }
+body .view-section table tbody tr:nth-child(even) td { background: var(--mt-stripe); }
+body .view-section table tbody tr:hover td { background: var(--accent-tint-1); }
+body .view-section .indicators-table .scorecard-group-row td, .scorecard-group-row td { padding-top: 12px; padding-bottom: 6px; background: transparent; color: var(--text-muted); font-size: 12px; }
+
+/* ---- Narrow windows ---- */
+@media (max-width: 900px) {
+  :root, [data-theme="dark"], [data-theme="light"] { --sidebar-w: 72px; }
+  .sidebar .brand-text,
+  .sidebar .nav-group-label,
+  .sidebar .nav-label,
+  .sidebar .nav-item kbd,
+  .sidebar .side-status .status-text { display: none; }
+  .sidebar .side-brand { justify-content: center; padding: 16px 10px; }
+  .side-nav { padding: 4px 8px 12px; }
+  .side-nav .nav-item { justify-content: center; padding: 0; }
+  .side-nav .nav-item.active::before,
+  .side-nav .nav-item[aria-current="page"]::before { display: none; }
+  .sidebar .side-status {
+    width: 40px;
+    height: 40px;
+    margin: 8px auto 0;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+  }
+  .sidebar .side-status .status-dot { margin: 0; }
+  #cmdk-open { width: 32px; padding: 0; justify-content: center; }
+  #cmdk-open .command-label, #cmdk-open kbd, .world-clocks { display: none; }
+}
+@media (max-width: 760px) {
+  main { padding: 12px 12px 28px; }
+  #refresh span { display: none; }
+}
+
+/* Warning dots stay amber; everything else in the status line is grey. */
+.side-status[data-state="warning"] .status-dot, .data-source-strip[data-state="warning"]::before { background: var(--warn-dot); }
+
+/* Calendar gold call: the lean of the estimate under the badge. */
+.gold-lean { display: block; margin-top: 2px; color: var(--text-muted); font-size: 11px; font-weight: 400; }
+.text-up { color: var(--bullish); }
+.text-down { color: var(--bearish); }
+
+/* Keep crisp keyboard focus indicators across interactive elements. */
+:where(button, a[href], input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+/* Calendar: contain scroll + opaque sticky headers so row cells never paint over thead. */
+.cal-table-scroll {
+  max-height: min(70vh, 720px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.cal-table thead,
+.table-scroll.cal-table-scroll thead,
+.cal-table thead th,
+body .view-section .cal-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--mt-head, var(--bg-surface));
+  color: var(--mt-head-text, var(--text-secondary));
+}
+.cal-table td {
+  overflow: hidden;
+  max-width: 0;
+}
+.cal-table .ai-pred-badge,
+.cal-table .cal-pred-stack,
+.cal-table .cal-pred-combo,
+.cal-table .cal-action-btn,
+.cal-table .gold-badge {
+  max-width: 100%;
+  min-width: 0;
+}
+.cal-table .ai-pred-badge {
+  overflow: hidden;
+}
+.cal-table .ai-pred-badge > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Cleanup pass: quieter shell, shorter notes, scannable calendar. */
+.sidebar .brand-tag { display: none; }
+.side-status .backend-line[data-state="ok"] { display: none; }
+#refresh { width: 32px; padding: 0; }
+.about-data { margin: 0 0 12px; color: var(--text-muted); font-size: 12px; }
+.about-data summary { cursor: pointer; color: var(--text-secondary); font-weight: 500; }
+.about-data p, .about-data .data-source-strip, .about-data .exo-fx-strength, .about-data .exo-scenario-bar { margin: 8px 0 0; }
+.about-data .btn-secondary { margin-top: 8px; }
+#view-cockpit[data-active-tab="summary"] .cockpit-grid,
+#view-cockpit[data-active-tab="summary"] .next-event-panel { display: none; }
+#view-markets[data-active-tab="context"] [data-tab-context] { margin-bottom: 12px; }
+#view-exogenous .about-data { margin-top: 14px; }
+.trade-ideas-table td.fx-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trade-ideas-table td:last-child { min-width: 180px; }
+.home-strip { align-items: start; }
+.hero-gold { min-height: 0; height: auto; align-self: start; }
+.hero-gold-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.calendar-summary { gap: 10px; margin-bottom: 14px; }
+.calendar-summary article { gap: 4px; padding: 12px 14px; }
+.calendar-summary strong { font-size: 22px; }
+.cal-table .cal-col-extra,
+.cal-table .cal-cell-pred,
+.cal-table .cal-cell-status,
+.cal-table .cal-cell-gold { display: none; }
+.cal-table { min-width: 980px; }
+.cal-row { cursor: pointer; }
+.kpi-label, .home-tile-label, .calendar-stat-label, .source-status, .date-sub, .value-sub { font-size: 12px; }
+.source-status { font-size: 11px; }

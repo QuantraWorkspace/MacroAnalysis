@@ -3,20 +3,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const output = path.join(root, 'electron', 'ui', 'dist', 'renderer.js');
+const output = path.join(root, 'web', 'dist', 'renderer.js');
 
-// Stylesheet: authored as ordered partials in electron/ui/styles/ (NN-name.css), joined byte-for-byte into
-// electron/ui/style.css, which build_dashboard.py and the UI harness inline into the page.
+// Stylesheet: authored as ordered partials in web/styles/ (NN-name.css), joined byte-for-byte into
+// web/style.css, which build_dashboard.py and the UI harness inline into the page.
 function buildStyles() {
-  const dir = path.join(root, 'electron', 'ui', 'styles');
+  const dir = path.join(root, 'web', 'styles');
   const parts = fs.readdirSync(dir).filter(f => f.endsWith('.css')).sort();
-  if (!parts.length) throw new Error('No stylesheet partials found in electron/ui/styles.');
+  if (!parts.length) throw new Error('No stylesheet partials found in web/styles.');
   const css = parts.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
-  const out = path.join(root, 'electron', 'ui', 'style.css');
+  const out = path.join(root, 'web', 'style.css');
   const temporary = `${out}.${process.pid}.tmp`;
   fs.writeFileSync(temporary, css);
   fs.renameSync(temporary, out);
-  console.log(`Built styles: electron/ui/style.css from ${parts.length} partials`);
+  console.log(`Built styles: web/style.css from ${parts.length} partials`);
 }
 
 async function main() {
@@ -31,7 +31,7 @@ async function main() {
 
   const result = await esbuild.build({
     absWorkingDir: root,
-    entryPoints: ['electron/ui/app.ts'],
+    entryPoints: ['web/app.ts'],
     outfile: output,
     tsconfig: 'tsconfig.renderer.json',
     bundle: true,
@@ -52,7 +52,7 @@ async function main() {
   const temporary = `${output}.${process.pid}.tmp`;
   fs.writeFileSync(temporary, javascript);
   fs.renameSync(temporary, output);
-  console.log('Built renderer: electron/ui/dist/renderer.js');
+  console.log('Built renderer: web/dist/renderer.js');
 }
 
 main().catch(error => {

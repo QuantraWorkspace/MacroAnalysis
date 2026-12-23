@@ -11,12 +11,15 @@ Post-release crawls (`blind=False`) retain full coverage of the released print a
 realized USD / yields / Gold market reaction.
 """
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+import csv
+from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
+import io
 import json
 import re
-from urllib.parse import quote_plus, urlparse
+from urllib.error import HTTPError
+from urllib.parse import quote_plus, urljoin, urlparse
 
 from config import CALENDAR_DIR, FED_BEIGE_URL, FED_PRESS_URL, FED_SITE, FOMC_URL, FRED_SERIES_URL
 from http_util import http_get
@@ -27,14 +30,27 @@ CACHE = CALENDAR_DIR / 'crawl'
 
 PAGE_TTL_PRE_S = 3 * 3600       # 3h cache for official agency pages pre-release
 NEWS_TTL_PRE_S = 1 * 3600       # 1h cache for news RSS pre-release
+RATES_TTL_PRE_S = 1 * 3600      # 1h cache for live NY Fed / U.S. Treasury rates
 TTL_POST_S = 15 * 60            # 15m cache post-release for breaking coverage
+GNEWS_429_BACKOFF_S = 15 * 60   # 15m shared cooldown after Google News HTTP 429
 FETCH_TIMEOUT_S = 15
-PAGE_MAX_CHARS = 2000
+PAGE_MAX_CHARS = 2400
+ARTICLE_MAX_CHARS = 1800
 FED_DOC_MAX_CHARS = 2400
 RSS_MAX_ITEMS = 4
 NEWS_MAX_ITEMS = 5
 FRED_MAX_DOCS = 4
 MAX_DOCS = 12
+DEEP_FETCH_MAX = 2
+
+NYFED_EFFR_URL = 'https://markets.newyorkfed.org/api/rates/unsecured/effr/last/5.json'
+NYFED_SOFR_URL = 'https://markets.newyorkfed.org/api/rates/secured/sofr/last/5.json'
+TREASURY_NOM_CSV_URL = 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/all/{ym}?type=daily_treasury_yield_curve&field_tdr_date_value_month={ym}&page&_format=csv'
+TREASURY_REAL_CSV_URL = 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/all/{ym}?type=daily_treasury_real_yield_curve&field_tdr_date_value_month={ym}&page&_format=csv'
+TREASURY_PUBLIC_URL = 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve'
+NYFED_PUBLIC_URL = 'https://www.newyorkfed.org/markets/reference-rates/effr'
+
+DEEP_FETCH_HOSTS = {'www.bea.gov', 'bea.gov', 'www.federalreserve.gov', 'www.cnbc.com', 'apnews.com'}
 
 TRUSTED_PUBLISHERS = {
     'Reuters', 'AP News', 'The Associated Press', 'CNBC',
@@ -109,6 +125,56 @@ OFFICIAL_PAGES = {
         'url': 'https://ir.eia.gov/ngs/ngs.html',
         'browser': False,
     },
+    'eia_gas': {
+        'agency': 'U.S. Energy Information Administration',
+        'title': 'EIA Weekly Retail Gasoline & Diesel Update',
+        'url': 'https://www.eia.gov/petroleum/gasdiesel/',
+        'browser': False,
+    },
+    'census_housing': {
+        'agency': 'U.S. Census Bureau',
+        'title': 'Census New Residential Construction (Current Release)',
+        'url': 'https://www.census.gov/construction/nrc/current/index.html',
+        'browser': False,
+    },
+    'census_durable': {
+        'agency': 'U.S. Census Bureau',
+        'title': 'Census Monthly Advance Durable Goods Release',
+        'url': 'https://www.census.gov/manufacturing/m3/adv/current/index.html',
+        'browser': False,
+    },
+    'census_trade': {
+        'agency': 'U.S. Census Bureau',
+        'title': 'Census U.S. International Trade in Goods and Services (FT900)',
+        'url': 'https://www.census.gov/foreign-trade/Press-Release/current_press_release/index.html',
+        'browser': False,
+    },
+    'nyfed_services': {
+        'agency': 'Federal Reserve Bank of New York',
+        'title': 'NY Fed Business Leaders Survey (Services)',
+        'url': 'https://www.newyorkfed.org/survey/business_leaders/bls_overview',
+        'browser': False,
+    },
+    'phillyfed_svc': {
+        'agency': 'Federal Reserve Bank of Philadelphia',
+        'title': 'Philadelphia Fed Nonmanufacturing Business Outlook Survey',
+        'url': 'https://www.philadelphiafed.org/surveys-and-data/regional-economic-analysis/nonmanufacturing-business-outlook-survey',
+        'browser': False,
+    },
+    'dallas_mfg': {
+        'agency': 'Federal Reserve Bank of Dallas',
+        'title': 'Dallas Fed Texas Manufacturing Outlook Survey',
+        'url': 'https://www.dallasfed.org/research/surveys/tmos',
+        'browser': True,
+        'latestLinkRe': r'/research/surveys/tmos/\d{4}/\d{4}',
+    },
+    'dallas_svc': {
+        'agency': 'Federal Reserve Bank of Dallas',
+        'title': 'Dallas Fed Texas Service Sector Outlook Survey',
+        'url': 'https://www.dallasfed.org/research/surveys/tssos',
+        'browser': True,
+        'latestLinkRe': r'/research/surveys/tssos/\d{4}/\d{4}',
+    },
 }
 
 OFFICIAL_RSS = {
@@ -181,13 +247,19 @@ _CONSENSUS_LEAK_RE = re.compile(
     r'predict(?:ing|ed|s)?|see(?:ing)?|surveyed|polled|brace|look(?:ing)?\s+for)\b'
     r'|\b(?:median|average|poll|survey)\s+(?:estimate|forecast|projection|expectation)s?\b'
     r'|\bexpected\s+to\s+(?:rise|fall|grow|slow|increase|decrease|decline|climb|drop|edge|ease|cool|'
-    r'accelerate|decelerate|hold|cut|hike|remain|stay|print|come\s+in|tick|show|report|add|shed)\b'
+    r'accelerate|decelerate|hold|cut|hike|raise|lower|leave|keep|remain|stay|print|come\s+in|tick|show|report|add|shed)\b'
     r'|\b(?:preview|what\s+to\s+expect|ahead\s+of\s+(?:today\'?s|tomorrow\'?s|friday\'?s|this\s+week\'?s|key|the)\s+'
     r'(?:us\s+)?(?:cpi|ppi|pce|nfp|jobs|payrolls|gdp|retail|ism|fomc|fed|inflation|claims|data|report))\b'
     r'|\b(?:beat(?:s|ing)?|miss(?:ed|es|ing)?|top(?:ped|s|ping)?|exceed(?:s|ed|ing)?|trail(?:s|ed|ing)?|'
     r'above|below|in\s+line\s+with)\s+(?:estimates?|expectations?|forecasts?|consensus)\b'
     r'|\bforecast(?:ed)?\s+(?:of|at|to\s+be)\s+[+-]?\d'
     r'|\bestimat(?:e|ed)\s+(?:of|at)\s+[+-]?\d'
+    r'|\b(?:cme\s+)?fedwatch\b'
+    r'|\bwhisper\s+number\b'
+    r'|\b(?:fully\s+|largely\s+|already\s+)?priced[\s-]+in\b'
+    r'|\b\d{1,3}(?:\.\d+)?%\s*(?:chance|odds|probability)\s+of\b'
+    r'|\b(?:market|futures)[\s-]+implied\s+(?:probability|odds|rate|cut|hike)\b'
+    r'|\bodds\s+of\s+a\s+(?:fed\s+)?(?:rate\s+)?(?:cut|hike|hold|pause)\b'
     r')',
     re.I,
 )
@@ -196,9 +268,42 @@ _BOILERPLATE_RE = re.compile(
     r'^(?:skip to (?:main )?content|menu|search|home|contact us|privacy policy|accessibility|'
     r'cookie|accept all|sign up|subscribe|share|print|follow us|copyright|all rights reserved|'
     r'javascript is required|enable javascript|back to top|toggle navigation|an official website of|'
-    r'here\'s how you know|official websites use \.gov|secure \.gov websites).*$',
+    r'here\'s how you know|official websites use \.gov|secure \.gov websites|'
+    r'you are here:|back to our surveys|guide to international trade|'
+    r'‹\s*see all|questions about survey/data:).*$',
     re.I,
 )
+
+_DATA_SIGNAL_RE = re.compile(
+    r'(?:\d+(?:\.\d+)?\s*(?:%|percent|percentage|billion|million|thousand|bps|basis\s+points?|'
+    r'points?|index|cents?|gallon|barrels?)|\$\s*\d+(?:\.\d+)?|\b(?:to|from|at)\s+-?\d+(?:\.\d+)?\b)',
+    re.I,
+)
+_MOVE_SIGNAL_RE = re.compile(
+    r'\b(?:for immediate release|release date|rose|fell|increased|decreased|unchanged|'
+    r'expanded|contracted|slowed|accelerated|surged|dropped|eased|declined|gained|advanced|'
+    r'edged|climbed|rebounded|modest growth|remained steady)\b',
+    re.I,
+)
+_MONTH_MAP = {
+    'jan': 1, 'january': 1, 'feb': 2, 'february': 2, 'mar': 3, 'march': 3,
+    'apr': 4, 'april': 4, 'may': 5, 'jun': 6, 'june': 6,
+    'jul': 7, 'july': 7, 'aug': 8, 'august': 8, 'sep': 9, 'sept': 9, 'september': 9,
+    'oct': 10, 'october': 10, 'nov': 11, 'november': 11, 'dec': 12, 'december': 12,
+}
+_MONTH_NAMES_PAT = '|'.join(sorted(_MONTH_MAP.keys(), key=len, reverse=True))
+_META_DATE_RE = re.compile(
+    r'<meta[^>]+(?:property|name)=["\'](?:article:published_time|og:updated_time|date|DC\.date|dcterms\.modified|pubdate)["\'][^>]+content=["\'](\d{4}-\d{2}-\d{2})',
+    re.I,
+)
+_TIME_TAG_RE = re.compile(r'<time[^>]+datetime=["\'](\d{4}-\d{2}-\d{2})', re.I)
+_TEXT_RELEASE_DATE_RE = re.compile(
+    rf'(?:for\s+immediate\s+release|release\s+date|released|updated|as\s+of)\s*:?\s*(?:[a-z]+,\s*)?'
+    rf'({_MONTH_NAMES_PAT})\.?\s+(\d{{1,2}}),?\s+(20\d{{2}})',
+    re.I,
+)
+_TEXT_MONTH_DATE_RE = re.compile(rf'\b({_MONTH_NAMES_PAT})\.?\s+(\d{{1,2}}),\s+(20\d{{2}})\b', re.I)
+_TEXT_SLASH_DATE_RE = re.compile(r'\b(\d{1,2})/(\d{1,2})/(20\d{2})\b')
 
 _EXTRA_KINDS = [
     ('crude_oil', r'crude oil|oil inventories|petroleum|gasoline inventories|distillate'),
@@ -217,29 +322,38 @@ def safe_url(url):
 
 
 class _PageTextParser(HTMLParser):
-    """Extract readable body paragraphs from arbitrary agency HTML pages."""
+    """Extract readable body paragraphs from arbitrary agency HTML pages, preferring <main>/<article>."""
     BLOCK = {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'tr', 'blockquote', 'div', 'article', 'section', 'br'}
     SKIP = {'script', 'style', 'nav', 'header', 'footer', 'aside', 'noscript', 'svg', 'form', 'button', 'select', 'iframe', 'template'}
+    MAIN = {'main', 'article'}
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.skip = 0
+        self.main_depth = 0
         self.buf = []
         self.paras = []
+        self.main_paras = []
 
     def handle_starttag(self, tag, attrs):
         t = tag.lower()
         if t in self.SKIP:
             self.skip += 1
-        elif t in self.BLOCK:
-            self._flush()
+        else:
+            if t in self.MAIN:
+                self.main_depth += 1
+            if t in self.BLOCK:
+                self._flush()
 
     def handle_endtag(self, tag):
         t = tag.lower()
         if t in self.SKIP and self.skip:
             self.skip -= 1
-        elif t in self.BLOCK:
-            self._flush()
+        else:
+            if t in self.BLOCK:
+                self._flush()
+            if t in self.MAIN and self.main_depth:
+                self.main_depth -= 1
 
     def handle_data(self, data):
         if not self.skip:
@@ -252,32 +366,130 @@ class _PageTextParser(HTMLParser):
             return
         if _BOILERPLATE_RE.match(text):
             return
+        if re.fullmatch(r'[\d\s,./:%+-]+', text):
+            return
         if len(text) < 28 and not re.search(r'\d', text):
             return
         self.paras.append(text)
+        if self.main_depth > 0:
+            self.main_paras.append(text)
 
 
 def extract_html_text(html, max_chars=PAGE_MAX_CHARS):
-    """Extract deduplicated readable text from an HTML page, clipped cleanly to max_chars."""
+    """Extract deduplicated, signal-prioritized readable text from HTML, preserving document order."""
     parser = _PageTextParser()
     parser.feed(html or '')
     parser.close()
     parser._flush()
-    out, seen, size = [], set(), 0
-    for para in parser.paras:
+    raw_paras = parser.main_paras if (len(parser.main_paras) >= 2 or sum(len(p) for p in parser.main_paras) >= 180) else parser.paras
+    deduped, seen = [], set()
+    for para in raw_paras:
         key = para.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        if size + len(para) + 1 > max_chars:
-            rem = max_chars - size
+        if key not in seen:
+            seen.add(key)
+            deduped.append(para)
+
+    total_len = sum(len(p) + 1 for p in deduped)
+    if total_len <= max_chars:
+        return '\n'.join(deduped)
+
+    # Prioritize lead heading/release lines and paragraphs carrying quantitative macro figures,
+    # then emit selected paragraphs in original document order.
+    scored = []
+    for idx, para in enumerate(deduped):
+        score = 0
+        if idx < 4:
+            score += 4
+        elif idx < 10:
+            score += 3
+        elif idx < 20:
+            score += 1
+        if _DATA_SIGNAL_RE.search(para):
+            score += 4
+        if _MOVE_SIGNAL_RE.search(para):
+            score += 2
+        if re.search(r'\b20\d{2}\b', para):
+            score += 1
+        scored.append((score, -idx, idx, para))
+    scored.sort(reverse=True)
+
+    chosen = []
+    size = 0
+    for _score, _neg_idx, idx, para in scored:
+        add_len = len(para) + (1 if chosen else 0)
+        if size + add_len <= max_chars:
+            chosen.append((idx, para))
+            size += add_len
+        elif not chosen or max_chars - size > 140:
+            rem = max_chars - size - (1 if chosen else 0)
             if rem > 120:
-                clipped = para[:rem].rsplit(' ', 1)[0].rstrip(' ,;:') + '...'
-                out.append(clipped)
-            break
-        out.append(para)
-        size += len(para) + 1
-    return '\n'.join(out)
+                clipped = para[:max(1, rem - 3)].rsplit(' ', 1)[0].rstrip(' ,;:') + '...'
+                chosen.append((idx, clipped))
+                size += len(clipped) + (1 if len(chosen) > 1 else 0)
+                break
+
+    chosen.sort(key=lambda pair: pair[0])
+    return '\n'.join(text for _idx, text in chosen)
+
+
+def _valid_pub_date(y, m, d, max_date):
+    try:
+        dt = date(int(y), int(m), int(d))
+    except ValueError:
+        return None
+    if dt < date(2020, 1, 1) or dt > max_date:
+        return None
+    return dt.isoformat()
+
+
+def extract_published_date(html, text='', now=None):
+    """Extract the real publication/release date from HTML metadata or top release text (never future schedule dates)."""
+    ref_day = (now or datetime.now(timezone.utc)).date()
+    max_date = ref_day + timedelta(days=2)
+
+    for rx in (_META_DATE_RE, _TIME_TAG_RE):
+        for m in rx.finditer(html or ''):
+            iso = m.group(1)
+            parts = iso.split('-')
+            valid = _valid_pub_date(parts[0], parts[1], parts[2], max_date)
+            if valid:
+                return valid
+
+    def _scan_text(raw):
+        head = str(raw or '')[:1000]
+        # Remove "Next release: ..." / "Next Release Date: ..." so upcoming schedule dates are never parsed as published dates.
+        head_clean = re.sub(r'next\s+release(?:\s+date)?\s*:?[^\n.;]*', '', head, flags=re.I)
+
+        for m in _TEXT_RELEASE_DATE_RE.finditer(head_clean):
+            mon = _MONTH_MAP.get(m.group(1).lower())
+            valid = _valid_pub_date(m.group(3), mon, m.group(2), max_date) if mon else None
+            if valid:
+                return valid
+
+        for m in _TEXT_MONTH_DATE_RE.finditer(head_clean[:600]):
+            mon = _MONTH_MAP.get(m.group(1).lower())
+            valid = _valid_pub_date(m.group(3), mon, m.group(2), max_date) if mon else None
+            if valid:
+                return valid
+
+        for m in _TEXT_SLASH_DATE_RE.finditer(head_clean[:400]):
+            valid = _valid_pub_date(m.group(3), m.group(1), m.group(2), max_date)
+            if valid:
+                return valid
+        return ''
+
+    found = _scan_text(text)
+    if found:
+        return found
+    if html:
+        parser = _PageTextParser()
+        parser.feed(html)
+        parser.close()
+        parser._flush()
+        lead = '\n'.join((parser.main_paras or parser.paras)[:8])
+        if lead:
+            return _scan_text(lead)
+    return ''
 
 
 def contains_consensus_leak(text):
@@ -340,16 +552,21 @@ def plan_sources(event, is_past=False):
     pages = []
     rss_feeds = []
     use_fed_docs = False
+    use_rates_api = bool(is_past)
+    use_treasury_yields = bool(is_past)
     pre_query = None
     post_query = f'"{clean_title}" OR ("US" "{clean_title.split()[0]}" ("dollar" OR "Treasury yields" OR "gold" OR "Federal Reserve"))'
 
     if kind in ('fed', 'fed_speech'):
         use_fed_docs = True
+        use_rates_api = True
+        use_treasury_yields = True
         rss_feeds = [('fed_press_rss', r'\b(?:fomc|monetary policy|federal funds|discount rate|beige book|balance sheet|open market|interest rate|statement)\b')]
         pre_query = '"Federal Reserve" OR FOMC OR "Fed officials" OR "Powell" OR "monetary policy"'
         post_query = '"Federal Reserve" OR FOMC OR "Powell" ("rate" OR "Treasury yields" OR "dollar" OR "gold")'
     elif kind in ('cpi', 'ppi', 'pce', 'inflation_exp'):
-        pages = ['cleveland_nowcast']
+        pages = ['cleveland_nowcast', 'eia_gas']
+        use_treasury_yields = True
         rss_feeds = [
             ('bea_rss', r'personal income|outlays|\bpce\b|price index|inflation|\bgdp\b'),
             ('stlouisfed_rss', r'inflation|\bcpi\b|\bpce\b|price|tariff|energy|rent|shelter'),
@@ -357,32 +574,44 @@ def plan_sources(event, is_past=False):
         pre_query = '"US inflation" OR "gasoline prices" OR "shelter inflation" OR "US tariffs" OR "import prices" OR "food prices"'
         post_query = f'"{clean_title}" OR "US CPI" OR "US PCE" OR "US PPI" OR "US inflation" ("gold" OR "dollar" OR "Treasury yields")'
     elif kind in ('payrolls', 'claims', 'jolts', 'eci'):
-        pages = ['nyfed_empire', 'phillyfed_mfg']
+        pages = ['nyfed_empire', 'dallas_svc', 'nyfed_services']
+        use_treasury_yields = True
         rss_feeds = [('stlouisfed_rss', r'labor|labour|employment|jobs|payroll|unemployment|wage|hiring|layoff')]
         pre_query = '"US layoffs" OR "US hiring" OR "US labor market" OR "worker strike" OR "job cuts" OR "wage growth"'
         post_query = f'"{clean_title}" OR "US jobs" OR "US payrolls" OR "jobless claims" ("gold" OR "dollar" OR "Treasury yields")'
     elif kind in ('gdp', 'gdp_price'):
-        pages = ['gdpnow']
+        pages = ['gdpnow', 'census_durable']
+        use_treasury_yields = True
         rss_feeds = [('bea_rss', r'gross domestic product|\bgdp\b|personal income|trade')]
         pre_query = '"US economic growth" OR "GDPNow" OR "US trade deficit" OR "US consumer spending" OR "business investment"'
         post_query = f'"{clean_title}" OR "US GDP" ("gold" OR "dollar" OR "Treasury yields")'
     elif kind in ('retail', 'spending_income'):
-        pages = ['census_retail', 'census_indicators']
+        pages = ['census_retail', 'eia_gas']
         rss_feeds = [('bea_rss', r'personal income|outlays|consumer|spending')]
         pre_query = '"US consumer spending" OR "US retail" OR "auto sales" OR "gasoline prices" OR "household spending"'
         post_query = f'"{clean_title}" OR "US retail sales" OR "US consumer spending" ("gold" OR "dollar" OR "Treasury yields")'
-    elif kind in ('manufacturing', 'services', 'ism_prices', 'factory_orders'):
-        pages = ['nyfed_empire', 'phillyfed_mfg', 'fed_g17', 'census_indicators']
+    elif kind == 'services':
+        pages = ['dallas_svc', 'nyfed_services', 'phillyfed_svc']
+        rss_feeds = [('stlouisfed_rss', r'services|consumer|employment|inflation|wage')]
+        pre_query = '"US services" OR "ISM services" OR "services PMI" OR "consumer demand" OR "service sector"'
+        post_query = f'"{clean_title}" OR "ISM services" ("gold" OR "dollar" OR "Treasury yields")'
+    elif kind == 'factory_orders':
+        pages = ['census_durable', 'dallas_mfg', 'fed_g17']
+        rss_feeds = [('fed_press_rss', r'industrial production|capacity utilization|g\.17|manufacturing')]
+        pre_query = '"durable goods" OR "factory orders" OR "US manufacturing" OR "aircraft orders" OR "industrial production"'
+        post_query = f'"{clean_title}" OR "durable goods" OR "factory orders" ("gold" OR "dollar" OR "Treasury yields")'
+    elif kind in ('manufacturing', 'ism_prices'):
+        pages = ['nyfed_empire', 'phillyfed_mfg', 'dallas_mfg', 'fed_g17']
         rss_feeds = [('fed_press_rss', r'industrial production|capacity utilization|g\.17|manufacturing')]
         pre_query = '"US manufacturing" OR "ISM" OR "factory orders" OR "industrial production" OR "supply chain" OR "tariffs"'
         post_query = f'"{clean_title}" OR "ISM" OR "US manufacturing" ("gold" OR "dollar" OR "Treasury yields")'
     elif kind == 'sentiment':
-        pages = ['umich_sca', 'cleveland_nowcast']
+        pages = ['umich_sca', 'eia_gas', 'cleveland_nowcast']
         rss_feeds = [('stlouisfed_rss', r'consumer|sentiment|confidence|inflation|household')]
         pre_query = '"University of Michigan" OR "consumer sentiment" OR "consumer confidence" OR "household finances"'
         post_query = f'"{clean_title}" OR "consumer sentiment" OR "consumer confidence" ("gold" OR "dollar" OR "yields")'
     elif kind == 'crude_oil':
-        pages = ['eia_petroleum']
+        pages = ['eia_petroleum', 'eia_gas']
         pre_query = '"EIA" OR "US crude oil" OR "US refinery" OR "WTI crude" OR "oil inventories"'
         post_query = '"EIA" "crude oil inventories" OR "WTI crude"'
     elif kind == 'nat_gas':
@@ -390,17 +619,18 @@ def plan_sources(event, is_past=False):
         pre_query = '"EIA" OR "US natural gas storage" OR "Henry Hub" OR "US gas demand"'
         post_query = '"EIA" "natural gas storage" OR "Henry Hub"'
     elif kind == 'housing':
-        pages = ['census_indicators']
+        pages = ['census_housing']
+        use_treasury_yields = True
         rss_feeds = [('stlouisfed_rss', r'housing|mortgage|home|shelter|construction')]
         pre_query = '"US housing" OR "mortgage rates" OR "home sales" OR "housing starts" OR "homebuilders"'
         post_query = f'"{clean_title}" OR "US housing" OR "home sales"'
     elif kind == 'trade':
-        pages = ['census_indicators']
+        pages = ['census_trade']
         rss_feeds = [('bea_rss', r'trade|international|balance|export|import')]
         pre_query = '"US trade deficit" OR "US exports" OR "US imports" OR "US tariffs"'
         post_query = f'"{clean_title}" OR "US trade balance" OR "US trade deficit"'
     else:
-        pages = ['census_indicators']
+        pages = ['census_retail']
         rss_feeds = [('bea_rss', r'\bgdp\b|\bpce\b|personal income|trade'), ('fed_press_rss', r'fomc|monetary policy|industrial production')]
         pre_query = f'"{clean_title}" OR "US economy" OR "Federal Reserve"'
 
@@ -411,6 +641,8 @@ def plan_sources(event, is_past=False):
         'pages': pages,
         'rssFeeds': rss_feeds,
         'useFedDocs': use_fed_docs,
+        'useRatesApi': use_rates_api,
+        'useTreasuryYields': use_treasury_yields,
         'newsUrl': news_url,
         'newsRelevance': news_relevance,
         'directNews': ['cnbc_econ', 'mw_econ'],
@@ -588,13 +820,16 @@ def _parse_official_rss(xml_text, meta, topic_pattern, now, blind=True):
     return chosen, filtered_out
 
 
-def _parse_news_rss(xml_text, blind=True, relevance_pattern=None, fixed_agency=None):
+def _parse_news_rss(xml_text, blind=True, relevance_pattern=None, fixed_agency=None, now=None):
     from news import parse_feed
     items = parse_feed(xml_text, {'id': fixed_agency or 'gnews', 'name': fixed_agency or 'Google News'})
     rel_re = re.compile(relevance_pattern, re.I) if relevance_pattern else None
+    cutoff = (now - timedelta(days=21)).isoformat() if now else None
     out, seen = [], set()
     filtered_out = 0
     for item in sorted(items, key=lambda i: i.get('published') or '', reverse=True):
+        if cutoff and item.get('published') and item['published'] < cutoff:
+            continue
         raw_title = (item.get('title') or '').strip()
         if fixed_agency:
             title, publisher = raw_title, fixed_agency
@@ -734,11 +969,279 @@ def _leading_indicator_docs(leading_indicators):
     return out
 
 
+def _gnews_backoff_path():
+    return CACHE / 'gnews-backoff.json'
+
+
+def _in_gnews_backoff(now):
+    path = _gnews_backoff_path()
+    try:
+        if not path.exists():
+            return False
+        saved = json.loads(path.read_text(encoding='utf-8'))
+        until = datetime.fromisoformat(saved['until'])
+        return now < until
+    except Exception:
+        return False
+
+
+def _record_gnews_backoff(now, retry_after=None):
+    wait_s = GNEWS_429_BACKOFF_S
+    if retry_after is not None:
+        try:
+            wait_s = max(300, min(3600, int(float(retry_after))))
+        except (TypeError, ValueError):
+            pass
+    try:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        atomic_json(_gnews_backoff_path(), {
+            'until': (now + timedelta(seconds=wait_s)).isoformat(),
+            'recordedAt': now.isoformat(),
+            'reason': 'HTTP 429',
+        })
+    except Exception:
+        pass
+
+
+def _fetch_page_with_latest(meta, now, ttl_s, get=None):
+    """Fetch an official page; if latestLinkRe is configured, follow the newest published monthly release link."""
+    url = meta['url']
+    browser = meta.get('browser', False)
+    html = _fetch_cached(url, now, ttl_s, browser=browser, get=get, label=meta['title'])
+    latest_re = meta.get('latestLinkRe')
+    if not html or not latest_re:
+        return url, html
+    matches = sorted(set(re.findall(latest_re, html)))
+    if not matches:
+        return url, html
+    cur_ym = now.year * 100 + now.month
+    eligible = []
+    for path in matches:
+        m = re.search(r'/(20\d{2})/(\d{2})(\d{2})(?:$|[/?#])', path)
+        if m:
+            ym = int(m.group(1)) * 100 + int(m.group(3))
+            if ym > cur_ym:
+                continue
+        eligible.append(path)
+    for path in reversed((eligible or matches)[-3:]):
+        latest_url = urljoin(url, path)
+        if not safe_url(latest_url) or latest_url == url:
+            continue
+        try:
+            sub_html = _fetch_cached(latest_url, now, ttl_s, browser=browser, get=get, label=f"{meta['title']} (latest release)")
+            if sub_html:
+                return latest_url, sub_html
+        except Exception:
+            continue
+    return url, html
+
+
+def _fetch_nyfed_rates(now, ttl_s, get=None):
+    """Fetch live daily EFFR and SOFR reference rates from the official NY Fed Markets JSON API."""
+    parts = []
+    latest_date = ''
+    for label, url in (('EFFR', NYFED_EFFR_URL), ('SOFR', NYFED_SOFR_URL)):
+        try:
+            raw = _fetch_cached(url, now, ttl_s, browser=False, get=get, label=f'NY Fed {label} API')
+            payload = json.loads(raw or '{}')
+            rates = payload.get('refRates') or []
+            if not rates or not isinstance(rates[0], dict):
+                continue
+            cur = rates[0]
+            eff_date = str(cur.get('effectiveDate') or '')[:10]
+            if eff_date and eff_date > latest_date:
+                latest_date = eff_date
+            rate = cur.get('percentRate')
+            if rate is None:
+                continue
+            bits = [f'{label} {float(rate):.2f}%']
+            low = cur.get('targetRateFrom')
+            high = cur.get('targetRateTo')
+            if low is not None and high is not None:
+                bits.append(f'target {float(low):.2f}%-{float(high):.2f}%')
+            vol = cur.get('volumeInBillions')
+            if vol is not None:
+                bits.append(f'vol ${float(vol):.0f}B')
+            if len(rates) >= 2 and isinstance(rates[1], dict) and rates[1].get('percentRate') is not None:
+                prev = float(rates[1]['percentRate'])
+                delta_bp = round((float(rate) - prev) * 100)
+                if delta_bp != 0:
+                    bits.append(f'{delta_bp:+d}bp vs prior')
+            parts.append(' ('.join([bits[0], ', '.join(bits[1:])]) + ')' if len(bits) > 1 else bits[0])
+        except Exception:
+            continue
+    if not parts:
+        return None
+    return {
+        'agency': 'Federal Reserve Bank of New York',
+        'title': 'NY Fed Daily Reference Rates (EFFR & SOFR)',
+        'url': NYFED_PUBLIC_URL,
+        'published': latest_date,
+        'kind': 'official_api',
+        'excerpt': f"NY Fed Reference Rates ({latest_date or 'latest'}): " + '; '.join(parts) + '.',
+    }
+
+
+def _parse_treasury_csv_rows(csv_text):
+    rows = []
+    if not csv_text or 'Date' not in csv_text[:200]:
+        return rows
+    reader = csv.DictReader(io.StringIO(csv_text.strip()))
+    for row in reader:
+        raw_d = (row.get('Date') or '').strip()
+        m = re.match(r'^(\d{1,2})/(\d{1,2})/(20\d{2})$', raw_d)
+        if not m:
+            continue
+        iso = f'{int(m.group(3)):04d}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+        vals = {}
+        for k, v in row.items():
+            if not k or k == 'Date' or v is None:
+                continue
+            try:
+                vals[k.strip().upper()] = float(str(v).strip())
+            except ValueError:
+                continue
+        if vals:
+            rows.append((iso, vals))
+    rows.sort(key=lambda pair: pair[0], reverse=True)
+    return rows
+
+
+def _prev_ym(dt):
+    y, m = dt.year, dt.month - 1
+    if m < 1:
+        y, m = y - 1, 12
+    return f'{y:04d}{m:02d}'
+
+
+def _fetch_treasury_yields(now, ttl_s, get=None):
+    """Fetch same-day U.S. Treasury Nominal and Real TIPS yield curves (key Gold & USD drivers)."""
+    yms = [f'{now.year:04d}{now.month:02d}', _prev_ym(now)]
+
+    def _load_curve(template_url, label):
+        for ym in yms:
+            try:
+                txt = _fetch_cached(template_url.format(ym=ym), now, ttl_s, browser=False, get=get, label=f'U.S. Treasury {label} ({ym})')
+                rows = _parse_treasury_csv_rows(txt)
+                if rows:
+                    return rows
+            except Exception:
+                continue
+        return []
+
+    nom_rows = _load_curve(TREASURY_NOM_CSV_URL, 'Nominal Yield Curve')
+    real_rows = _load_curve(TREASURY_REAL_CSV_URL, 'Real TIPS Yield Curve')
+    if not nom_rows and not real_rows:
+        return None
+
+    sections = []
+    latest_date = ''
+    if nom_rows:
+        d0, cur = nom_rows[0]
+        latest_date = max(latest_date, d0)
+        prev = nom_rows[1][1] if len(nom_rows) >= 2 else {}
+        bits = []
+        for col, lbl in (('3 MO', '3M'), ('2 YR', '2Y'), ('5 YR', '5Y'), ('10 YR', '10Y'), ('30 YR', '30Y')):
+            if col in cur:
+                s = f'{lbl} {cur[col]:.2f}%'
+                if col in prev:
+                    dbp = round((cur[col] - prev[col]) * 100)
+                    if dbp != 0:
+                        s += f' ({dbp:+d}bp 1d)'
+                bits.append(s)
+        if '2 YR' in cur and '10 YR' in cur:
+            spread_bp = round((cur['10 YR'] - cur['2 YR']) * 100)
+            bits.append(f'2s10s {spread_bp:+d}bp')
+        if bits:
+            sections.append(f'Nominal Yields ({d0}): ' + ', '.join(bits))
+
+    if real_rows:
+        d0, cur = real_rows[0]
+        latest_date = max(latest_date, d0)
+        prev = real_rows[1][1] if len(real_rows) >= 2 else {}
+        bits = []
+        for col, lbl in (('5 YR', '5Y Real'), ('10 YR', '10Y Real'), ('30 YR', '30Y Real')):
+            if col in cur:
+                s = f'{lbl} {cur[col]:.2f}%'
+                if col in prev:
+                    dbp = round((cur[col] - prev[col]) * 100)
+                    if dbp != 0:
+                        s += f' ({dbp:+d}bp 1d)'
+                bits.append(s)
+        if bits:
+            sections.append(f'Real TIPS Yields ({d0}): ' + ', '.join(bits))
+
+    if not sections:
+        return None
+    return {
+        'agency': 'U.S. Department of the Treasury',
+        'title': 'U.S. Treasury Daily Nominal & Real TIPS Yield Curves',
+        'url': TREASURY_PUBLIC_URL,
+        'published': latest_date,
+        'kind': 'official_api',
+        'excerpt': ' | '.join(sections) + '.',
+    }
+
+
+def _enrich_post_release_docs(docs, now, ttl_s, get=None):
+    """For post-release post-mortems, fetch full body text of up to 2 short non-paywalled articles (news + official)."""
+    news_candidates, official_candidates = [], []
+    for d in docs:
+        url = d.get('url') or ''
+        host = (urlparse(url).hostname or '').lower()
+        if host not in DEEP_FETCH_HOSTS or len(d.get('excerpt') or '') >= 500:
+            continue
+        if d.get('kind') == 'news_headline':
+            news_candidates.append(d)
+        else:
+            official_candidates.append(d)
+    targets = []
+    if news_candidates:
+        targets.append(news_candidates[0])
+    if official_candidates and len(targets) < DEEP_FETCH_MAX:
+        targets.append(official_candidates[0])
+    for pool_list in (news_candidates[1:], official_candidates[1:]):
+        for d in pool_list:
+            if len(targets) >= DEEP_FETCH_MAX:
+                break
+            targets.append(d)
+    if not targets:
+        return
+    with ThreadPoolExecutor(max_workers=DEEP_FETCH_MAX) as pool:
+        futs = [
+            (d, pool.submit(
+                lambda item=d: _fetch_cached(item['url'], now, ttl_s, browser=True, get=get, label=f"Full article: {item['title'][:60]}"),
+            ))
+            for d in targets
+        ]
+        for d, fut in futs:
+            try:
+                html = fut.result()
+                if not html:
+                    continue
+                body = extract_html_text(html, max_chars=ARTICLE_MAX_CHARS)
+                if len(body) >= 80 and len(body) > len(d.get('excerpt') or '') + 20:
+                    d['excerpt'] = body
+                    pub = extract_published_date(html, body, now=now)
+                    if pub:
+                        d['published'] = pub
+                    _stream_emit('crawl', f"Enriched post-release article: {d['title'][:80]}", level='ok', tag='DEEP', detail=f'{len(body):,} chars')
+            except Exception:
+                continue
+
+
 def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
     now = now or datetime.now(timezone.utc)
     blind = not bool(is_past)
     page_ttl = TTL_POST_S if is_past else PAGE_TTL_PRE_S
     news_ttl = TTL_POST_S if is_past else NEWS_TTL_PRE_S
+    rates_ttl = TTL_POST_S if is_past else RATES_TTL_PRE_S
+
+    # Check if structured Cleveland Fed nowcast data is already available from leading_indicators.
+    has_structured_cleveland = any(
+        isinstance(li, dict) and ((li.get('officialNowcasts') or {}).get('clevelandFed') or {}).get('available')
+        for li in (leading_list or [])
+    )
 
     # Merge & deduplicate tasks across one or more plans (single event or simultaneous bundle).
     page_keys = []
@@ -747,13 +1250,21 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
     direct_news_keys = []
     relevance_parts = []
     use_fed_docs = False
+    use_rates_api = False
+    use_treasury_yields = False
     primary_kind = None
     for plan in plans:
         if primary_kind is None and plan.get('kind'):
             primary_kind = plan['kind']
         if plan.get('useFedDocs'):
             use_fed_docs = True
+        if plan.get('useRatesApi'):
+            use_rates_api = True
+        if plan.get('useTreasuryYields'):
+            use_treasury_yields = True
         for pk in plan.get('pages') or []:
+            if pk == 'cleveland_nowcast' and has_structured_cleveland and get is None:
+                continue
             if pk in OFFICIAL_PAGES and pk not in page_keys:
                 page_keys.append(pk)
         for rk, pat in plan.get('rssFeeds') or []:
@@ -773,6 +1284,7 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
     errors = []
     filtered_out = 0
     fed_docs = []
+    api_docs = []
     page_docs = []
     rss_docs = []
     news_docs = []
@@ -785,23 +1297,46 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
             _stream_emit('crawl', f'Skipped {label}', level='warn', tag='SKIP', detail=str(exc)[:180])
             return None
 
+    def _fetch_gnews_safe(u):
+        if _in_gnews_backoff(now):
+            _stream_emit('crawl', 'Skipping Google News RSS (in 429 cooldown; using direct news feeds)', tag='SKIP')
+            return None
+        try:
+            return _fetch_cached(u, now, news_ttl, browser=False, get=get, label='Google News trusted publishers RSS')
+        except HTTPError as err:
+            if err.code == 429:
+                retry_after = err.headers.get('Retry-After') if err.headers else None
+                _record_gnews_backoff(now, retry_after=retry_after)
+                _stream_emit('crawl', 'Google News RSS rate-limited (HTTP 429) — cooling down 15m', level='warn', tag='429')
+                return None
+            raise
+
+    plan_extras = []
+    if use_fed_docs:
+        plan_extras.append('Fed docs')
+    if use_rates_api:
+        plan_extras.append('NY Fed rates')
+    if use_treasury_yields:
+        plan_extras.append('Treasury yields')
     _stream_emit(
         'crawl',
         f'Launching local crawl ({("blind / consensus-scrubbed" if blind else "post-release")})',
         tag='PLAN',
-        detail=f'{len(page_keys)} official page(s), {len(rss_map)} official RSS, {len(direct_news_keys) + len(news_urls[:2])} news feed(s)' + (', Fed docs' if use_fed_docs else ''),
+        detail=f'{len(page_keys)} official page(s), {len(rss_map)} official RSS, {len(direct_news_keys) + len(news_urls[:2])} news feed(s)' + (', ' + ', '.join(plan_extras) if plan_extras else ''),
     )
 
     # Pre-import modules used by worker threads to avoid concurrent lazy-import contention.
     import news  # noqa: F401
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         fed_fut = pool.submit(_safe_run, 'Federal Reserve docs', lambda: _load_fed_docs(now, ttl_s=page_ttl, get=get)) if use_fed_docs else None
+        rates_fut = pool.submit(_safe_run, 'NY Fed reference rates', lambda: _fetch_nyfed_rates(now, rates_ttl, get=get)) if use_rates_api else None
+        tsy_fut = pool.submit(_safe_run, 'U.S. Treasury yield curves', lambda: _fetch_treasury_yields(now, rates_ttl, get=get)) if use_treasury_yields else None
         page_futs = [
             (pk, pool.submit(
                 _safe_run,
                 OFFICIAL_PAGES[pk]['title'],
-                lambda meta=OFFICIAL_PAGES[pk]: _fetch_cached(meta['url'], now, page_ttl, browser=meta.get('browser', False), get=get, label=meta['title']),
+                lambda meta=OFFICIAL_PAGES[pk]: _fetch_page_with_latest(meta, now, page_ttl, get=get),
             ))
             for pk in page_keys
         ]
@@ -822,11 +1357,7 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
             for dk in direct_news_keys
         ]
         news_futs = [
-            pool.submit(
-                _safe_run,
-                'Trusted news RSS',
-                lambda u=nu: _fetch_cached(u, now, news_ttl, browser=False, get=get, label='Google News trusted publishers RSS'),
-            )
+            pool.submit(_safe_run, 'Trusted news RSS', lambda u=nu: _fetch_gnews_safe(u))
             for nu in news_urls[:2]
         ]
 
@@ -843,12 +1374,24 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
             if fed_docs:
                 _stream_emit('crawl', f'Loaded {len(fed_docs)} Federal Reserve primary doc(s)', level='ok', tag='FED', detail=', '.join(d['title'] for d in fed_docs[:3]))
 
+        for fut in (rates_fut, tsy_fut):
+            if fut is None:
+                continue
+            doc = fut.result()
+            if doc:
+                api_docs.append(doc)
+                _stream_emit('crawl', f"Loaded {doc['title']}", level='ok', tag='API', detail=doc['excerpt'][:160])
+
         for pk, fut in page_futs:
-            html = fut.result()
+            fetched = fut.result()
+            if not fetched:
+                continue
+            final_url, html = fetched
             if not html:
                 continue
             meta = OFFICIAL_PAGES[pk]
             text = extract_html_text(html, max_chars=PAGE_MAX_CHARS)
+            pub_date = extract_published_date(html, text, now=now)
             rem = 0
             if blind:
                 text, rem = scrub_consensus_text(text)
@@ -857,12 +1400,18 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
                 page_docs.append({
                     'agency': meta['agency'],
                     'title': meta['title'],
-                    'url': meta['url'],
-                    'published': now.date().isoformat(),
+                    'url': final_url or meta['url'],
+                    'published': pub_date,
                     'kind': 'official_page',
                     'excerpt': text,
                 })
-                _stream_emit('crawl', f"Extracted {meta['title']}", level='ok', tag='PAGE', detail=f'{len(text):,} chars' + (f' · {rem} consensus line(s) scrubbed' if rem else ''))
+                _stream_emit(
+                    'crawl',
+                    f"Extracted {meta['title']}",
+                    level='ok',
+                    tag='PAGE',
+                    detail=f'{len(text):,} chars' + (f' · published {pub_date}' if pub_date else '') + (f' · {rem} consensus line(s) scrubbed' if rem else ''),
+                )
 
         for rk, pat, fut in rss_futs:
             xml = fut.result()
@@ -878,7 +1427,7 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
             if not xml:
                 continue
             docs_d, rem = _parse_news_rss(
-                xml, blind=blind, relevance_pattern=news_relevance, fixed_agency=DIRECT_NEWS_RSS[dk]['agency'],
+                xml, blind=blind, relevance_pattern=news_relevance, fixed_agency=DIRECT_NEWS_RSS[dk]['agency'], now=now,
             )
             filtered_out += rem
             news_docs.extend(docs_d)
@@ -888,10 +1437,13 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
             xml = fut.result()
             if not xml:
                 continue
-            docs_n, rem = _parse_news_rss(xml, blind=blind, relevance_pattern=news_relevance)
+            docs_n, rem = _parse_news_rss(xml, blind=blind, relevance_pattern=news_relevance, now=now)
             filtered_out += rem
             news_docs.extend(docs_n)
             _stream_emit('crawl', f'Parsed trusted news RSS: {len(docs_n)} headline(s)', level='ok' if docs_n else 'info', tag='NEWS', detail=f'{rem} consensus headline(s) scrubbed' if rem else '')
+
+    if is_past:
+        _enrich_post_release_docs([*rss_docs, *news_docs], now, page_ttl, get=get)
 
     fred_docs = []
     nowcast_docs = []
@@ -902,9 +1454,9 @@ def _execute_plan(plans, leading_list=None, is_past=False, now=None, get=None):
             else:
                 fred_docs.append(d)
 
-    # Prioritize: Fed primary docs -> live numeric nowcast summaries -> official agency pages -> official RSS -> macro news -> FRED series summaries.
+    # Prioritize: Fed primary docs -> live official APIs (NY Fed/Treasury) -> live numeric nowcasts -> official pages -> official RSS -> macro news -> FRED summaries.
     combined, seen_urls = [], set()
-    for d in (*fed_docs, *nowcast_docs, *page_docs, *rss_docs, *news_docs[:NEWS_MAX_ITEMS], *fred_docs):
+    for d in (*fed_docs, *api_docs, *nowcast_docs, *page_docs, *rss_docs, *news_docs[:NEWS_MAX_ITEMS], *fred_docs):
         url = d.get('url') or ''
         if not safe_url(url) or url in seen_urls or not (d.get('excerpt') or '').strip():
             continue

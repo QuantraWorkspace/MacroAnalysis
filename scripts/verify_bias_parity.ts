@@ -6,10 +6,10 @@ const { execFileSync } = require('node:child_process');
 const esbuild = require('esbuild');
 
 const root = path.resolve(__dirname, '../..');
-const out = esbuild.buildSync({ entryPoints: [path.join(root, 'electron/ui/features/gold/bias.ts')], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
+const out = esbuild.buildSync({ entryPoints: [path.join(root, 'web/features/gold/bias.ts')], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
 const mod: any = { exports: {} };
 new Function('module', 'exports', 'require', out)(mod, mod.exports, require);
-const { scoreGoldDrivers } = mod.exports;
+const { scoreGoldDrivers, goldSupportScore } = mod.exports;
 
 const fixtures = [
   { readings: { tips: 1.9, fedfunds: 4.33, treasury: 4.3, usd: 126, m2: 3.9, cpi: 2.9, core_cpi: 3.1 }, changes: { tips: -0.15, fedfunds: -0.25, treasury: -0.2, usd: -1.2, m2: 0.2 } },
@@ -32,4 +32,12 @@ fixtures.forEach((f, i) => {
   if (p.net === null) assert.equal(ts.net, null);
   else assert.ok(Math.abs(ts.net - p.net) <= 0.1 + 1e-9, `fixture ${i} net ${ts.net} vs ${p.net}`);
 });
+assert.equal(typeof goldSupportScore, 'function');
+const support = goldSupportScore(fixtures[0].readings, fixtures[0].changes);
+assert.ok(support.items.every(item => item.id !== 'usd'));
+assert.ok(support.items.some(item => item.id === 'tips'));
+assert.equal(support.score, Math.round(support.net * 100) / 10);
+assert.equal(support.partial, false);
+assert.equal(goldSupportScore({}, {}).score, null);
+assert.equal(goldSupportScore({ fedfunds: 4.3 }, {}).partial, true);
 console.log('verify_bias_parity: ok');

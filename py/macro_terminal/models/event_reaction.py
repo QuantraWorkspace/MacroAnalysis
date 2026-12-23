@@ -29,7 +29,7 @@ RULES = {
     'ism': 'ISM manufacturing is released on the first business day of the month.',
     'fomc': 'Decision days from the Federal Reserve FOMC calendar page.',
 }
-from config import EVENT_REACTIONS_TTL_H, FOMC_URL, FRED_CSV_URL, XAUS_CHART_URL
+from config import EVENT_REACTIONS_TTL_H, FOMC_URL, XAUS_CHART_URL
 from http_util import http_get
 from series_registry import BROAD_USD
 from event_parsing import MONTHS, parse_fomc, parse_number  # noqa: F401 - re-exported
@@ -152,8 +152,9 @@ def fetch_all():
             for p in raw.get('points', []) if p.get('c') is not None]
     if len(gold) < 200:
         raise ValueError('Gold daily history unavailable.')
-    from live_data import parse_fred
-    usd = parse_fred(_get(FRED_CSV_URL.format(BROAD_USD)), BROAD_USD)
+    from live_data import fetch_fred
+    # FRED graph CSV is unreliable from Cloud Run; prefer the official API (CSV fallback inside fetch_fred).
+    usd = fetch_fred(BROAD_USD)['rows']
     usd = [r for r in usd if r[0] >= gold[0][0]]
     fomc = parse_fomc(_get(FOMC_URL))
     if not fomc:

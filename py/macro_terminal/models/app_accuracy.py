@@ -367,10 +367,13 @@ def report(data=None):
                 for row in store['indicators'].values():
                     s=series.get(row['id'])
                     if row['actual'] is not None or not s or s.get('status')=='refresh_failed': continue
-                    actual=next((p[1] for p in s['points'] if p[0]==row['targetDate']),None)
+                    vintage=next((p for p in (s.get('vintagePoints') or []) if p[0]==row['targetDate']),None)
+                    actual=vintage[1] if vintage else next((p[1] for p in s['points'] if p[0]==row['targetDate']),None)
                     observed=s.get('retrievedAt')
                     if finite(actual) and observed and parse_time(observed) > parse_time(row['predictedAt']):
-                        row.update(actual=actual, actualRecordedAt=datetime.now(timezone.utc).isoformat(), actualRetrievedAt=observed, source=s.get('url'))
+                        row.update(actual=actual, actualRecordedAt=datetime.now(timezone.utc).isoformat(), actualRetrievedAt=observed,
+                                   source=('ALFRED first release' if vintage else s.get('url')),
+                                   vintage=bool(vintage))
             indicators=list(store['indicators'].values())
             technical=[{k:v for k,v in row.items() if k != 'inputs'} for row in store['technical'].values()]
             gold_rows=list(store['goldBias'].values())
@@ -387,11 +390,22 @@ def report(data=None):
     if data and data.get('mode') == 'current' and data.get('series'):
         historical = historical_gold_backtest(data['series'])
     from accuracy import report as calendar_report
+    try:
+        from desk_accuracy import update_and_report
+        desk = update_and_report(data)
+    except Exception:
+        from desk_accuracy import empty_report
+        desk = empty_report()
+    vintage = (data or {}).get('vintages') or {}
+    attached = sum(1 for s in (data or {}).get('series') or [] if s.get('vintageStatus') == 'first-release')
     return dict(calendar=calendar_report(), indicators=dict(groups=list(groups.values()),
         scored=sum(g['scored'] for g in groups.values()),pending=sum(g['pending'] for g in groups.values()),
         events=sorted(indicators,key=lambda r:r['predictedAt'],reverse=True)[:100]),
         technical=dict(total=len(technical),events=sorted(technical,key=lambda r:r['analyzedAt'],reverse=True)[:50]),
         goldBias=gold_bias_report(gold_rows, historical=historical),
+        usdScore=desk.get('usdScore'), regime=desk.get('regime'), fxPairs=desk.get('fxPairs'),
+        vintage=dict(attached=attached, available=attached > 0, asOf=vintage.get('asOf'),
+                     note=vintage.get('note') or 'Live scores use the latest published series. A historical cutoff uses first-release values when vintages are loaded.'),
         generatedAt=datetime.now(timezone.utc).isoformat())
 
 if __name__=='__main__':

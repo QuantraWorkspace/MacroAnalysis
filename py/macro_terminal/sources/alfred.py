@@ -43,6 +43,35 @@ def _alfred_obs(params, get):
     return [dict(date=o['date'], value=float(o['value']), released=o.get('realtime_start')) for o in raw.get('observations', []) if o.get('value') not in (None, '.')]
 
 
+def fetch_as_of(series_id, as_of, start=None, get=None):
+    """Observations as they stood on as_of (YYYY-MM-DD). Never exposes the key."""
+    from urllib.error import HTTPError
+    from config import ALFRED_OBS_URL
+    from fx_scorecards import _get
+    start = start or f'{int(as_of[:4]) - 3}-01-01'
+    q = dict(series_id=series_id, api_key=env_value('FRED_API_KEY'), file_type='json',
+             realtime_start=as_of, realtime_end=as_of, observation_start=start, sort_order='asc')
+    try:
+        raw = json.loads((get or _get)(ALFRED_OBS_URL + '?' + urlencode(q)))
+    except HTTPError as e:
+        body = ''
+        try:
+            body = e.read(2000).decode('utf-8', 'ignore')
+        except Exception:  # noqa: BLE001
+            pass
+        if 'api_key' in body or e.code in (401, 403):
+            raise AlfredAuthError('ALFRED rejected the FRED_API_KEY (check the key in API keys).') from None
+        raise ValueError(f"ALFRED HTTP {e.code} for {series_id}.") from None
+    except Exception as e:  # noqa: BLE001 - the URL carries the key, so report the type only
+        raise ValueError(f"ALFRED download failed for {series_id} ({type(e).__name__}).") from None
+    rows = []
+    for item in raw.get('observations') or []:
+        if item.get('value') in (None, '', '.'):
+            continue
+        rows.append(dict(date=item['date'], value=float(item['value']), released=item.get('realtime_start') or as_of))
+    return rows
+
+
 def fetch_first_release(series_id, start='2003-01-01', get=None, today=None):
     """ALFRED initial-release values only (output_type=4), full history. Returns [{date, value}]; never exposes the key.
     Falls back to chunked windows (observations and real-time both inside the chunk) when one request has too many vintages."""

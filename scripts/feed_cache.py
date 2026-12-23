@@ -94,10 +94,19 @@ def _recent_failure(key, cache_dir, window_s):
         return None
 
 
-def cached_or_fetch(key, fetch, ttl_hours, force=False, cache_dir=None):
+def cached_or_fetch(key, fetch, ttl_hours, force=False, cache_dir=None, allow_blocking_fetch=None):
     """Return a fresh-enough cached payload, else fetch and cache. Errors come back as {'error': ...}.
     A failed refresh with a cached copy serves that copy, and keeps serving it without fetching for up to an hour,
-    so a source that keeps failing does not cost a slow request on every call."""
+    so a source that keeps failing does not cost a slow request on every call.
+
+    When allow_blocking_fetch is False (Cloud Run / Cloudflare), a stale or missing cache never triggers a
+    multi-minute upstream fetch on the request thread — stale last-good is returned, or {'error', 'building'}.
+    In MACRO_WEB_MODE, blocking fetches default off unless force=True (background --refresh).
+    """
+    if allow_blocking_fetch is None:
+        import os
+        web = os.environ.get('MACRO_WEB_MODE', '').strip().lower() in ('1', 'true', 'yes')
+        allow_blocking_fetch = force or not web
     try:
         cached = load(key, cache_dir)
         if cached and not force:
@@ -107,6 +116,12 @@ def cached_or_fetch(key, fetch, ttl_hours, force=False, cache_dir=None):
             reason = _recent_failure(key, cache_dir, min(FAILED_RETRY_S, ttl_hours * 3600))
             if reason is not None:
                 return _last_good(cached, reason)
+            if not allow_blocking_fetch:
+                return {**_last_good(cached, 'Refreshing…'), 'stale': True, 'needsRefresh': True}
+        if not allow_blocking_fetch and not force:
+            if cached:
+                return {**_last_good(cached, 'Refreshing…'), 'stale': True, 'needsRefresh': True}
+            return {'error': f'{key} data is building. Retry in about a minute.', 'building': True}
         payload = fetch()
         if not (isinstance(payload, dict) and payload.get('error')):      # never cache an error payload
             save(key, payload, cache_dir)

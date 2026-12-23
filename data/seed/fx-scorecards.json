@@ -1,0 +1,1017 @@
+{
+  "savedAt": "2026-12-19T16:10:06+00:00",
+  "payload": {
+    "builtAt": "2026-12-19T16:10:06+00:00",
+    "today": "2026-12-19",
+    "weights": {
+      "growth": 0.25,
+      "inflation": 0.35,
+      "employment": 0.2,
+      "monetary": 0.2
+    },
+    "adaptations": [
+      "Every currency, including USD, uses the same five inputs: GDP y/y, CPI y/y, unemployment 12-month change, policy rate and 10y yield.",
+      "Growth uses real GDP % change vs a year earlier (trend 1.5%, x2).",
+      "Employment uses the 12-month change in the unemployment rate (-0.2pp = +1).",
+      "Inflation is CPI y/y vs 2%, x3. Japan uses national core CPI (ex fresh food), the Statistics Bureau policy measure.",
+      "If a whole pillar is unavailable its weight is spread over the remaining pillars and the score is marked partial.",
+      "Where only q/q GDP growth is published (OECD via FRED), y/y is compounded from the last four quarters.",
+      "The Overview USD scorecard stays on its 14-indicator formula; FX strength uses the comparable five-input USD score."
+    ],
+    "currencies": {
+      "USD": {
+        "name": "United States",
+        "bank": "Fed",
+        "inputs": {
+          "gdp": {
+            "available": true,
+            "date": "2026-07-01",
+            "value": 2.3,
+            "provider": "BEA via FRED",
+            "series": "A191RO1Q156NBEA",
+            "url": "https://fred.stlouisfed.org/series/A191RO1Q156NBEA",
+            "label": "Real GDP y/y",
+            "note": null
+          },
+          "cpi": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 3.7325,
+            "provider": "BLS via FRED",
+            "series": "CPIAUCSL",
+            "url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+            "label": "CPI y/y",
+            "note": null
+          },
+          "unemployment": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 4.0,
+            "provider": "BLS via FRED",
+            "series": "UNRATE",
+            "url": "https://fred.stlouisfed.org/series/UNRATE",
+            "label": "Unemployment rate",
+            "note": null,
+            "change12m": -0.5
+          },
+          "policy": {
+            "available": true,
+            "date": "2026-12-19",
+            "value": 4.25,
+            "provider": "Federal Reserve via FRED",
+            "series": "DFEDTARU",
+            "url": "https://fred.stlouisfed.org/series/DFEDTARU",
+            "label": "Fed funds target (upper bound)",
+            "note": null
+          },
+          "y10": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 4.99,
+            "provider": "US Treasury via FRED",
+            "series": "DGS10",
+            "url": "https://fred.stlouisfed.org/series/DGS10",
+            "label": "10y Treasury yield",
+            "note": null
+          },
+          "proxy": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 4.81,
+            "provider": "US Treasury via FRED",
+            "series": "DGS2",
+            "url": "https://fred.stlouisfed.org/series/DGS2",
+            "label": "2y Treasury yield",
+            "note": null
+          }
+        },
+        "inputScores": {
+          "gdp": 1.6,
+          "cpi": 5.197,
+          "unemployment": 2.5,
+          "policy": 4.4,
+          "y10": 5.976
+        },
+        "pillars": {
+          "growth": 1.6,
+          "inflation": 5.197,
+          "employment": 2.5,
+          "monetary": 5.188
+        },
+        "score": 37.57,
+        "partial": false,
+        "missingPillars": []
+      },
+      "EUR": {
+        "name": "Euro area",
+        "bank": "ECB",
+        "inputs": {
+          "gdp": {
+            "available": true,
+            "date": "2026-07-01",
+            "value": 1.3,
+            "provider": "Eurostat",
+            "series": "namq_10_gdp EA20 CLV_PCH_SM",
+            "url": "https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table",
+            "label": null,
+            "note": null
+          },
+          "cpi": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 3.7,
+            "provider": "Eurostat",
+            "series": "prc_hicp_minr EA TOTAL RCH_A",
+            "url": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table",
+            "label": "HICP y/y (ECOICOP ver.2)",
+            "note": null,
+            "core": {
+              "date": "2026-11-01",
+              "value": 2.4
+            },
+            "crossCheck": {
+              "dataset": "teicp000",
+              "value": 3.7,
+              "date": "2026-11-01",
+              "agrees": true
+            }
+          },
+          "unemployment": {
+            "available": true,
+            "date": "2026-10-01",
+            "value": 6.6,
+            "provider": "ECB Data Portal",
+            "series": "LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T",
+            "url": "https://data.ecb.europa.eu/data/datasets/LFSI/LFSI.M.I9.S.UNEHRT.TOTAL0.15_74.T",
+            "label": "Unemployment rate",
+            "note": null,
+            "change12m": 0.2
+          },
+          "policy": {
+            "available": true,
+            "date": "2026-12-19",
+            "value": 2.5,
+            "provider": "ECB Data Portal",
+            "series": "FM/D.U2.EUR.4F.KR.DFR.LEV",
+            "url": "https://data.ecb.europa.eu/data/datasets/FM/FM.D.U2.EUR.4F.KR.DFR.LEV",
+            "label": "Deposit facility rate",
+            "note": null
+          },
+          "y10": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 3.2139,
+            "provider": "ECB Data Portal",
+            "series": "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y",
+            "url": "https://data.ecb.europa.eu/data/datasets/YC/YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y",
+            "label": "10y AAA govt yield",
+            "note": null
+          },
+          "proxy": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 2.9694,
+            "provider": "ECB Data Portal",
+            "series": "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y",
+            "url": "https://data.ecb.europa.eu/data/datasets/YC/YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y",
+            "label": "2y AAA euro area govt yield",
+            "note": null
+          }
+        },
+        "inputScores": {
+          "gdp": -0.4,
+          "cpi": 5.1,
+          "unemployment": -1.0,
+          "policy": 0.55,
+          "y10": 1.713
+        },
+        "pillars": {
+          "growth": -0.4,
+          "inflation": 5.1,
+          "employment": -1.0,
+          "monetary": 1.132
+        },
+        "score": 17.11,
+        "partial": false,
+        "missingPillars": []
+      },
+      "GBP": {
+        "name": "United Kingdom",
+        "bank": "BoE",
+        "inputs": {
+          "gdp": {
+            "available": true,
+            "date": "2026-07-01",
+            "value": 1.9,
+            "provider": "ONS",
+            "series": "IHYR",
+            "url": "https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyr/pn2",
+            "label": null,
+            "note": null
+          },
+          "cpi": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 3.6,
+            "provider": "ONS",
+            "series": "D7G7",
+            "url": "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23",
+            "label": null,
+            "note": null
+          },
+          "unemployment": {
+            "available": true,
+            "date": "2026-09-01",
+            "value": 4.7,
+            "provider": "ONS",
+            "series": "MGSX",
+            "url": "https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms",
+            "label": null,
+            "note": null,
+            "change12m": -0.4
+          },
+          "policy": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 4.0,
+            "provider": "Bank of England",
+            "series": "IUDBEDR",
+            "url": "https://www.bankofengland.co.uk/boeapps/database/fromshowcolumns.asp?SeriesCodes=IUDBEDR",
+            "label": "Bank Rate",
+            "note": null
+          },
+          "y10": {
+            "available": true,
+            "date": "2026-12-16",
+            "value": 4.9287,
+            "provider": "Bank of England",
+            "series": "IUDMNPY",
+            "url": "https://www.bankofengland.co.uk/boeapps/database/fromshowcolumns.asp?SeriesCodes=IUDMNPY",
+            "label": "10y nominal par yield",
+            "note": null
+          },
+          "proxy": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 3.8673,
+            "provider": "Bank of England",
+            "series": "IUDZOS2 3m compounded",
+            "url": "https://www.bankofengland.co.uk/boeapps/database/fromshowcolumns.asp?SeriesCodes=IUDZOS2",
+            "label": "3m compounded SONIA",
+            "note": "(index_t / index_t-91d - 1) x 365/91; backward-looking, replaces the OECD 3m series that stopped updating."
+          }
+        },
+        "inputScores": {
+          "gdp": 0.8,
+          "cpi": 4.8,
+          "unemployment": 2.0,
+          "policy": 3.85,
+          "y10": 5.829
+        },
+        "pillars": {
+          "growth": 0.8,
+          "inflation": 4.8,
+          "employment": 2.0,
+          "monetary": 4.839
+        },
+        "score": 32.48,
+        "partial": false,
+        "missingPillars": []
+      },
+      "JPY": {
+        "name": "Japan",
+        "bank": "BoJ",
+        "inputs": {
+          "gdp": {
+            "available": true,
+            "date": "2026-07-01",
+            "value": 1.1124,
+            "provider": "OECD via FRED",
+            "series": "NAEXKP01JPQ657S",
+            "url": "https://fred.stlouisfed.org/series/NAEXKP01JPQ657S",
+            "label": null,
+            "note": null
+          },
+          "cpi": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 2.6,
+            "provider": "Statistics Bureau of Japan",
+            "series": "Japan core CPI y/y",
+            "url": "https://www.stat.go.jp/data/cpi/sokuhou/tsuki/index-z.html",
+            "label": "Core CPI y/y (ex fresh food)",
+            "note": "National CPI excluding fresh food, from the Statistics Bureau monthly release.",
+            "source": "Statistics Bureau of Japan"
+          },
+          "unemployment": {
+            "available": true,
+            "date": "2026-10-01",
+            "value": 2.4,
+            "provider": "OECD via FRED",
+            "series": "LRHUTTTTJPM156S",
+            "url": "https://fred.stlouisfed.org/series/LRHUTTTTJPM156S",
+            "label": null,
+            "note": null,
+            "change12m": -0.2
+          },
+          "policy": {
+            "available": true,
+            "date": "2026-12-19",
+            "value": 1.5,
+            "provider": "BIS",
+            "series": "WS_CBPOL D.JP",
+            "url": "https://data.bis.org/topics/CBPOL/data",
+            "label": "BoJ call-rate guideline",
+            "note": null
+          },
+          "y10": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 2.701,
+            "provider": "Ministry of Finance Japan",
+            "series": "JGB 10Y",
+            "url": "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/index.htm",
+            "label": "10y JGB yield",
+            "note": null
+          },
+          "proxy": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 1.8529,
+            "provider": "OECD via FRED",
+            "series": "IR3TIB01JPM156N",
+            "url": "https://fred.stlouisfed.org/series/IR3TIB01JPM156N",
+            "label": "3m interbank rate (OECD)",
+            "note": null
+          }
+        },
+        "inputScores": {
+          "gdp": -0.775,
+          "cpi": 1.8,
+          "unemployment": 1.0,
+          "policy": -1.65,
+          "y10": 0.482
+        },
+        "pillars": {
+          "growth": -0.775,
+          "inflation": 1.8,
+          "employment": 1.0,
+          "monetary": -0.584
+        },
+        "score": 5.19,
+        "partial": false,
+        "missingPillars": []
+      },
+      "AUD": {
+        "name": "Australia",
+        "bank": "RBA",
+        "inputs": {
+          "gdp": {
+            "available": true,
+            "date": "2026-07-01",
+            "value": 1.9092,
+            "provider": "OECD via FRED",
+            "series": "NAEXKP01AUQ657S",
+            "url": "https://fred.stlouisfed.org/series/NAEXKP01AUQ657S",
+            "label": null,
+            "note": null
+          },
+          "cpi": {
+            "available": true,
+            "date": "2026-10-01",
+            "value": 4.9,
+            "provider": "ABS",
+            "series": "CPI 3.10001.10.50.M",
+            "url": "https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia",
+            "label": "CPI y/y (monthly, all groups)",
+            "note": null
+          },
+          "unemployment": {
+            "available": true,
+            "date": "2026-10-01",
+            "value": 4.8648,
+            "provider": "OECD via FRED",
+            "series": "LRHUTTTTAUM156S",
+            "url": "https://fred.stlouisfed.org/series/LRHUTTTTAUM156S",
+            "label": null,
+            "note": null,
+            "change12m": 0.566
+          },
+          "policy": {
+            "available": true,
+            "date": "2026-12-10",
+            "value": 4.85,
+            "provider": "BIS",
+            "series": "WS_CBPOL D.AU",
+            "url": "https://data.bis.org/topics/CBPOL/data",
+            "label": "RBA cash rate target",
+            "note": null
+          },
+          "y10": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 4.993,
+            "provider": "OECD via FRED",
+            "series": "IRLTLT01AUM156N",
+            "url": "https://fred.stlouisfed.org/series/IRLTLT01AUM156N",
+            "label": null,
+            "note": null
+          },
+          "proxy": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 4.93,
+            "provider": "OECD via FRED",
+            "series": "IR3TIB01AUM156N",
+            "url": "https://fred.stlouisfed.org/series/IR3TIB01AUM156N",
+            "label": "3m interbank rate (OECD)",
+            "note": null
+          }
+        },
+        "inputScores": {
+          "gdp": 0.818,
+          "cpi": 8.7,
+          "unemployment": -2.831,
+          "policy": 5.72,
+          "y10": 5.983
+        },
+        "pillars": {
+          "growth": 0.818,
+          "inflation": 8.7,
+          "employment": -2.831,
+          "monetary": 5.852
+        },
+        "score": 38.54,
+        "partial": false,
+        "missingPillars": []
+      },
+      "CAD": {
+        "name": "Canada",
+        "bank": "BoC",
+        "inputs": {
+          "gdp": {
+            "available": true,
+            "date": "2026-07-01",
+            "value": 1.6226,
+            "provider": "OECD via FRED",
+            "series": "NAEXKP01CAQ657S",
+            "url": "https://fred.stlouisfed.org/series/NAEXKP01CAQ657S",
+            "label": null,
+            "note": null
+          },
+          "cpi": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 2.4,
+            "provider": "Bank of Canada Valet",
+            "series": "STATIC_TOTALCPICHANGE",
+            "url": "https://www.bankofcanada.ca/rates/price-indexes/cpi/",
+            "label": null,
+            "note": null
+          },
+          "unemployment": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 6.4,
+            "provider": "OECD via FRED",
+            "series": "LRHUTTTTCAM156S",
+            "url": "https://fred.stlouisfed.org/series/LRHUTTTTCAM156S",
+            "label": null,
+            "note": null,
+            "change12m": -0.2
+          },
+          "policy": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 2.75,
+            "provider": "Bank of Canada Valet",
+            "series": "V39079",
+            "url": "https://www.bankofcanada.ca/rates/interest-rates/key-variables/",
+            "label": "Target for the overnight rate",
+            "note": null
+          },
+          "y10": {
+            "available": true,
+            "date": "2026-12-16",
+            "value": 3.58,
+            "provider": "Bank of Canada Valet",
+            "series": "BD.CDN.10YR.DQ.YLD",
+            "url": "https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/",
+            "label": null,
+            "note": null
+          },
+          "proxy": {
+            "available": true,
+            "date": "2026-12-16",
+            "value": 3.13,
+            "provider": "Bank of Canada Valet",
+            "series": "BD.CDN.2YR.DQ.YLD",
+            "url": "https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/",
+            "label": "2y Government of Canada yield",
+            "note": null
+          }
+        },
+        "inputScores": {
+          "gdp": 0.245,
+          "cpi": 1.2,
+          "unemployment": 1.0,
+          "policy": 1.1,
+          "y10": 2.592
+        },
+        "pillars": {
+          "growth": 0.245,
+          "inflation": 1.2,
+          "employment": 1.0,
+          "monetary": 1.846
+        },
+        "score": 10.5,
+        "partial": false,
+        "missingPillars": []
+      },
+      "CHF": {
+        "name": "Switzerland",
+        "bank": "SNB",
+        "inputs": {
+          "gdp": {
+            "available": true,
+            "date": "2026-07-01",
+            "value": 2.6028,
+            "provider": "OECD via FRED",
+            "series": "NAEXKP01CHQ657S",
+            "url": "https://fred.stlouisfed.org/series/NAEXKP01CHQ657S",
+            "label": null,
+            "note": null
+          },
+          "cpi": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": 1.5,
+            "provider": "Eurostat",
+            "series": "prc_hicp_minr CH TOTAL RCH_A",
+            "url": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table",
+            "label": "HICP y/y",
+            "note": null,
+            "core": {
+              "date": "2026-11-01",
+              "value": 0.9
+            },
+            "crossCheck": {
+              "dataset": "teicp000",
+              "value": 1.5,
+              "date": "2026-11-01",
+              "agrees": true
+            }
+          },
+          "unemployment": {
+            "available": true,
+            "date": "2026-09-01",
+            "value": 5.6,
+            "provider": "Eurostat",
+            "series": "une_rt_m CH",
+            "url": "https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table",
+            "label": "Unemployment rate",
+            "note": null,
+            "change12m": 0.6
+          },
+          "policy": {
+            "available": true,
+            "date": "2026-12-11",
+            "value": 0.0,
+            "provider": "SNB data portal",
+            "series": "snbgwdzid ZIGBL",
+            "url": "https://data.snb.ch/en/topics/snb/cube/snbgwdzid",
+            "label": "SNB policy rate",
+            "note": null
+          },
+          "y10": {
+            "available": true,
+            "date": "2026-12-17",
+            "value": 0.51,
+            "provider": "SNB data portal",
+            "series": "SNB 10y Confederation",
+            "url": "https://data.snb.ch/en/warehouse/SNB1A",
+            "label": "10y Confederation yield",
+            "note": null
+          },
+          "proxy": {
+            "available": true,
+            "date": "2026-11-01",
+            "value": -0.045,
+            "provider": "OECD via FRED",
+            "series": "IR3TIB01CHM156N",
+            "url": "https://fred.stlouisfed.org/series/IR3TIB01CHM156N",
+            "label": "3m interbank rate (OECD)",
+            "note": null
+          }
+        },
+        "inputScores": {
+          "gdp": 2.206,
+          "cpi": -1.5,
+          "unemployment": -3.0,
+          "policy": -4.95,
+          "y10": -4.776
+        },
+        "pillars": {
+          "growth": 2.206,
+          "inflation": -1.5,
+          "employment": -3.0,
+          "monetary": -4.863
+        },
+        "score": -15.46,
+        "partial": false,
+        "missingPillars": []
+      }
+    },
+    "banks": [
+      {
+        "bank": "Fed",
+        "currency": "USD",
+        "policy": {
+          "available": true,
+          "date": "2026-12-19",
+          "value": 4.25,
+          "provider": "Federal Reserve via FRED",
+          "series": "DFEDTARU",
+          "url": "https://fred.stlouisfed.org/series/DFEDTARU",
+          "label": "Fed funds target (upper bound)",
+          "note": null
+        },
+        "lastChange": {
+          "date": "2026-12-10",
+          "change": 0.25,
+          "previous": 4.0
+        },
+        "trend": "Tightening (2 hikes in 12 months)",
+        "proxy": {
+          "available": true,
+          "date": "2026-12-17",
+          "value": 4.81,
+          "provider": "US Treasury via FRED",
+          "series": "DGS2",
+          "url": "https://fred.stlouisfed.org/series/DGS2",
+          "label": "2y Treasury yield",
+          "note": null
+        },
+        "proxyRead": {
+          "gap": 0.56,
+          "read": "market proxy above policy rate: pricing hikes"
+        },
+        "meetings": {
+          "available": true,
+          "dates": [
+            "2021-01-27",
+            "2021-03-17",
+            "2021-04-28",
+            "2021-06-16",
+            "2021-07-28",
+            "2021-09-22",
+            "2021-11-03",
+            "2021-12-15",
+            "2022-01-26",
+            "2022-03-16",
+            "2022-05-04",
+            "2022-06-15",
+            "2022-07-27",
+            "2022-09-21",
+            "2022-11-02",
+            "2022-12-14",
+            "2023-02-01",
+            "2023-03-22",
+            "2023-05-03",
+            "2023-06-14",
+            "2023-07-26",
+            "2023-09-20",
+            "2023-11-01",
+            "2023-12-13",
+            "2024-01-31",
+            "2024-03-20",
+            "2024-05-01",
+            "2024-06-12",
+            "2024-07-31",
+            "2024-09-18",
+            "2024-11-07",
+            "2024-12-18",
+            "2025-01-29",
+            "2025-03-19",
+            "2025-05-07",
+            "2025-06-18",
+            "2025-07-30",
+            "2025-08-22",
+            "2025-09-17",
+            "2025-10-29",
+            "2025-12-10",
+            "2026-01-28",
+            "2026-03-18",
+            "2026-04-29",
+            "2026-06-17",
+            "2026-07-29",
+            "2026-09-16",
+            "2026-10-28",
+            "2026-12-09",
+            "2027-01-27",
+            "2027-03-17",
+            "2027-04-28",
+            "2027-06-09",
+            "2027-07-28",
+            "2027-09-15",
+            "2027-10-27",
+            "2027-11-17"
+          ],
+          "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+        },
+        "nextMeeting": "2027-01-27"
+      },
+      {
+        "bank": "BoC",
+        "currency": "CAD",
+        "policy": {
+          "available": true,
+          "date": "2026-12-17",
+          "value": 2.75,
+          "provider": "Bank of Canada Valet",
+          "series": "V39079",
+          "url": "https://www.bankofcanada.ca/rates/interest-rates/key-variables/",
+          "label": "Target for the overnight rate",
+          "note": null
+        },
+        "lastChange": {
+          "date": "2026-12-10",
+          "change": 0.25,
+          "previous": 2.5
+        },
+        "trend": "Tightening (2 hikes in 12 months)",
+        "proxy": {
+          "available": true,
+          "date": "2026-12-16",
+          "value": 3.13,
+          "provider": "Bank of Canada Valet",
+          "series": "BD.CDN.2YR.DQ.YLD",
+          "url": "https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/",
+          "label": "2y Government of Canada yield",
+          "note": null
+        },
+        "proxyRead": {
+          "gap": 0.38,
+          "read": "market proxy above policy rate: pricing hikes"
+        },
+        "meetings": {
+          "available": false,
+          "reason": "BoC schedule page renders dates with JavaScript; no machine-readable calendar found.",
+          "url": "https://www.bankofcanada.ca/press/upcoming-events/?event_type=interest-rate-announcement"
+        },
+        "nextMeeting": null
+      },
+      {
+        "bank": "BoE",
+        "currency": "GBP",
+        "policy": {
+          "available": true,
+          "date": "2026-12-17",
+          "value": 4.0,
+          "provider": "Bank of England",
+          "series": "IUDBEDR",
+          "url": "https://www.bankofengland.co.uk/boeapps/database/fromshowcolumns.asp?SeriesCodes=IUDBEDR",
+          "label": "Bank Rate",
+          "note": null
+        },
+        "lastChange": {
+          "date": "2026-11-05",
+          "change": 0.25,
+          "previous": 3.75
+        },
+        "trend": "Tightening (1 hike in 12 months)",
+        "proxy": {
+          "available": true,
+          "date": "2026-12-17",
+          "value": 3.8673,
+          "provider": "Bank of England",
+          "series": "IUDZOS2 3m compounded",
+          "url": "https://www.bankofengland.co.uk/boeapps/database/fromshowcolumns.asp?SeriesCodes=IUDZOS2",
+          "label": "3m compounded SONIA",
+          "note": "(index_t / index_t-91d - 1) x 365/91; backward-looking, replaces the OECD 3m series that stopped updating."
+        },
+        "proxyRead": {
+          "gap": -0.133,
+          "read": "market proxy near policy rate: pricing a hold"
+        },
+        "meetings": {
+          "available": true,
+          "dates": [
+            "2027-03-18",
+            "2027-04-29",
+            "2027-06-17",
+            "2027-07-29",
+            "2027-09-16",
+            "2027-11-04",
+            "2027-12-16"
+          ],
+          "url": "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates"
+        },
+        "nextMeeting": "2027-03-18"
+      },
+      {
+        "bank": "BoJ",
+        "currency": "JPY",
+        "policy": {
+          "available": true,
+          "date": "2026-12-19",
+          "value": 1.5,
+          "provider": "BIS",
+          "series": "WS_CBPOL D.JP",
+          "url": "https://data.bis.org/topics/CBPOL/data",
+          "label": "BoJ call-rate guideline",
+          "note": null
+        },
+        "lastChange": {
+          "date": "2026-12-19",
+          "change": 0.25,
+          "previous": 1.25
+        },
+        "trend": "Tightening (4 hikes in 12 months)",
+        "proxy": {
+          "available": true,
+          "date": "2026-11-01",
+          "value": 1.8529,
+          "provider": "OECD via FRED",
+          "series": "IR3TIB01JPM156N",
+          "url": "https://fred.stlouisfed.org/series/IR3TIB01JPM156N",
+          "label": "3m interbank rate (OECD)",
+          "note": null
+        },
+        "proxyRead": {
+          "gap": 0.353,
+          "read": "market proxy above policy rate: pricing hikes"
+        },
+        "meetings": {
+          "available": true,
+          "dates": [
+            "2026-01-23",
+            "2026-03-19",
+            "2026-04-28",
+            "2026-06-16",
+            "2026-07-31",
+            "2026-09-18",
+            "2026-10-30",
+            "2026-12-18",
+            "2027-01-22",
+            "2027-03-18",
+            "2027-04-28",
+            "2027-06-11",
+            "2027-07-22",
+            "2027-09-22",
+            "2027-10-29",
+            "2027-12-17"
+          ],
+          "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+        },
+        "nextMeeting": "2027-01-22"
+      },
+      {
+        "bank": "ECB",
+        "currency": "EUR",
+        "policy": {
+          "available": true,
+          "date": "2026-12-19",
+          "value": 2.5,
+          "provider": "ECB Data Portal",
+          "series": "FM/D.U2.EUR.4F.KR.DFR.LEV",
+          "url": "https://data.ecb.europa.eu/data/datasets/FM/FM.D.U2.EUR.4F.KR.DFR.LEV",
+          "label": "Deposit facility rate",
+          "note": null
+        },
+        "lastChange": {
+          "date": "2026-09-16",
+          "change": 0.25,
+          "previous": 2.25
+        },
+        "trend": "Tightening (2 hikes in 12 months)",
+        "proxy": {
+          "available": true,
+          "date": "2026-12-17",
+          "value": 2.9694,
+          "provider": "ECB Data Portal",
+          "series": "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y",
+          "url": "https://data.ecb.europa.eu/data/datasets/YC/YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y",
+          "label": "2y AAA euro area govt yield",
+          "note": null
+        },
+        "proxyRead": {
+          "gap": 0.469,
+          "read": "market proxy above policy rate: pricing hikes"
+        },
+        "meetings": {
+          "available": true,
+          "dates": [
+            "2027-02-04",
+            "2027-03-18",
+            "2027-04-29",
+            "2027-06-10",
+            "2027-07-22",
+            "2027-09-09",
+            "2027-12-16",
+            "2028-02-03",
+            "2028-03-23",
+            "2028-05-04",
+            "2028-06-08",
+            "2028-07-20",
+            "2028-09-07",
+            "2028-10-12",
+            "2028-12-07"
+          ],
+          "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+        },
+        "nextMeeting": "2027-02-04"
+      },
+      {
+        "bank": "RBA",
+        "currency": "AUD",
+        "policy": {
+          "available": true,
+          "date": "2026-12-10",
+          "value": 4.85,
+          "provider": "BIS",
+          "series": "WS_CBPOL D.AU",
+          "url": "https://data.bis.org/topics/CBPOL/data",
+          "label": "RBA cash rate target",
+          "note": null
+        },
+        "lastChange": {
+          "date": "2026-11-04",
+          "change": 0.25,
+          "previous": 4.6
+        },
+        "trend": "Tightening (5 hikes in 12 months)",
+        "proxy": {
+          "available": true,
+          "date": "2026-11-01",
+          "value": 4.93,
+          "provider": "OECD via FRED",
+          "series": "IR3TIB01AUM156N",
+          "url": "https://fred.stlouisfed.org/series/IR3TIB01AUM156N",
+          "label": "3m interbank rate (OECD)",
+          "note": null
+        },
+        "proxyRead": {
+          "gap": 0.08,
+          "read": "market proxy near policy rate: pricing a hold"
+        },
+        "meetings": {
+          "available": false,
+          "reason": "RBA site returns 403 Forbidden to automated requests.",
+          "url": "https://www.rba.gov.au/schedules-events/board-meeting-schedules.html"
+        },
+        "nextMeeting": null
+      },
+      {
+        "bank": "SNB",
+        "currency": "CHF",
+        "policy": {
+          "available": true,
+          "date": "2026-12-11",
+          "value": 0.0,
+          "provider": "SNB data portal",
+          "series": "snbgwdzid ZIGBL",
+          "url": "https://data.snb.ch/en/topics/snb/cube/snbgwdzid",
+          "label": "SNB policy rate",
+          "note": null
+        },
+        "lastChange": {
+          "date": "2025-06-20",
+          "change": -0.25,
+          "previous": 0.25
+        },
+        "trend": "On hold (no change in 12 months)",
+        "proxy": {
+          "available": true,
+          "date": "2026-11-01",
+          "value": -0.045,
+          "provider": "OECD via FRED",
+          "series": "IR3TIB01CHM156N",
+          "url": "https://fred.stlouisfed.org/series/IR3TIB01CHM156N",
+          "label": "3m interbank rate (OECD)",
+          "note": null
+        },
+        "proxyRead": {
+          "gap": -0.045,
+          "read": "market proxy near policy rate: pricing a hold"
+        },
+        "meetings": {
+          "available": true,
+          "dates": [
+            "2027-03-18",
+            "2027-06-24",
+            "2027-09-23",
+            "2027-12-16",
+            "2028-03-23",
+            "2028-06-15",
+            "2028-09-21",
+            "2028-12-14"
+          ],
+          "url": "https://www.snb.ch/en/services-events/digital-services/event-schedule"
+        },
+        "nextMeeting": "2027-03-18"
+      }
+    ],
+    "toneRule": "Statement tone is not scored: no transparent free text rule was added; stance uses rate changes and the market proxy only."
+  }
+}

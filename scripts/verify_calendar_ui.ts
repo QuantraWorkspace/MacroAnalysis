@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const ui = path.resolve(__dirname, '../../electron/ui');
+const ui = path.resolve(__dirname, '../../web');
 const html = fs.readFileSync(path.join(ui, 'index.html'), 'utf8');
 const DATA = JSON.parse(html.match(/const DATA = (.*?);<\/script>/s)[1]);
 const elements = new Map();
@@ -48,8 +48,19 @@ let researchCalls = 0;
 let savedResearchCalls = 0;
 let exportResponse: any;
 const exportCalls = [];
-let fetchResponse = async () => { throw new Error('Unexpected web request'); };
 const research = { research: { predictedValue: '0.2%', actualValue: '9.9%', isPostRelease: true, groundingStatus: 'unverified', blocks: [{kind: 'paragraph', text: 'Fixture research claim.'}] } };
+let fetchResponse = async (url: string = '') => {
+  const path = String(url || '');
+  if (path.startsWith('/api/event-research?')) {
+    savedResearchCalls++;
+    return {
+      ok: true,
+      async json() { return path.includes(`eventId=${id('a')}`) ? research : { research: null }; },
+    };
+  }
+  if (path === '/api/status') return { ok: true, async json() { return { csrf: 'fixture-token' }; } };
+  throw new Error(`Unexpected web request: ${path}`);
+};
 const timers = [];
 const timeouts = [];
 const createdUrls = [];
@@ -101,12 +112,15 @@ vm.runInNewContext(fs.readFileSync(path.join(ui, 'dist/renderer.js'), 'utf8'), {
 });
 const settle = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
-  const minute = timers.find(timer => timer.ms === 60000);
-  assert(minute, 'A visible calendar refreshes every minute.');
+  // Drive the calendar poll interval (and any other timers sharing that period).
+  const pollTimers = timers.filter(timer => timer.ms === 15000);
+  assert(pollTimers.length >= 1, 'A visible calendar refreshes every 15 seconds.');
+  const minute = { fn() { pollTimers.forEach(timer => timer.fn()); } };
   minute.fn();
   windowEvents.focus();
   assert.equal(calendarCalls, 1, 'Overlapping initialization, timer and focus share one fetch.');
   first.resolve(schedule);
+  await settle();
   await settle();
   assert.equal(window.quantraTerminal.state.calUpcomingOnly, false);
   assert.equal(element('cal-stat-total').textContent, '3');
@@ -128,12 +142,14 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   calendarResponse = async () => ({error: 'Fixture outage'});
   minute.fn();
   await settle();
+  await settle();
   assert.match(element('calendar-rows').innerHTML, />0\.3%<\/a>/, 'An outage preserves received actuals.');
   assert.match(element('calendar-source-status').textContent, /Refresh failed: Fixture outage/);
 
   calendarResponse = async () => ({...schedule, events: [schedule.events[0], {...schedule.events[1], actual: '0.4%'}, schedule.events[2]]});
   const beforeFocus = calendarCalls;
   windowEvents.focus();
+  await settle();
   await settle();
   assert.equal(calendarCalls, beforeFocus + 1);
   assert.match(element('calendar-rows').innerHTML, />0\.4%<\/a>/);
@@ -161,7 +177,23 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.match(toasts.at(-1), /Manual fixture outage/);
 
   researchResponse = deferred();
+  fetchResponse = async (url: string = '', options: any = {}) => {
+    const path = String(url || '');
+    if (path === '/api/status') return { ok: true, async json() { return { csrf: 'fixture-token' }; } };
+    if (path === '/api/event-research' && options?.method === 'POST') {
+      researchCalls++;
+      const body = await researchResponse.promise;
+      return { ok: true, status: 200, async json() { return body; } };
+    }
+    if (path.startsWith('/api/event-research?')) {
+      savedResearchCalls++;
+      const wants = path.includes(`eventId=${id('a')}`) || path.includes(`eventId=${id('b')}`);
+      return { ok: true, async json() { return wants ? research : { research: null }; } };
+    }
+    throw new Error(`Unexpected web request: ${path}`);
+  };
   const analysis = window.analyzeEvent(id('b'));
+  await settle();
   const duringAnalysis = element('calendar-rows').innerHTML;
   calendarResponse = async () => schedule;
   minute.fn();
@@ -176,10 +208,11 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   const savedBefore = savedResearchCalls;
   minute.fn();
   await settle();
+  await settle();
   assert.equal(savedResearchCalls, savedBefore + 1, 'Received research is restored from memory; only the unsaved event is queried.');
   const template = fs.readFileSync(path.join(ui, 'template.html'), 'utf8');
   assert.doesNotMatch(template, /id="cal-upcoming-only"\s+checked/);
-  assert.match(template, /free source is checked at most every two minutes/);
+  assert.match(template, /checks for new actuals about every 15 seconds/);
   assert.match(template, /id="modal-export-excel-btn"[^>]*disabled/);
   assert.match(template, /id="modal-export-pdf-btn"[^>]*disabled/);
 
@@ -300,10 +333,8 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   };
   fetchResponse = async (url) => {
     if (url.startsWith('/api/event-research?')) return { ok: true, async json() { return richResearch; } };
-    if (url === '/api/accuracy') return {
-      ok: true,
-      async json() {
-        return {
+    if (url === '/api/accuracy') {
+      const payload = {
           scored: 2, blindScored: 2, legacyScored: 0, pending: 0, minIndependent: 30,
           cohorts: [{
             id: 'blind-inputs', label: 'Blind, with fetched indicators', scored: 2, pending: 0,
@@ -327,8 +358,8 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
             goldMove15m: { pct: -0.35 }, goldMove: { pct: -0.52 },
           }],
         };
-      },
-    };
+      return { ok: true, status: 200, async json() { return payload; }, async text() { return JSON.stringify(payload); } };
+    }
     throw new Error(`Unexpected request: ${url}`);
   };
   await window.viewEventAnalysis(richEventId);
@@ -353,7 +384,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.match(element('accuracy-content').innerHTML, /acc-win/);
   assert.match(element('accuracy-content').innerHTML, /acc-gate-bar/);
 
-  // 1. CSS contract checks on built electron/ui/style.css.
+  // 1. CSS contract checks on built web/style.css.
   const styleCss = fs.readFileSync(path.join(ui, 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const cssRules = new Map<string, string[]>();
   for (const match of styleCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -493,7 +524,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   const routedResearchIds = new Set<string>();
   fetchResponse = async (url: string) => {
     if (url === '/api/calendar') return { ok: true, async json() { return modalSchedule; } };
-    if (url === '/api/accuracy') return { ok: true, async json() { return { ...emptyAccuracy, cohorts: [], legacyGroups: [] }; } };
+    if (url === '/api/accuracy') { const payload = { ...emptyAccuracy, cohorts: [], legacyGroups: [] }; return { ok: true, status: 200, async json() { return payload; }, async text() { return JSON.stringify(payload); } }; }
     if (url.startsWith('/api/event-research?')) {
       const evId = new URL(url, 'http://localhost').searchParams.get('eventId') || '';
       routedResearchIds.add(evId);
@@ -612,6 +643,19 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
     async getAccuracy() { return emptyAccuracy; },
   };
   researchResponse = deferred();
+  fetchResponse = async (url: string = '', options: any = {}) => {
+    const path = String(url || '');
+    if (path === '/api/status') return { ok: true, async json() { return { csrf: 'fixture-token' }; } };
+    if (path === '/api/event-research' && options?.method === 'POST') {
+      researchCalls++;
+      const body = await researchResponse.promise;
+      return { ok: true, status: 200, async json() { return body; } };
+    }
+    if (path.startsWith('/api/event-research?')) {
+      return { ok: true, async json() { return { research: null }; } };
+    }
+    throw new Error(`Unexpected web request: ${path}`);
+  };
   const streamEventId = id('c');
   const streamRun = window.analyzeEvent(streamEventId);
   assert.equal(termShowCalls, 1, 'Clicking Analyze must pop open the live AI Research Terminal dialog.');

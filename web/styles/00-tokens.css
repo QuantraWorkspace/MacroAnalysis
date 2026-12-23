@@ -1,0 +1,153 @@
+/* ==========================================================================
+   MACRO TERMINAL: DESIGN TOKENS
+   Matched to journal.finhubkh.com (v2 dark): mint accent, soft radii, glass surfaces.
+   ========================================================================== */
+:root, [data-theme="dark"] {
+
+  /* Type: Journal stack — Urbanist UI, Plus Jakarta body, JetBrains figures */
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-ui: Urbanist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Courier New", monospace;
+  --font-num: var(--font-mono); --num-features: "tnum" 1, "lnum" 1, "zero" 1;
+  --fs-micro: 10px;                                        /* column headers, stat-strip labels */
+  --fs-label: 11px;  --fw-label: 600; --ls-label: .02em;   /* field labels, tags */
+  --fs-meta: 11px;   --fw-meta: 500;                       /* timestamps, sources, footnotes */
+  --fs-body: 13px;   --fw-body: 400;                       /* UI text, table cells */
+  --fs-prose: 14px;                                        /* briefs, research, model cards */
+  --fs-value: 14px;  --fw-value: 600;                      /* inline values, panel titles */
+  --fs-title: 16px;  --fw-title: 650;                      /* sub-page titles, detail headings */
+  --fs-page: 20px;   --fw-page: 700;                       /* page title */
+  --fs-h1: 20px;
+  --fs-display: 24px;                                      /* single headline numbers */
+  --fs-kpi: 18px;
+  --fs-hero: 28px;                                         /* gold call */
+  --lh-tight: 1.2; --lh-snug: 1.35; --lh-body: 1.5; --lh-prose: 1.55;
+
+  /* Space — slightly airier than dense terminal */
+  --sp-0: 2px; --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --card-pad: var(--sp-4); --card-gap: var(--sp-3); --section-gap: var(--sp-5);
+  --cell-pad-y: 6px; --cell-pad-x: var(--sp-3); --row-h: 32px;
+  --control-h: 32px; --topbar-h: 44px; --panel-head-h: 40px;
+
+  /* Shape: soft Journal radii */
+  --radius-xs: 8px; --radius-sm: 10px; --radius-md: 12px; --radius-lg: 14px; --radius-xl: 22px; --radius-full: 999px;
+  --radius-card: 14px; --radius-control: 12px; --radius-tag: 8px; --radius-bar: 8px;
+
+  /* Brand palette (mint / emerald — Journal accent) */
+  --mt-navy: #0d0e13;
+  --mt-blue: #34d399;
+  --mt-sky: #7ee0a1;
+  --mt-ice: #f2f3f7;
+  --brand-gradient: linear-gradient(135deg, #0f9f6e 0%, #34d399 55%, #7ee0a1 100%);
+
+  color-scheme: dark;
+  --bg: #0d0e13;
+  --bg-gradient: none;
+  --bg-surface: #17181f;       /* top bar, tab bar — Journal --solid */
+  --bg-card: #1c1d25;          /* panels — Journal --float */
+  --bg-card-hover: #22232d;    /* row and item hover, active nav item */
+  --bg-card-solid: #1c1d25;
+  --bg-inset: rgba(255, 255, 255, 0.06); /* wells — Journal --well */
+  --bg-overlay: rgba(13, 14, 19, 0.78);
+  --bg-hover: var(--bg-card-hover);
+  --bg-glass: rgba(22, 22, 30, 0.56);
+
+  --border: rgba(255, 255, 255, 0.10);           /* Journal --line */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-hover: rgba(255, 255, 255, 0.18);    /* Journal --line-2-ish */
+  --border-focus: #34d399;
+  --border-card: rgba(255, 255, 255, 0.10);
+  --border-light: rgba(255, 255, 255, 0.18);
+
+  --text-main: #f2f3f7;
+  --text-secondary: #c3c6d1;
+  --text-muted: #9aa0b0;
+  --text-faint: #6f7484;
+  --text-highlight: #ffffff;
+
+  --bullish: #7ee0a1;
+  --bullish-bg: rgba(126, 224, 161, 0.14);
+  --bullish-border: rgba(126, 224, 161, 0.32);
+  --bearish: #ff8a7a;
+  --bearish-bg: rgba(255, 138, 122, 0.14);
+  --bearish-border: rgba(255, 138, 122, 0.34);
+  --neutral: #f2c46d;
+  --neutral-bg: rgba(242, 196, 109, 0.14);
+  --neutral-border: rgba(242, 196, 109, 0.32);
+
+  --accent-blue: #34d399;      /* fill: primary buttons (Journal mint) */
+  --accent-cyan: #34d399;      /* text: links, active tab, focus */
+  --accent-cyan-bg: rgba(52, 211, 153, 0.14);
+  --accent-cyan-border: rgba(52, 211, 153, 0.36);
+  --accent-purple: #a9b0c0;
+  --accent-purple-border: rgba(169, 176, 192, 0.18);
+  --accent: var(--accent-blue); --accent-text: var(--accent-cyan);
+  --accent-tint-1: rgba(52, 211, 153, 0.06); --accent-tint-2: rgba(52, 211, 153, 0.14); --accent-tint-3: rgba(52, 211, 153, 0.24); --accent-strong: rgba(52, 211, 153, 0.45);
+  --on-accent: #06281a;        /* dark green on mint, as Journal primary CTAs */
+
+  --overlay-1: rgba(255, 255, 255, 0.03); --overlay-2: rgba(255, 255, 255, 0.06); --overlay-3: rgba(255, 255, 255, 0.10); --overlay-5: rgba(255, 255, 255, 0.18);
+  --row-zebra: transparent; --row-hover: var(--bg-card-hover);
+  --chart-grid: rgba(195, 198, 209, 0.10);
+  --chart-crosshair: rgba(195, 198, 209, 0.35);
+
+  --shadow-sm: none; --shadow-md: none; --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --shadow-lg: 0 16px 32px -4px rgba(0, 0, 0, 0.5), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --scrim: rgba(0, 0, 0, 0.5);
+
+  --transition-fast: 120ms ease; --dur-fast: 120ms; --dur-med: 200ms; --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eceef3;
+  --bg-gradient: none;
+  --bg-surface: #f6f7fa;
+  --bg-card: #fdfdfe;
+  --bg-card-hover: #eef0f5;
+  --bg-card-solid: #fdfdfe;
+  --bg-inset: rgba(18, 22, 36, 0.05);
+  --bg-overlay: rgba(19, 20, 26, 0.4);
+  --bg-glass: rgba(255, 255, 255, 0.58);
+
+  --border: rgba(18, 22, 36, 0.10);
+  --border-subtle: rgba(18, 22, 36, 0.06);
+  --border-hover: rgba(18, 22, 36, 0.18);
+  --border-focus: #059669;
+  --border-card: rgba(18, 22, 36, 0.10);
+  --border-light: rgba(18, 22, 36, 0.18);
+
+  --text-main: #13141a;
+  --text-secondary: #4a4f5c;
+  --text-muted: #6b7280;
+  --text-faint: #9aa0b0;
+  --text-highlight: #0b0c10;
+
+  --bullish: #059669;
+  --bullish-bg: rgba(5, 150, 105, 0.1);
+  --bullish-border: rgba(5, 150, 105, 0.25);
+  --bearish: #e11d48;
+  --bearish-bg: rgba(225, 29, 72, 0.1);
+  --bearish-border: rgba(225, 29, 72, 0.25);
+  --neutral: #b45309;
+  --neutral-bg: rgba(180, 83, 9, 0.1);
+  --neutral-border: rgba(180, 83, 9, 0.25);
+
+  --accent-blue: #059669;
+  --accent-cyan: #059669;
+  --accent-cyan-bg: rgba(5, 150, 105, 0.08);
+  --accent-cyan-border: rgba(5, 150, 105, 0.25);
+  --accent-purple: #606b79;
+  --accent-purple-border: rgba(96, 107, 121, 0.15);
+  --accent-tint-1: rgba(5, 150, 105, 0.04); --accent-tint-2: rgba(5, 150, 105, 0.08); --accent-tint-3: rgba(5, 150, 105, 0.16); --accent-strong: rgba(5, 150, 105, 0.35);
+  --on-accent: #ffffff;
+
+  --overlay-1: rgba(18, 22, 36, 0.025); --overlay-2: rgba(18, 22, 36, 0.05); --overlay-3: rgba(18, 22, 36, 0.08); --overlay-5: rgba(18, 22, 36, 0.18);
+  --chart-grid: rgba(18, 22, 36, 0.06);
+  --chart-crosshair: rgba(18, 22, 36, 0.2);
+
+  --shadow-card: 0 0 0 1px rgba(18, 22, 36, 0.10);
+  --shadow-lg: 0 12px 24px -2px rgba(15, 23, 42, 0.1);
+  --shadow-pop: 0 0 0 1px rgba(18, 22, 36, 0.10);
+  --scrim: rgba(15, 23, 42, 0.35);
+}

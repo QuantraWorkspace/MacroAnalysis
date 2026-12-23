@@ -4,7 +4,7 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 
 const bundle = esbuild.buildSync({
-  entryPoints: [path.resolve(__dirname, '../../electron/ui/features/alerts/rules.ts')],
+  entryPoints: [path.resolve(__dirname, '../../web/features/alerts/rules.ts')],
   bundle: true, format: 'cjs', platform: 'node', write: false,
 }).outputFiles[0].text;
 const mod: any = { exports: {} };
@@ -34,7 +34,8 @@ const ids = r.alerts.map(a => a.id).sort();
 assert.deepEqual(ids, ['market:claims:2026-10-24', 'overdue:ism:2026-09-01', 'release:nfp1']);
 const release = r.alerts.find(a => a.type === 'release');
 assert.equal(release.body, 'Actual 180K · forecast 150K · previous 120K');
-assert.match(r.alerts.find(a => a.type === 'overdue').title, /manual update overdue/);
+assert.match(r.alerts.find(a => a.type === 'overdue').title, /update overdue/);
+assert.doesNotMatch(r.alerts.find(a => a.type === 'overdue').body, /ism_verified\.json/);
 assert.deepEqual(r.memory, { usdStance: 'MODERATELY HAWKISH', usdSign: 1, goldBias: 'bearish' });
 
 // Sign flip and gold bias change alert against stored memory.

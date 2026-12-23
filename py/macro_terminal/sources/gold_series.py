@@ -23,8 +23,10 @@ def fetch_daily():
 
 
 def daily():
+    import sys
     from feed_cache import cached_or_fetch
-    rows = cached_or_fetch('gold-daily-gcf', fetch_daily, GOLD_DAILY_TTL_H)
+    # Honor --refresh so nested GC=F history rebuilds under MACRO_WEB_MODE.
+    rows = cached_or_fetch('gold-daily-gcf', fetch_daily, GOLD_DAILY_TTL_H, force='--refresh' in sys.argv)
     if isinstance(rows, dict):
         return None, rows.get('error') or rows.get('offlineReason') or 'unavailable'
     return rows, None

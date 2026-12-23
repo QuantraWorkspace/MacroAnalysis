@@ -25,20 +25,34 @@ class CalendarTests(unittest.TestCase):
         self.cache_patch = patch.object(ec, 'CACHE', self.cache)
         self.cache_patch.start()
         self.addCleanup(self.cache_patch.stop)
+        # Unit tests exercise ForexFactory matching; FRED is covered in production + live checks.
+        fred_patch = patch('fred_actuals.fill_missing_actuals', return_value=[])
+        fred_patch.start()
+        self.addCleanup(fred_patch.stop)
         self.now = datetime(2026, 9, 30, 7, tzinfo=timezone.utc)
         self.row = dict(title='Non-Farm Employment Change', country='USD', date='2026-10-02T08:30:00-04:00', impact='High', forecast='100K', previous='80K')
         self.event = ec.normalize([self.row])['events'][0]
 
     def schedule(self):
-        return dict(events=[self.event], fetchedAt=self.now.isoformat(), stale=False)
+        return dict(events=[self.event], fetchedAt=self.now.isoformat(), stale=False,
+                    currencies=['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF'])
 
     def test_normalization_filters_deduplicates_and_keeps_units(self):
-        data = ec.normalize([self.row, self.row, {**self.row, 'country': 'EUR'}, {**self.row, 'date': 'TBD'}])
-        self.assertEqual(len(data['events']), 1)
-        self.assertEqual(data['events'][0]['date'], '2026-10-02T12:30:00+00:00')
-        self.assertEqual(data['events'][0]['consensus'], '100K')
+        data = ec.normalize([
+            self.row, self.row,
+            {**self.row, 'country': 'EUR'},
+            {**self.row, 'country': 'CNY', 'title': 'M2 Money Supply y/y'},
+            {**self.row, 'date': 'TBD'},
+        ])
+        self.assertEqual(len(data['events']), 2)
+        usd = next(event for event in data['events'] if event['currency'] == 'USD')
+        eur = next(event for event in data['events'] if event['currency'] == 'EUR')
+        self.assertEqual(usd['date'], '2026-10-02T12:30:00+00:00')
+        self.assertEqual(usd['consensus'], '100K')
+        self.assertEqual(usd['id'], self.event['id'], 'USD event IDs stay stable for saved research.')
+        self.assertNotEqual(eur['id'], usd['id'], 'The same title and time in another currency must not collide.')
         self.assertEqual(data['coverageEnd'], '2026-10-03')
-        self.assertTrue(data['events'][0]['timeKnown'])
+        self.assertTrue(usd['timeKnown'])
 
     def test_normalization_preserves_zero_values(self):
         event = ec.normalize([{**self.row, 'actual': 0, 'forecast': 0, 'previous': 0}])['events'][0]
@@ -92,7 +106,9 @@ class CalendarTests(unittest.TestCase):
     def test_actuals_outage_does_not_break_schedule_or_claim_result(self):
         now, schedule, _ = self.released_schedule()
         ec.atomic_json(self.cache / 'calendar.json', schedule)
-        with patch.object(ec, 'utcnow', return_value=now), patch('calendar_actuals.released_actuals', side_effect=ValueError('blocked')):
+        with patch.object(ec, 'utcnow', return_value=now), \
+             patch('calendar_actuals.released_actuals', side_effect=ValueError('blocked')), \
+             patch('fred_actuals.fill_missing_actuals', return_value=[]):
             result = ec.calendar()
         self.assertFalse(result['stale'])
         self.assertEqual(result['actualsStatus'], 'unavailable')
@@ -243,7 +259,7 @@ class CalendarTests(unittest.TestCase):
         prompt, _ = ec.build_research_request(self.event, {}, self.now)
         for phrase in ['Bias adjustment', 'FROZEN PREDICTIONS', 'trailing historical', 'Likely outcome vs consensus', 'Market Expectations']:
             self.assertNotIn(phrase, prompt)
-        self.assertEqual(ec.PROMPT_VERSION, 4)
+        self.assertEqual(ec.PROMPT_VERSION, 5)
 
     def test_search_fallback_is_recorded(self):
         class Response:
@@ -258,7 +274,7 @@ class CalendarTests(unittest.TestCase):
         with patch.object(ec, 'open_url', return_value=Response()):
             searched = ec.call_research(self.event, {}, settings, self.now)
         self.assertIs(searched['searchUsed'], True)
-        self.assertEqual((fallback['promptVersion'], searched['promptVersion']), (4, 4))
+        self.assertEqual((fallback['promptVersion'], searched['promptVersion']), (5, 5))
 
     def _text_response(self):
         class Response:
@@ -541,7 +557,7 @@ class CalendarUpgradeAcceptanceTests(unittest.TestCase):
         self.assertEqual(gen_cfg['responseSchema'], ec.RESEARCH_RESPONSE_SCHEMA)
         self.assertTrue(0.0 <= gen_cfg['temperature'] <= 0.2)
         self.assertEqual((res['predictedValue'], res['unit'], res['rangeLow'], res['rangeHigh'], res['confidence']),
-                         ('135K', 'K', 115.0, 155.0, 'high'))
+                         ('135K', 'K', 115.0, 155.0, 'medium'))
         self.assertTrue(res['primaryGrounded'])
         self.assertEqual(res['goldDirection'], 'Bearish (Down)')
         gold_block = next(
@@ -1079,6 +1095,105 @@ class CalendarUpgradeAcceptanceTests(unittest.TestCase):
         self.assertEqual(blocks[0]['kind'], 'heading')
         self.assertEqual(blocks[0]['text'], 'Why this estimate')
         self.assertIn('25bp step lower', blocks[1]['text'])
+
+    def test_quant_nowcast_publishes_calibrated_range_instead_of_the_model_range(self):
+        quant = {
+            'available': True, 'family': 'nfp', 'targetSeries': 'PAYEMS', 'pointEstimate': 140.0,
+            'formatted': '140K', 'unit': 'K', 'rangeLow': 110.0, 'rangeHigh': 170.0, 'oosMae': 20.0,
+            'modelType': 'ridge', 'drivers': [{'id': 'ICSA', 'contribution': 5.0}],
+        }
+        reply = {
+            'abstain': False, 'predictedValue': '220K', 'unit': 'K', 'confidence': 'high',
+            'rangeLow': 1.0, 'rangeHigh': 2.0,
+            'drivers': ['ICSA'], 'risks': ['Weather'], 'componentBuildUp': 'Model range.',
+            'qualitativeAdjustment': 0.0, 'shockCategory': 'none', 'adjustmentRationale': '',
+            'goldConditional': {'ifAbove': 'Bearish', 'ifBelow': 'Bullish', 'transmission': 'Yields'},
+        }
+        ctx = {'leadingIndicators': {'kind': 'payrolls', 'used': ['ICSA']}, 'quantNowcast': quant}
+        with patch.object(ec, 'open_url', return_value=self._json_resp(reply)), \
+                patch('llm_client._cfg.LLM_STATE_FILE', self.cache / 'range_state.json'):
+            res = ec.call_research(self.event, ctx, {'key': 'g1', 'model': 'gemini-2.5-flash'}, self.now)
+        self.assertEqual(res['predictedValue'], '140K')
+        self.assertEqual((res['rangeLow'], res['rangeHigh']), (110.0, 170.0))
+        self.assertEqual(res['quantBaseline'], 140.0)
+
+    def test_high_confidence_requires_quant_nowcast_and_live_inputs(self):
+        reply = {
+            'abstain': False, 'predictedValue': '135K', 'unit': 'K', 'confidence': 'high',
+            'drivers': ['ICSA'], 'risks': ['Revisions'], 'componentBuildUp': 'Claims support payrolls.',
+            'goldConditional': {'ifAbove': 'Bearish', 'ifBelow': 'Bullish', 'transmission': 'Yields'},
+        }
+        thin = {'leadingIndicators': {'kind': 'payrolls', 'used': ['ICSA']}}
+        with patch.object(ec, 'open_url', return_value=self._json_resp(reply)), \
+                patch('llm_client._cfg.LLM_STATE_FILE', self.cache / 'conf_thin.json'):
+            capped = ec.call_research(self.event, thin, {'key': 'g1', 'model': 'gemini-2.5-flash'}, self.now)
+        self.assertEqual(capped['predictedValue'], '135K')
+        self.assertEqual(capped['confidence'], 'medium')
+        self.assertEqual(capped['confidenceCappedFrom'], 'high')
+
+        quant = {
+            'available': True, 'family': 'nfp', 'targetSeries': 'PAYEMS', 'pointEstimate': 140.0,
+            'formatted': '140K', 'unit': 'K', 'rangeLow': 110.0, 'rangeHigh': 170.0,
+            'modelType': 'ridge', 'drivers': [],
+        }
+        grounded = {'leadingIndicators': {'kind': 'payrolls', 'used': ['ICSA']}, 'quantNowcast': quant}
+        with patch.object(ec, 'open_url', return_value=self._json_resp(reply)), \
+                patch('llm_client._cfg.LLM_STATE_FILE', self.cache / 'conf_full.json'):
+            full = ec.call_research(self.event, grounded, {'key': 'g1', 'model': 'gemini-2.5-flash'}, self.now)
+        self.assertEqual(full['predictedValue'], '140K')
+        self.assertEqual(full['confidence'], 'high')
+
+        missing_claims = {
+            'leadingIndicators': {'kind': 'payrolls', 'used': ['PAYEMS']},
+            'quantNowcast': quant,
+        }
+        with patch.object(ec, 'open_url', return_value=self._json_resp(reply)), \
+                patch('llm_client._cfg.LLM_STATE_FILE', self.cache / 'conf_noclaims.json'):
+            no_claims = ec.call_research(self.event, missing_claims, {'key': 'g1', 'model': 'gemini-2.5-flash'}, self.now)
+        self.assertEqual(no_claims['confidence'], 'medium')
+
+    def test_mapped_release_without_live_inputs_abstains_even_when_search_succeeds(self):
+        reply = {
+            'abstain': False, 'predictedValue': '120K', 'unit': 'K', 'confidence': 'high',
+            'drivers': ['Web guess'], 'risks': ['No FRED'], 'componentBuildUp': 'Search only.',
+            'goldConditional': {'ifAbove': 'Bearish', 'ifBelow': 'Bullish', 'transmission': 'Yields'},
+        }
+        with patch.object(ec, 'open_url', return_value=self._json_resp(reply)), \
+                patch('llm_client._cfg.LLM_STATE_FILE', self.cache / 'mapped_abs.json'):
+            res = ec.call_research(
+                self.event,
+                {'leadingIndicators': {'kind': 'payrolls', 'used': []}},
+                {'key': 'g1', 'model': 'gemini-2.5-flash'},
+                self.now,
+            )
+        self.assertTrue(res['abstained'])
+        self.assertEqual(res['predictedValue'], 'Insufficient evidence')
+        self.assertIn('live', (res.get('abstentionReason') or '').lower())
+
+    def test_claims_forecast_publishes_the_quant_nowcast(self):
+        claims = ec.normalize([{
+            'title': 'Unemployment Claims', 'country': 'USD', 'date': '2026-10-02T08:30:00-04:00',
+            'impact': 'High', 'forecast': '210K', 'previous': '218K',
+        }])['events'][0]
+        quant = {
+            'available': True, 'family': 'claims', 'targetSeries': 'ICSA', 'pointEstimate': 205.0,
+            'formatted': '205K', 'unit': 'K', 'rangeLow': 190.0, 'rangeHigh': 220.0,
+            'modelType': 'claims_persistence_blend', 'drivers': [{'id': 'ICSA', 'value': 205.0}],
+        }
+        reply = {
+            'abstain': False, 'predictedValue': '250K', 'unit': 'K', 'confidence': 'high',
+            'rangeLow': 100.0, 'rangeHigh': 300.0,
+            'drivers': ['Guess'], 'risks': ['Holiday'], 'componentBuildUp': 'Model guess.',
+            'qualitativeAdjustment': 0.0, 'shockCategory': 'none', 'adjustmentRationale': '',
+            'goldConditional': {'ifAbove': 'Bullish', 'ifBelow': 'Bearish', 'transmission': 'Yields'},
+        }
+        ctx = {'leadingIndicators': {'kind': 'claims', 'used': ['ICSA']}, 'quantNowcast': quant}
+        with patch.object(ec, 'open_url', return_value=self._json_resp(reply)), \
+                patch('llm_client._cfg.LLM_STATE_FILE', self.cache / 'claims_q.json'):
+            res = ec.call_research(claims, ctx, {'key': 'g1', 'model': 'gemini-2.5-flash'}, self.now)
+        self.assertEqual(res['predictedValue'], '205K')
+        self.assertEqual((res['rangeLow'], res['rangeHigh']), (190.0, 220.0))
+        self.assertEqual(res['confidence'], 'high')
 
 
 if __name__ == '__main__':

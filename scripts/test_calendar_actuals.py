@@ -50,9 +50,13 @@ class ActualsTests(unittest.TestCase):
     def test_future_leaked_tentative_and_foreign_rows_are_excluded(self):
         for change in ({'dateline': 1792067400}, {'leaked': True},
                        {'timeLabel': 'Tentative'}, {'timeLabel': 'All Day'},
-                       {'timeMasked': True}, {'currency': 'EUR'}):
+                       {'timeMasked': True}, {'currency': 'CNY'}):
             with self.subTest(change=change):
                 self.assertEqual(self.parse([{**self.row, **change}]), [])
+
+    def test_g10_actuals_are_kept_with_their_currency(self):
+        rows = self.parse([self.row, {**self.row, 'id': 148338, 'name': 'CPI m/m', 'currency': 'EUR', 'actual': '0.2%'}])
+        self.assertEqual(sorted((row['currency'], row['actual']) for row in rows), [('EUR', '0.2%'), ('USD', '0.6%')])
 
     def test_other_week_cannot_be_attached_to_requested_schedule(self):
         with self.assertRaisesRegex(ValueError, 'requested calendar week'):

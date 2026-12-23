@@ -16,6 +16,7 @@ import argparse
 from calendar_events import ET, normalize, read_json  # noqa: F401 - re-exported
 from config import (
     CALENDAR_DIR as _CALENDAR_DIR,
+    CALENDAR_CURRENCIES,
     FF_FEED_URL as FEED_URL,
     FF_SOURCE_URL as SOURCE_URL,
     GEMINI_DEFAULT_MODELS,
@@ -34,6 +35,9 @@ from research_stream import emit as _stream_emit
 CACHE = _CALENDAR_DIR
 TTL = 900
 ACTUALS_TTL = 120
+# When a timed release is already past but still missing an actual, hunt harder.
+HOT_ACTUALS_TTL = 15
+HOT_ACTUALS_WINDOW_S = 8 * 3600
 FEED_429_BACKOFF_S = 900
 
 
@@ -96,6 +100,60 @@ def actual_key(event):
             datetime.fromisoformat(event['date']).astimezone(timezone.utc))
 
 
+def soft_actual_key(event):
+    """Fallback match when feed vs page timestamps disagree by minutes."""
+    when = datetime.fromisoformat(event['date']).astimezone(ET).date().isoformat()
+    return (event.get('currency'), ' '.join(event['title'].split()).casefold(), when)
+
+
+def _soft_actual_index(rows):
+    soft, ambiguous = {}, set()
+    for row in rows:
+        try:
+            key = soft_actual_key(row)
+        except (TypeError, ValueError):
+            continue
+        prior = soft.get(key)
+        if prior and prior.get('actual') != row.get('actual'):
+            ambiguous.add(key)
+        soft[key] = row
+    for key in ambiguous:
+        soft.pop(key, None)
+    return soft
+
+
+def _recent_pending_without_actual(schedule_events, saved_values, now):
+    """True when a timed release is past but still has no cached actual (hunt window)."""
+    have = set()
+    soft_have = set()
+    for row in saved_values or []:
+        try:
+            have.add(actual_key(row))
+            soft_have.add(soft_actual_key(row))
+        except (TypeError, ValueError):
+            continue
+    for event in schedule_events or []:
+        if not event.get('timeKnown'):
+            continue
+        try:
+            when = datetime.fromisoformat(event['date'])
+        except (TypeError, ValueError):
+            continue
+        if when.tzinfo is None or when > now:
+            continue
+        if (now - when).total_seconds() > HOT_ACTUALS_WINDOW_S:
+            continue
+        if event.get('actual'):
+            continue
+        try:
+            if actual_key(event) in have or soft_actual_key(event) in soft_have:
+                continue
+        except (TypeError, ValueError):
+            continue
+        return True
+    return False
+
+
 def with_actuals(schedule, now):
     """Supplement the schedule export with results from the public calendar page."""
     from calendar_actuals import released_actuals
@@ -107,39 +165,81 @@ def with_actuals(schedule, now):
     saved = read_json(cache_path, {})
     if saved.get('coverageStart') != coverage:
         saved = {}
+    hunting = _recent_pending_without_actual(schedule.get('events'), saved.get('values'), now)
+    ttl = HOT_ACTUALS_TTL if hunting else ACTUALS_TTL
     try:
         age = (now - datetime.fromisoformat(saved['checkedAt'])).total_seconds()
     except (KeyError, TypeError, ValueError):
-        age = ACTUALS_TTL
-    if not 0 <= age < ACTUALS_TTL:
+        age = ttl
+    if not 0 <= age < ttl:
         try:
             values = released_actuals(coverage, now)
             prior = {actual_key(row): row for row in saved.get('values', [])}
             prior.update({actual_key(row): {**row, 'fetchedAt': now.isoformat()} for row in values})
             saved = dict(coverageStart=coverage, checkedAt=now.isoformat(),
                          fetchedAt=now.isoformat(), values=list(prior.values()), failed=False)
-        except (OSError, ValueError, HTTPError, URLError):
+        except (OSError, ValueError, HTTPError, URLError) as error:
+            warn('actuals refresh failed', error)
             saved = {**saved, 'coverageStart': coverage, 'checkedAt': now.isoformat(), 'failed': True}
         atomic_json(cache_path, saved)
 
     values = {actual_key(row): row for row in saved.get('values', [])}
+    soft_values = _soft_actual_index(saved.get('values', []))
     events = []
     for original in schedule['events']:
         event = dict(original)
-        result = values.get(actual_key(event))
+        result = values.get(actual_key(event)) or soft_values.get(soft_actual_key(event))
         # A scheduled time passing does not establish that a result was published.
         if result and event.get('timeKnown') and datetime.fromisoformat(event['date']) <= now:
-            event.update(actual=result['actual'], actualSource='Forex Factory calendar',
+            source = 'Forex Factory calendar' if 'forexfactory.com' in str(result.get('sourceUrl') or '') else (
+                'FRED' if str(result.get('providerEventId') or '').startswith('fred:') else 'Forex Factory calendar')
+            event.update(actual=result['actual'], actualSource=source,
                          actualSourceUrl=result['sourceUrl'], actualFetchedAt=result.get('fetchedAt') or saved.get('fetchedAt'),
                          providerEventId=result['providerEventId'])
         events.append(event)
+
+    # Cloud Run often cannot scrape ForexFactory HTML; fill gaps from FRED for known USD prints.
+    try:
+        from fred_actuals import fill_missing_actuals
+        fred_rows = fill_missing_actuals(events, now)
+    except Exception as error:  # never break the calendar on a FRED outage
+        warn('fred actuals fallback', error)
+        fred_rows = []
+    if fred_rows:
+        prior = {actual_key(row): row for row in saved.get('values', [])}
+        prior.update({actual_key(row): row for row in fred_rows})
+        saved = dict(
+            coverageStart=coverage,
+            checkedAt=saved.get('checkedAt') or now.isoformat(),
+            fetchedAt=now.isoformat(),
+            values=list(prior.values()),
+            failed=bool(saved.get('failed')) and not any(e.get('actual') for e in events),
+        )
+        atomic_json(cache_path, saved)
+
+    pending_actuals = sum(
+        1 for e in events
+        if e.get('timeKnown') and not e.get('actual')
+        and datetime.fromisoformat(e['date']) <= now
+        and (now - datetime.fromisoformat(e['date'])).total_seconds() <= HOT_ACTUALS_WINDOW_S
+    )
+    have_any = any(e.get('actual') for e in events) or bool(saved.get('fetchedAt'))
+    ff_failed = bool(saved.get('failed'))
     result = {**schedule, 'events': events, 'actualsFetchedAt': saved.get('fetchedAt'),
-              'actualsStatus': 'stale' if saved.get('failed') and saved.get('fetchedAt') else
-                               'unavailable' if saved.get('failed') else 'current',
-              'actualsPollSeconds': ACTUALS_TTL,
-              'actualsSource': 'Forex Factory public calendar',
-              'actualsWarning': ('Actual results could not be refreshed. Previously received results are kept; missing results remain pending.'
-                                 if saved.get('failed') else '')}
+              'actualsStatus': (
+                  'current' if have_any and (not ff_failed or fred_rows) else
+                  'stale' if ff_failed and saved.get('fetchedAt') else
+                  'unavailable' if ff_failed else 'current'
+              ),
+              'actualsPollSeconds': HOT_ACTUALS_TTL if pending_actuals else ACTUALS_TTL,
+              'pendingActuals': pending_actuals,
+              'actualsSource': 'Forex Factory public calendar + FRED fallback',
+              'actualsWarning': (
+                  'Forex Factory actuals could not be refreshed; showing FRED prints where available, otherwise pending.'
+                  if ff_failed and fred_rows else
+                  'Actual results could not be refreshed. Previously received results are kept; missing results remain pending.'
+                  if ff_failed else ''
+              )}
     record_calendar_actuals(events, now)
     return result
 
@@ -216,7 +316,8 @@ def calendar():
         lock_exclusive(lock)
         cached = read_json(CACHE / 'calendar.json')
         now = utcnow()
-        if cached and 0 <= (now - datetime.fromisoformat(cached['fetchedAt'])).total_seconds() < TTL:
+        cache_current = cached and cached.get('currencies') == list(CALENDAR_CURRENCIES)
+        if cache_current and 0 <= (now - datetime.fromisoformat(cached['fetchedAt'])).total_seconds() < TTL:
             result = with_actuals({**cached, 'stale': False}, now)
             return save_calendar(result, refresh_archive=False) if result != cached else result
 
@@ -243,7 +344,7 @@ def calendar():
         if result is None:
             try:
                 from calendar_actuals import weekly_schedule
-                sched, page_actuals, page_url = weekly_schedule(now, opener=open_url)
+                sched, page_actuals, page_url = weekly_schedule(now, currencies=CALENDAR_CURRENCIES, opener=open_url)
                 _seed_actuals_cache(sched.get('coverageStart'), page_actuals, now)
                 result = {**sched, 'fetchedAt': stamp(), 'source': 'Forex Factory',
                           'sourceUrl': SOURCE_URL, 'feedUrl': page_url, 'stale': False}
@@ -1189,7 +1290,8 @@ def saved_report(event_id):
 
 
 # 2 = blind to consensus. 3 = FRED leading indicators. 4 = structured JSON schema, quant nowcaster overlay, conditional Gold.
-PROMPT_VERSION = 4
+# 5 = published quant point and calibrated range, live-input confidence cap, claims nowcast.
+PROMPT_VERSION = 5
 
 RESEARCH_MODELS = list(GEMINI_DEFAULT_MODELS)
 GEMINI_ERRORS = {400: 'Intelligent Engine rejected the request. Please check your API key.',
@@ -1291,6 +1393,7 @@ OVERLAY_MAX_ADJ = {
     'ism': 1.0,
     'gdp': 0.30,
     'fomc': 0.25,
+    'claims': 15.0,
 }
 
 
@@ -1328,7 +1431,7 @@ def _is_primary_grounded(context):
 
 
 def should_abstain(event, context, search_used):
-    """Abstain when no FRED leading indicators, official nowcasts, quant baseline, crawled sources, or web search are available."""
+    """Abstain when a mapped release has no live inputs, or an unmapped release has no usable evidence."""
     ctx = context or {}
     li = ctx.get('leadingIndicators') or {}
     used = li.get('used') or []
@@ -1336,11 +1439,73 @@ def should_abstain(event, context, search_used):
     has_official = bool((official.get('clevelandFed') or {}).get('available') or official.get('gdpNow'))
     has_quant = bool((ctx.get('quantNowcast') or {}).get('available'))
     has_crawl = bool(_crawled_docs_from_context(ctx))
+    has_live = bool(used or has_official or has_quant)
+    if li.get('kind') and not has_live and not has_crawl:
+        return True, 'Insufficient evidence: this mapped release has no live FRED inputs, official nowcast, quantitative baseline, or crawled primary source.'
     if not search_used and not used and not has_official and not has_quant and not has_crawl:
         return True, 'Insufficient evidence: no primary leading indicators, official nowcasts, crawled sources, or live web search results are available.'
     if not search_used and li.get('kind') is None and not has_quant and not has_official and not has_crawl:
         return True, 'Insufficient evidence: unsupported release without mapped leading indicators, crawled sources, or live web search.'
     return False, None
+
+
+_CONFIDENCE_RANK = {'low': 0, 'medium': 1, 'high': 2}
+
+
+def _required_live_inputs_present(event, context):
+    ctx = context or {}
+    li = ctx.get('leadingIndicators') or {}
+    used = set(li.get('used') or [])
+    official = li.get('officialNowcasts') or {}
+    kind = li.get('kind')
+    title = str((event or {}).get('title') or '').lower()
+    if kind in ('cpi', 'pce', 'inflation_exp'):
+        return bool((official.get('clevelandFed') or {}).get('available') or used)
+    if kind in ('gdp', 'gdp_price'):
+        return bool(official.get('gdpNow') or 'GDPNOW' in used)
+    if kind == 'payrolls':
+        return 'ICSA' in used
+    if kind == 'claims':
+        return bool(used & {'ICSA', 'CCSA'})
+    if kind == 'fed' or 'federal funds' in title:
+        return bool(used & {'DFEDTARU', 'DFEDTARL', 'DTB3', 'DGS2', 'FEDTARMD', 'DFF'})
+    if kind:
+        return bool(used)
+    return bool(used or official.get('clevelandFed') or official.get('gdpNow') or (ctx.get('quantNowcast') or {}).get('available'))
+
+
+def confidence_cap(event, context, search_used):
+    """Highest confidence the live evidence can support."""
+    ctx = context or {}
+    li = ctx.get('leadingIndicators') or {}
+    used = li.get('used') or []
+    official = li.get('officialNowcasts') or {}
+    has_official = bool((official.get('clevelandFed') or {}).get('available') or official.get('gdpNow'))
+    has_quant = bool((ctx.get('quantNowcast') or {}).get('available'))
+    has_crawl = bool(_crawled_docs_from_context(ctx))
+    if has_quant and _required_live_inputs_present(event, ctx):
+        return 'high', None
+    if has_quant or used or has_official:
+        return 'medium', 'High confidence needs the quantitative nowcast and the mapped live inputs.'
+    if search_used or has_crawl:
+        return 'low', 'Only web or crawled evidence is available, so confidence stays low.'
+    return 'low', 'Live inputs are missing, so confidence stays low.'
+
+
+def apply_confidence_cap(report, event, context, search_used):
+    if not isinstance(report, dict) or report.get('abstained'):
+        return report
+    cap, reason = confidence_cap(event, context, search_used)
+    current = str(report.get('confidence') or 'medium').strip().lower()
+    if current not in _CONFIDENCE_RANK:
+        current = 'medium'
+    if _CONFIDENCE_RANK[current] > _CONFIDENCE_RANK[cap]:
+        report['confidenceCappedFrom'] = current
+        report['confidence'] = cap
+        report['confidenceCapReason'] = reason
+    else:
+        report['confidence'] = current
+    return report
 
 
 def _is_blinded_key(key):
@@ -1528,8 +1693,10 @@ def _apply_quant_overlay(parsed, quant_nowcast):
         'shockCategory': shock_cat,
         'adjustmentMaxBound': max_adj,
         'adjustmentRationale': rationale,
-        'rangeLow': parsed.get('rangeLow') if parsed.get('rangeLow') is not None else quant_nowcast.get('rangeLow'),
-        'rangeHigh': parsed.get('rangeHigh') if parsed.get('rangeHigh') is not None else quant_nowcast.get('rangeHigh'),
+        'rangeLow': (round(float(quant_nowcast['rangeLow']) + applied_adj, 4)
+                     if quant_nowcast.get('rangeLow') is not None else parsed.get('rangeLow')),
+        'rangeHigh': (round(float(quant_nowcast['rangeHigh']) + applied_adj, 4)
+                      if quant_nowcast.get('rangeHigh') is not None else parsed.get('rangeHigh')),
     }
     return out
 
@@ -1818,6 +1985,8 @@ def _single_research_sample(event, context, settings, now, timeout, temperature)
         llm_abstained = (bool(parsed.get('abstain')) or pred_val.lower() == 'insufficient evidence') and not quant.get('available')
         if abstain_missing or llm_abstained:
             result = _normalize_abstained(result, reason or parsed.get('abstentionReason') or 'Model abstained due to insufficient evidence.')
+        else:
+            result = apply_confidence_cap(result, event, context, search_used)
         return result
 
     # Legacy / mocked plain-Markdown fallback
@@ -1845,6 +2014,8 @@ def _single_research_sample(event, context, settings, now, timeout, temperature)
     abstain_missing, reason = should_abstain(event, context, search_used)
     if abstain_missing or str(pred_val or '').strip().lower() == 'insufficient evidence':
         result = _normalize_abstained(result, reason or 'Insufficient evidence.')
+    else:
+        result = apply_confidence_cap(result, event, context, search_used)
     return result
 
 
@@ -2405,6 +2576,8 @@ Return ONLY valid JSON matching BUNDLE_RESPONSE_SCHEMA with one entry per eventI
         llm_abstained = (bool(item_parsed.get('abstain')) or pred_val.lower() == 'insufficient evidence') and not quant.get('available')
         if abstain_missing or llm_abstained:
             rep = _normalize_abstained(rep, reason or item_parsed.get('abstentionReason') or 'Insufficient evidence.')
+        else:
+            rep = apply_confidence_cap(rep, ev, ctx, search_used)
         reports[eid] = rep
 
     _enforce_bundle_accounting(reports, bundle_events, per_event_ctx, now)
@@ -2525,6 +2698,8 @@ def research(event_id, data_path, force=False):
     event = next((e for e in schedule['events'] if e['id'] == event_id), None)
     if not event:
         raise ValueError('This event is no longer in the published calendar. Refresh the calendar.')
+    if event.get('currency') != 'USD':
+        raise ValueError('Research is available for USD releases.')
     now = utcnow()
     is_past = event_deadline(event) <= now
     bundle = [] if is_past else bundle_events_for_timestamp(schedule['events'], event)
@@ -2728,7 +2903,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['calendar', 'research', 'saved', 'accuracy', 'record-actual'])
     parser.add_argument('--event')
-    parser.add_argument('--data', default=str(ROOT / 'electron' / 'ui' / 'current.json'))
+    parser.add_argument('--data', default=str(ROOT / 'web' / 'current.json'))
     parser.add_argument('--force', action='store_true')
     args = parser.parse_args()
     try:

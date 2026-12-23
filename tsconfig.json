@@ -1,26 +1,14 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "CommonJS",
-    "lib": [
-      "ES2022",
-      "DOM"
-    ],
-    "types": [
-      "node"
-    ],
-    "rootDir": "./",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
     "strict": true,
     "esModuleInterop": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
-  },
-  "include": [
-    "electron/main.ts",
-    "electron/legacy-migration.ts",
-    "electron/preload.ts",
-    "electron/runtime.ts",
-    "electron/main/**/*.ts",
-    "electron/shared/**/*.ts"
-  ]
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true
+  }
 }

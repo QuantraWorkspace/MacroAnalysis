@@ -1,8 +1,8 @@
 # Macro Terminal
 
-Desktop macro trading workstation (Electron + TypeScript UI, Python backend). It pulls live FRED macro data, scores the USD, tracks a gold bias with monthly accuracy scoring, runs an economic calendar, and generates Gemini forecasts.
+Web macro trading workstation (TypeScript UI, Python backend). It pulls live FRED macro data, scores the USD, tracks a gold bias with monthly accuracy scoring, runs an economic calendar, and generates Gemini forecasts.
 
-Full feature and methodology notes: [`electron/ui/README.md`](electron/ui/README.md).
+Production: [macro.finhubkh.com](https://macro.finhubkh.com) — see [`docs/WEB_DEPLOY.md`](docs/WEB_DEPLOY.md).
 
 ## Setup
 
@@ -17,13 +17,17 @@ cp .env.example .env                              # then fill in values
 
 The local SQLite database `data/quantra.db` is not tracked in git; it is created automatically on first run.
 
-## Run
+## Run (local)
 
 ```sh
-npm start            # builds everything, then launches Electron
+npm run dev          # build UI, then open http://127.0.0.1:8765
+# or
+npm run build && python3 scripts/serve_dashboard.py --open
 ```
 
-Browser-only alternative: `python3 scripts/serve_dashboard.py --open` (http://127.0.0.1:8765). Refresh FRED data from a terminal with `python3 scripts/live_data.py`.
+Refresh FRED data with `python3 scripts/live_data.py`.
+
+Password-gated production entrypoint: `MACRO_SITE_PASSWORD=… python3 scripts/serve_web.py`.
 
 ## Environment variables (`.env`)
 
@@ -31,15 +35,16 @@ Browser-only alternative: `python3 scripts/serve_dashboard.py --open` (http://12
 | --- | --- |
 | `GEMINI_API_KEY` | Google Gemini API key for forecasts and analysis. Optional; without it no forecasts are generated. |
 | `GEMINI_MODEL` | Gemini model name, e.g. `gemini-flash-lite-latest`. |
+| `MACRO_SITE_PASSWORD` | Required for `serve_web.py` / Cloud Run. |
 
 `.env` is git-ignored and never served to the browser. Process environment variables override it.
 
 ## Build and test
 
 ```sh
-npm run build                 # scripts, Electron main/preload, renderer bundle, standalone dashboard
+npm run build                 # scripts, renderer bundle, standalone dashboard
 npm run test:renderer         # frontend behaviour checks (no network or AI calls)
 python3 -m pytest -q scripts  # Python tests (offline; use a frozen data fixture)
 ```
 
-`electron/main.js`, `electron/preload.js`, `electron/ui/dist/` and `.local/scripts/` are build outputs; edit the `.ts` sources instead.
+`web/dist/` and `.local/scripts/` are build outputs; edit the TypeScript sources under `web/` instead.

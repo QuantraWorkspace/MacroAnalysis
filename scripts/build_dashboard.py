@@ -9,7 +9,7 @@ import openpyxl
 from indicators import SPECS
 from config import ROOT
 SOURCE = ROOT / "data/Endogenous_Driver_Analysis - USD.xlsx"
-OUT = ROOT / "electron" / "ui"
+OUT = ROOT / "web"
 
 def ensure_renderer_bundle():
     """Rebuild changed renderer sources before embedding them, including live refreshes."""
@@ -35,7 +35,7 @@ def ensure_renderer_bundle():
         detail = (error.stderr or error.stdout or "Unknown renderer build error").strip()
         raise RuntimeError(f"The dashboard was not updated because the renderer build failed:\n{detail}") from error
     if not bundle.exists():
-        raise RuntimeError("The renderer build did not produce electron/ui/dist/renderer.js; the dashboard was not updated.")
+        raise RuntimeError("The renderer build did not produce web/dist/renderer.js; the dashboard was not updated.")
     if result.stdout.strip():
         print(result.stdout.strip(), file=sys.stderr)
     return bundle
@@ -125,6 +125,11 @@ if __name__ == "__main__":
         except Exception as error:
             warn('build_dashboard', error)
 
+    try:
+        from vintages import attach
+        attach(payload, fetch=False)
+    except Exception as error:
+        warn('vintages', error)
     render(payload)
     current_tmp = OUT / "current.json.tmp"
     current_tmp.write_text(json.dumps(payload, indent=2, allow_nan=False))

@@ -4,12 +4,12 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 
 function load(file: string) {
-  const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../electron/ui', file)], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
+  const out = esbuild.buildSync({ entryPoints: [path.resolve(__dirname, '../../web', file)], bundle: true, format: 'cjs', platform: 'node', write: false }).outputFiles[0].text;
   const mod: any = { exports: {} };
   new Function('module', 'exports', 'require', out)(mod, mod.exports, require);
   return mod.exports;
 }
-const { pairScores, rankPairs, rankCurrencies, daysUntil, PAIRS } = load('features/fx/pairs.ts');
+const { pairScores, rankPairs, rankCurrencies, daysUntil, PAIRS, boardPairScores, scaleGoldScore } = load('features/fx/pairs.ts');
 const { evaluateAlerts, DEFAULT_SETTINGS } = load('features/alerts/rules.ts');
 
 const scores = { USD: { score: 16.6 }, EUR: { score: -1.4 }, JPY: { score: -6.5, partial: true }, GBP: { score: 26.1 },
@@ -28,6 +28,23 @@ assert.equal(rankPairs(rows)[0].pair, 'GBPJPY');
 assert.equal(rankPairs(rows).at(-1).score, null);
 assert.deepEqual(rankCurrencies(scores).map(r => r.ccy), ['GBP', 'CAD', 'USD', 'AUD', 'EUR', 'JPY']);
 assert.equal(daysUntil('2026-11-05', new Date(2026, 9, 31, 23, 0)), 5);
+
+assert.equal(typeof boardPairScores, 'function');
+assert.equal(typeof scaleGoldScore, 'function');
+assert.equal(scaleGoldScore(-4.2), -42);
+assert.equal(scaleGoldScore(null), null);
+const board = boardPairScores(scores, { score: 12.4 });
+assert.equal(board.length, PAIRS.length + 1);
+const xau = board.find(r => r.pair === 'XAUUSD');
+assert.equal(xau.base, 'XAU');
+assert.equal(xau.quote, 'USD');
+assert.equal(xau.score, -4.2);
+assert.equal(xau.favoured, 'USD');
+assert.equal(boardPairScores(scores, { score: 40 }).find(r => r.pair === 'XAUUSD').favoured, 'XAU');
+assert.match(boardPairScores(scores, { score: null }).find(r => r.pair === 'XAUUSD').reason, /XAU score unavailable/);
+assert.equal(boardPairScores({ ...scores, USD: { score: null } }, { score: 12.4 }).find(r => r.pair === 'XAUUSD').score, null);
+assert.deepEqual(rankCurrencies(scores).map(r => r.ccy), ['GBP', 'CAD', 'USD', 'AUD', 'EUR', 'JPY']);
+assert.ok(!PAIRS.includes('XAUUSD'));
 
 const now = new Date(2026, 10, 3, 9, 0);
 const banks = [{ bank: 'BoE', currency: 'GBP', nextMeeting: '2026-11-05' }, { bank: 'ECB', currency: 'EUR', nextMeeting: '2026-12-17' }, { bank: 'RBA', currency: 'AUD', nextMeeting: null }];

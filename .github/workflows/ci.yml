@@ -7,7 +7,6 @@ permissions:
 env:
   MACRO_TERMINAL_OFFLINE: '1'
   MACRO_TERMINAL_NO_KEYCHAIN: '1'
-  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 jobs:
   test:
     runs-on: macos-15

@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const UI_DIR = path.join(__dirname, '..', '..', 'electron', 'ui');
+const UI_DIR = path.join(__dirname, '..', '..', 'web');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Keep the process alive when a check closes its window; scripts end with app.exit().
@@ -29,7 +29,7 @@ process.on('exit', () => { for (const dir of tempDirs) fs.rmSync(dir, { recursiv
 function composePreview() {
   const built = fs.readFileSync(path.join(UI_DIR, 'index.html'), 'utf8');
   const match = built.match(/<script>const DATA = ([\s\S]*?);<\/script>/);
-  if (!match) throw new Error('Could not find the embedded DATA payload in electron/ui/index.html');
+  if (!match) throw new Error('Could not find the embedded DATA payload in web/index.html');
   // Source freshness depends on the clock, so pin it: the first two series look stale ("Refresh due") and the rest were
   // just retrieved, whatever the age of the committed snapshot. Observation age is not pinned: the checks assume the
   // data's latest observations are under 100 days old (rebuild index.html after refreshing data).

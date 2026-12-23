@@ -8,9 +8,15 @@ from hashlib import sha256
 import json
 from zoneinfo import ZoneInfo
 
-from config import FF_SOURCE_URL as SOURCE_URL
+from config import CALENDAR_CURRENCIES, FF_SOURCE_URL as SOURCE_URL
 
 ET = ZoneInfo('America/New_York')
+
+
+def event_id(title, when, currency='USD'):
+    """USD IDs stay title|time so saved research keeps matching. Other currencies include the code."""
+    key = f'{title}|{when}' if currency == 'USD' else f'{currency}|{title}|{when}'
+    return sha256(key.encode()).hexdigest()[:24]
 
 
 def read_json(path, default=None):
@@ -36,13 +42,14 @@ def normalize(rows):
             title = str(row['title']).strip()[:200]
         except (ValueError, KeyError, TypeError):
             continue
-        if row.get('country') != 'USD' or not title:
+        currency = row.get('country')
+        if currency not in CALENDAR_CURRENCIES or not title:
             continue
         when = date.astimezone(timezone.utc).isoformat()
-        event_id = sha256(f'{title}|{when}'.encode()).hexdigest()[:24]
+        eid = event_id(title, when, currency)
         # The weekly export can represent all-day or tentative events at midnight.
         time_known = (date.hour, date.minute) != (0, 0)
-        events[event_id] = dict(id=event_id, title=title, currency='USD', date=when,
+        events[eid] = dict(id=eid, title=title, currency=currency, date=when,
             dateET=date.astimezone(ET).date().isoformat(), timeKnown=time_known,
             impact=row.get('impact') if row.get('impact') in ('High', 'Medium', 'Low', 'Holiday') else 'Unrated',
             consensus=str(row['forecast'] if row.get('forecast') is not None else '')[:100],
@@ -54,4 +61,5 @@ def normalize(rows):
     first = min(dates).date()
     start = first - timedelta(days=(first.weekday() + 1) % 7)
     return dict(events=sorted(events.values(), key=lambda e: (e['date'], e['title'])),
-                coverageStart=start.isoformat(), coverageEnd=(start + timedelta(days=6)).isoformat())
+                coverageStart=start.isoformat(), coverageEnd=(start + timedelta(days=6)).isoformat(),
+                currencies=list(CALENDAR_CURRENCIES))

@@ -3,12 +3,18 @@
 The weekly JSON export is a schedule and omits actuals. The same site's
 calendar page includes its displayed events in a JSON array inside a script.
 Only that JSON is decoded here; scripts and other page content are never run.
+
+On Cloud Run, GCP egress is often blocked/challenged by ForexFactory. Set
+MACRO_FF_CALENDAR_PROXY to the Cloudflare edge path
+(https://macro.finhubkh.com/__upstream/ff-calendar) so HTML is fetched from
+the edge instead.
 """
-from config import FF_SOURCE_URL, UA_FF_FEED
+from calendar_events import event_id as calendar_event_id
+from config import CALENDAR_CURRENCIES, FF_SOURCE_URL, UA_FF_FEED
 from datetime import date, datetime, timedelta, timezone
-from hashlib import sha256
 import json
 import math
+import os
 import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
@@ -38,11 +44,24 @@ def _week_start(coverage_start):
         raise ValueError('Invalid calendar coverage date.') from None
 
 
-def source_url(coverage_start):
-    """Use a fixed week so a refresh cannot silently fetch another schedule."""
+def _week_anchor(coverage_start):
     start = _week_start(coverage_start)
-    anchor = f'{_MONTHS[start.month - 1]}{start.day}.{start.year}'
-    return f'{FF_SOURCE_URL}?week={anchor}'
+    return f'{_MONTHS[start.month - 1]}{start.day}.{start.year}'
+
+
+def source_url(coverage_start):
+    """Public ForexFactory attribution URL (never the edge proxy)."""
+    return f'{FF_SOURCE_URL}?week={_week_anchor(coverage_start)}'
+
+
+def fetch_page_url(coverage_start):
+    """Download URL for calendar HTML (edge proxy when configured)."""
+    proxy = (os.environ.get('MACRO_FF_CALENDAR_PROXY') or '').strip().rstrip('/')
+    anchor = _week_anchor(coverage_start)
+    if proxy:
+        sep = '&' if '?' in proxy else '?'
+        return f'{proxy}{sep}week={anchor}'
+    return source_url(coverage_start)
 
 
 def _value(value):
@@ -77,8 +96,8 @@ def _days(html):
     raise ValueError('The actual-value provider did not supply calendar events.')
 
 
-def parse_actuals(html, coverage_start, now=None, currencies=('USD',)):
-    """Return confirmed numeric USD actuals for the requested ET calendar week.
+def parse_actuals(html, coverage_start, now=None, currencies=CALENDAR_CURRENCIES):
+    """Return confirmed numeric actuals for the requested ET calendar week.
 
     The provider's date and clock labels depend on the page's local timezone.
     Its UNIX dateline is used instead, and future, leaked, or tentative values
@@ -146,7 +165,7 @@ def parse_actuals(html, coverage_start, now=None, currencies=('USD',)):
                   key=lambda event: (event['date'], event['title']))
 
 
-def parse_schedule(html, coverage_start, currencies=('USD',)):
+def parse_schedule(html, coverage_start, currencies=CALENDAR_CURRENCIES):
     """Extract the weekly schedule from the public Forex Factory calendar page HTML.
 
     Uses the same event ID hash and normalized field shape as calendar_events.normalize(),
@@ -182,7 +201,7 @@ def parse_schedule(html, coverage_start, currencies=('USD',)):
             if not title:
                 continue
             when_iso = when.isoformat()
-            event_id = sha256(f'{title}|{when_iso}'.encode()).hexdigest()[:24]
+            event_id = calendar_event_id(title, when_iso, currency[:3])
             time_label = str(row.get('timeLabel') or '').strip()
             time_known = not (row.get('timeMasked') is True or _UNKNOWN_TIME.fullmatch(time_label))
             impact_raw = str(row.get('impactName') or '').strip().lower()
@@ -205,15 +224,16 @@ def parse_schedule(html, coverage_start, currencies=('USD',)):
         events=sorted(events.values(), key=lambda e: (e['date'], e['title'])),
         coverageStart=start.isoformat(),
         coverageEnd=(start + timedelta(days=6)).isoformat(),
+        currencies=list(currencies or CALENDAR_CURRENCIES),
     )
 
 
-def weekly_schedule(now=None, currencies=('USD',), opener=None):
+def weekly_schedule(now=None, currencies=CALENDAR_CURRENCIES, opener=None):
     """Fetch the current ET week's schedule and released actuals in one public-page request."""
     now = now if now is not None else datetime.now(timezone.utc)
     today_et = now.astimezone(ET).date()
     coverage_start = (today_et - timedelta(days=(today_et.weekday() + 1) % 7)).isoformat()
-    url = source_url(coverage_start)
+    url = fetch_page_url(coverage_start)
     request = Request(url, headers={'User-Agent': UA_FF_FEED, 'Accept': 'text/html'})
     fetch_open = opener or open_url
     try:
@@ -229,12 +249,12 @@ def weekly_schedule(now=None, currencies=('USD',), opener=None):
         actuals = parse_actuals(html, coverage_start, now, currencies=currencies)
     except ValueError:
         actuals = []
-    return schedule, actuals, url
+    return schedule, actuals, source_url(coverage_start)
 
 
-def released_actuals(coverage_start, now=None, currencies=('USD',)):
+def released_actuals(coverage_start, now=None, currencies=CALENDAR_CURRENCIES):
     """Fetch once, without credentials or retries; raise ValueError on failure."""
-    url = source_url(coverage_start)
+    url = fetch_page_url(coverage_start)
     request = Request(url, headers={'User-Agent': UA_FF_FEED, 'Accept': 'text/html'})
     try:
         with open_url(request, timeout=FETCH_TIMEOUT) as response:

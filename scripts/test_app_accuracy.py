@@ -11,6 +11,7 @@ class OutcomeTests(unittest.TestCase):
         self.patcher=patch.object(aa,'LEDGER',Path(self.temp.name)/'outcomes.json');self.patcher.start();self.addCleanup(self.patcher.stop)
         self.live=patch.object(aa,'live_model',return_value='v1');self.live.start();self.addCleanup(self.live.stop)   # legacy v1 ledger behaviour
         self.calendar=patch('accuracy.report',return_value={'scored':0,'pending':0,'groups':[],'events':[]});self.calendar.start();self.addCleanup(self.calendar.stop)
+        self.desk=patch('desk_accuracy.update_and_report',return_value={'usdScore':{'scored':0,'pending':0,'events':[]},'regime':{'scored':0,'pending':0,'events':[]},'fxPairs':{'scored':0,'pending':0,'events':[]}});self.desk.start();self.addCleanup(self.desk.stop)
         self.data={'mode':'current','series':[dict(id='cpi',name='CPI',unit='%',points=[['2025-01-01',3]],retrievedAt='2025-02-01T00:00:00+00:00',url='https://example.com/cpi')]}
         self.forecast={'generatedAt':'2025-02-01T00:00:00+00:00','predictions':[dict(id='cpi',name='CPI',unit='%',target_date='2025-02-01',estimate=3.2,baseline=3)]}
 

@@ -9,6 +9,7 @@ import json
 import sys
 
 from config import BRIEF_DIR
+from research_stream import emit as _stream_emit, emit_block as _stream_emit_block
 
 
 def _load_cache(key):
@@ -61,35 +62,63 @@ def build(context, today=None, generate=None, force=False, cache_dir=None):
             if 'check' not in cached:
                 from claim_check import check_text
                 cached['check'] = check_text(cached.get('text') or '\n'.join(cached.get('lines', [])), cached.get('facts', {}), "the app's macro, calendar, surprise and news data")
+            _stream_emit('save', f"Loaded cached morning brief for {today}", level='ok', tag='CACHE')
             return cached
         except ValueError:
             pass
+    _stream_emit('indicators', f'Gathering live macro context, calendar, surprises & high-impact headlines for {today}', tag='GATHER')
     facts = gather(context)
     rules = rule_brief(facts)
+    _stream_emit(
+        'crawl',
+        f"Assembled brief inputs: {len(facts['upcoming'])} upcoming high-impact event(s), {len(facts['headlines'])} high-impact headline(s)",
+        level='ok',
+        tag='FACTS',
+    )
+    _stream_emit_block('crawl', 'Morning Brief Grounding Facts', json.dumps(facts, indent=2, ensure_ascii=False), tag='DATA', lang='json', collapsed=True)
+    ctx_bits = []
+    c = facts.get('context') or {}
+    if c.get('usdScore') is not None:
+        ctx_bits.append(f"USD {c['usdScore']:+.1f} ({c.get('usdStance', 'n/a')})")
+    if c.get('regime'):
+        ctx_bits.append(f"Regime: {c['regime']}")
+    if c.get('goldBias'):
+        ctx_bits.append(f"Gold: {c['goldBias']}")
+    _stream_emit('nowcast', 'Prepared macro regime & FX/Gold bias context', level='ok', tag='MACRO', detail=' · '.join(ctx_bits) if ctx_bits else 'Baseline rules ready')
+
     brief = dict(date=today, builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), facts=facts, lines=rules, mode='rules',
                  disclaimer='Model output for information only; not investment advice.')
     try:
         from gemini import generate_text
         gen = generate or generate_text
+        _stream_emit('prompt', 'Generating AI morning brief from verified facts', tag='AI')
         text = gen('Write a concise morning brief (max 8 bullet points) for a macro FX and gold trader using ONLY these facts. '
                    'Do not invent numbers. Say what matters today and the main risks.\n' + json.dumps(facts), 700)
         if text:
             brief.update(mode='ai', text=text)
         else:
             brief['note'] = 'Rule-based brief: add GEMINI_API_KEY to .env for an AI summary.'
+            _stream_emit('prompt', 'No API key configured — using deterministic rule-based brief', level='warn', tag='RULES')
     except ValueError as e:
         brief['note'] = f'Rule-based brief: AI summary failed ({e}).'
+        _stream_emit('prompt', f'AI summary unavailable ({e}) — falling back to rule-based brief', level='warn', tag='FALLBACK')
     from claim_check import check_text
     brief['check'] = check_text(brief.get('text') or '\n'.join(rules), facts, "the app's macro, calendar, surprise and news data")
+    checked_n = len((brief['check'] or {}).get('claims') or [])
+    _stream_emit('verify', f"Verified {brief['mode'].upper()} morning brief ({checked_n} factual claim check(s))", level='ok', tag='VERIFY')
     from live_data import atomic_json
     cache.parent.mkdir(parents=True, exist_ok=True)
     atomic_json(cache, brief)
+    _stream_emit('save', f"Saved morning brief for {today} ({brief['mode'].upper()})", level='ok', tag='SAVE')
     return brief
 
 
 if __name__ == '__main__':
     try:
         raw = sys.stdin.read() if not sys.stdin.isatty() else ''
-        print(json.dumps(build(json.loads(raw) if raw.strip() else {}, force='--refresh' in sys.argv), allow_nan=False))
+        ctx_in = json.loads(raw) if raw.strip() else {}
+        if isinstance(ctx_in, dict):
+            ctx_in.pop('_streamId', None)
+        print(json.dumps(build(ctx_in, force='--refresh' in sys.argv), allow_nan=False))
     except Exception as error:
         print(json.dumps({'error': str(error) if isinstance(error, ValueError) else 'Morning brief unavailable.'}))

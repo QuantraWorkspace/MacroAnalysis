@@ -303,6 +303,44 @@ class NowcasterTests(unittest.TestCase):
         self.assertLessEqual(res['rangeLow'], res['pointEstimate'])
         self.assertLessEqual(res['pointEstimate'], res['rangeHigh'])
 
+    def test_claims_nowcast_ignores_the_week_released_on_the_event_date(self):
+        # Week ending Saturday releases the following Thursday (obs date + 5 days).
+        rows = []
+        start = date(2026, 8, 1)
+        for i in range(16):
+            week = start + timedelta(days=7 * i)
+            rows.append([week.isoformat(), 200000.0 + (i % 3) * 1000.0])
+        # This week is released on the event date and must not enter the nowcast.
+        rows.append(['2026-11-28', 999000.0])
+        event = {'title': 'Unemployment Claims', 'date': '2026-12-03T13:30:00+00:00'}
+        res = nc.nowcast_event(
+            event,
+            leading_context={'kind': 'claims', 'used': ['ICSA']},
+            historical_series={'ICSA': rows},
+            now=datetime(2026, 12, 2, 12, tzinfo=timezone.utc),
+        )
+        self.assertTrue(res['available'])
+        self.assertEqual(res['family'], 'claims')
+        self.assertEqual(res['unit'], 'K')
+        self.assertEqual(res['targetSeries'], 'ICSA')
+        published = [v / 1000.0 for d, v in rows if (date.fromisoformat(d) + timedelta(days=5)).isoformat() < '2026-12-03']
+        expected = round(0.7 * published[-1] + 0.3 * (sum(published[-4:]) / 4.0), 4)
+        self.assertAlmostEqual(res['pointEstimate'], expected, places=3)
+        self.assertLess(res['pointEstimate'], 250.0)
+        self.assertTrue(str(res['formatted']).endswith('K'))
+        self.assertLessEqual(res['rangeLow'], res['pointEstimate'])
+        self.assertLessEqual(res['pointEstimate'], res['rangeHigh'])
+
+        continuing = nc.nowcast_event(
+            {'title': 'Continuing Claims', 'date': '2026-12-03T13:30:00+00:00'},
+            historical_series={'CCSA': [['2026-11-14', 1686000.0], ['2026-11-21', 1730000.0], ['2026-11-28', 1900000.0]]},
+            now=datetime(2026, 12, 2, 12, tzinfo=timezone.utc),
+        )
+        self.assertTrue(continuing['available'])
+        self.assertEqual(continuing['targetSeries'], 'CCSA')
+        self.assertLess(continuing['pointEstimate'], 1800.0)
+        self.assertGreater(continuing['pointEstimate'], 1600.0)
+
 
 if __name__ == '__main__':
     unittest.main()
