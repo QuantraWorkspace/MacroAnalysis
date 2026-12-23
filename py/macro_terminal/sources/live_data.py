@@ -12,7 +12,7 @@ import io
 import json
 import math
 
-from build_dashboard import OUT, build_archive, render
+from build_dashboard import OUT, ROOT as ROOT, build_archive, render
 from config import ALFRED_OBS_URL, FRED_CSV_URL, FRED_SERIES_URL, TIMEOUT_FRED, UA_FRED_CSV
 from dates import shift_ym
 from env_util import env_value
