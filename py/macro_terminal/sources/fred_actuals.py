@@ -6,15 +6,11 @@ reachable with FRED_API_KEY and publishes the same prints for many USD releases.
 from datetime import datetime, timezone
 import json
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request
 
-from env_util import env_value
-from http_util import open_url
+from fred_keys import fred_get, has_fred_key
 from zoneinfo import ZoneInfo
 
 ET = ZoneInfo('America/New_York')
-UA = 'MacroObservatory/1.0'
 FRED_OBS = 'https://api.stlouisfed.org/fred/series/observations'
 
 # Exact ForexFactory titles → FRED series.
@@ -79,8 +75,7 @@ def _format_value(value, rule):
 
 def _as_of_observations(series_id, as_of):
     """ALFRED vintage on the release date. Returns (rows newest-first, True) or ([], False)."""
-    key = (env_value('FRED_API_KEY') or '').strip()
-    if not key or not as_of:
+    if not has_fred_key() or not as_of:
         return [], False
     try:
         from alfred import fetch_as_of
@@ -110,20 +105,15 @@ def _observations(series_id, limit=14, as_of=None):
         rows, ok = _as_of_observations(series_id, as_of)
         if ok:
             return rows[: max(limit, 14)], 'ALFRED first release'
-    key = (env_value('FRED_API_KEY') or '').strip()
-    if not key:
+    if not has_fred_key():
         return [], None
-    query = urlencode({
-        'series_id': series_id,
-        'api_key': key,
-        'file_type': 'json',
-        'sort_order': 'desc',
-        'limit': str(limit),
-    })
-    req = Request(f'{FRED_OBS}?{query}', headers={'User-Agent': UA, 'Accept': 'application/json'})
     try:
-        with open_url(req, timeout=20) as response:
-            payload = json.loads(response.read(200_000).decode('utf-8'))
+        payload = json.loads(fred_get(FRED_OBS, {
+            'series_id': series_id,
+            'file_type': 'json',
+            'sort_order': 'desc',
+            'limit': str(limit),
+        }, timeout=20))
     except (OSError, ValueError, HTTPError, URLError, TimeoutError):
         return [], None
     rows = []

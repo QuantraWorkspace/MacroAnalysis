@@ -47,6 +47,7 @@ UA_BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36
 # Network timeouts (seconds) and response size cap.
 TIMEOUT_DEFAULT = 20
 TIMEOUT_FRED = 35
+TIMEOUT_FX = 45                           # ECB/ABS/BIS series can stall near the 20s default
 TIMEOUT_GOLD = 15
 MAX_RESPONSE_BYTES = 8_000_000
 
@@ -120,6 +121,7 @@ UA_YAHOO = 'Mozilla/5.0'      # Yahoo answers 429 to full browser UA strings fro
 CROSS_CORR_DAYS = 60          # rolling window for daily-return correlation with gold
 CROSS_LOOKBACK_DAYS = {'1d': 1, '1w': 7, '1m': 30}
 CROSS_ASSET_TTL_H = 6
+CME_GOLD_TTL_H = 0.25
 
 # ---- Economic surprise index ----
 SURPRISE_WINDOWS_DAYS = (30, 90)
@@ -241,6 +243,7 @@ LEGACY_KEYCHAIN_SERVICE = 'kairos-macro-terminal'   # the app's former name; key
 MANAGED_KEYS = {
     'GEMINI_API_KEY': 'Gemini summaries, briefs and research (free key at aistudio.google.com)',
     'FRED_API_KEY': 'ALFRED vintages for the honest backtest (free key at fredaccount.stlouisfed.org)',
+    'FRED_API_KEY2': 'Optional second FRED key; requests rotate across FRED_API_KEY and this key',
     'TELEGRAM_BOT_TOKEN': 'Optional Telegram alerts (from @BotFather)',
     'TELEGRAM_CHAT_ID': 'Optional Telegram alerts: your chat id',
     'ESTAT_APP_ID': 'Optional e-Stat appId for official Japan CPI (free at e-stat.go.jp); otherwise ForexFactory actuals are used',

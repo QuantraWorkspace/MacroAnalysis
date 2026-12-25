@@ -25,7 +25,7 @@ import html as htmllib
 from config import (ABS_CPI_URL, BIS_CBPOL_URL, BOE_IADB_CSV, BOJ_HOME_URL, ESTAT_API, ESTAT_CPI_PARAMS, ESTAT_CPI_STATS_ID,
                     EUR_HICP_CHECK_FETCH, EUR_HICP_CORE_FETCH, EUR_HICP_FETCH, FRED_CSV_URL, FRED_SERIES_URL, FX_SCORECARDS_TTL_H,
                     HICP_CHECK_TOLERANCE, JP_CPI_FF_TITLE, JP_CPI_PAGE, MOF_JGB_URL, SNB_10Y_URL,
-                    SONIA_DAYCOUNT, SONIA_INDEX_CODE, SONIA_TERM_DAYS)
+                    SONIA_DAYCOUNT, SONIA_INDEX_CODE, SONIA_TERM_DAYS, TIMEOUT_FX)
 from http_util import http_get
 WEIGHTS = {'growth': 0.25, 'inflation': 0.35, 'employment': 0.20, 'monetary': 0.20}
 ADAPTATIONS = [
@@ -44,7 +44,7 @@ def clamp(v, lo=-10.0, hi=10.0):
     return max(lo, min(hi, v))
 
 
-def _get(url, timeout=20):
+def _get(url, timeout=TIMEOUT_FX):
     # FRED stalls on browser user agents; the BoE/BoJ/SNB pages want one.
     return http_get(url, timeout=timeout, browser='stlouisfed.org' not in url)
 

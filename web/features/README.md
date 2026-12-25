@@ -12,7 +12,7 @@ the application. It contains no feature rendering or calculation logic.
 | `overview/` | Cockpit, scorecard, regime chart, playbooks, daily briefing |
 | `indicators/` | Indicator table, charts, filtering, CSV export |
 | `forecasts/` | Forecast display, backend connection, refresh/generation controls |
-| `gold/` | Monthly bias, relative value, live technical chart and POIs |
+| `gold/` | Monthly bias, XAU/USD desk with labelled gold price backup and COMEX futures block, live technical chart and POIs |
 | `calendar/` | Feed, calendar table, research formatting/actions, report modal/export, accuracy |
 | `analytics/` | App-wide accuracy dashboard |
 | `workspace/` | Watchlist, reminders, paper journal, CSV export |

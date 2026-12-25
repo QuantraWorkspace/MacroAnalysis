@@ -23,6 +23,10 @@ class DataTests(unittest.TestCase):
         self.assertEqual(len(parsed),12)
         with self.assertRaises(ValueError):parse_fred(rows+'2020-01-01,3\n','TEST')
         with self.assertRaises(ValueError):parse_fred(rows+'2022-01-01,nan\n','TEST')
+        short='observation_date,FEDTARMD\n2026-01-01,3.9\n2027-01-01,3.4\n2028-01-01,3.1\n'
+        self.assertEqual(parse_fred(short,'FEDTARMD',date(2026,12,24), min_rows=1, keep_future=True), [('2026-01-01',3.9),('2027-01-01',3.4),('2028-01-01',3.1)])
+        with self.assertRaises(ValueError):
+            parse_fred(short,'FEDTARMD',date(2026,12,24))
 
     def test_exact_month_yoy_and_rate_units(self):
         item={'id':'cpi','note':'test'}

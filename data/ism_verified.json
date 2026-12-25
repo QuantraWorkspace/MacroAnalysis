@@ -1,5 +1,5 @@
 {
-  "verified_on": "2026-12-19",
+  "verified_on": "2026-12-24",
   "method": "Downloaded from the official ISM report 12-month headline history. Refresh retries the latest report pages and keeps this snapshot if a download is gated.",
   "series": {
     "ism": {

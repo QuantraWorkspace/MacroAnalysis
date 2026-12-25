@@ -4,6 +4,7 @@
   meetings     FOMC decision days and which publish projections (federalreserve.gov FOMC calendar)
   pricing      Treasury bill and note yields minus the effective rate: a rough market read of the rate path
                (it includes term premium; it is not CME FedWatch)
+  fedwatch     FOMC meeting cut/hold/hike odds from CME fed funds futures settlements
   mandate      core and headline PCE inflation against the 2% target; unemployment against CBO's natural rate (NROU);
                inflation expectations (5y5y breakeven, Michigan 1-year)
   rules        Taylor (1993) and balanced-approach rules, each with every input shown
@@ -345,9 +346,11 @@ def build(s, schedule, press, speeches, calendar_events, reactions, now=None):
 def _fred(key):
     from series_util import fred_rows
     try:
-        return key, fred_rows(SERIES[key])[0]
-    except Exception:
-        return key, []
+        rows, offline = fred_rows(SERIES[key])
+        return key, rows, offline
+    except Exception as error:
+        reason = str(error) if isinstance(error, ValueError) else 'Source unavailable.'
+        return key, [], dict(offline=True, offlineReason=reason)
 
 
 def _rss(feed_url, name):
@@ -380,7 +383,7 @@ def fetch():
     # first import racing across threads can see a half-loaded module.
     import news, series_util  # noqa: F401
     with ThreadPoolExecutor(max_workers=8) as pool:
-        series = dict(pool.map(_fred, SERIES))
+        fetched = list(pool.map(_fred, SERIES))
         press, speeches = pool.submit(_rss, FED_PRESS_URL, 'Federal Reserve'), pool.submit(_rss, FED_SPEECHES_URL, 'Federal Reserve speeches')
         try:
             schedule = parse_fomc_meetings(_get(FOMC_URL, timeout=20))
@@ -388,11 +391,23 @@ def fetch():
             schedule = []
         press, speeches = press.result(), speeches.result()
     today = date.today().isoformat()
-    series = {k: [(d, v) for d, v in rows if d <= today or k == 'nrou' or k.startswith('sep_')] for k, rows in series.items()}
+    series = {k: [(d, v) for d, v in rows if d <= today or k == 'nrou' or k.startswith('sep_')] for k, rows, _off in fetched}
+    offline_policy = [SERIES[k] for k, rows, off in fetched if k in ('upper', 'lower', 'effr', 'iorb') and (off or not rows)]
+    if offline_policy:
+        raise ValueError('Fed policy series unavailable from a live download: ' + ', '.join(offline_policy))
     if not any(series.values()):
         raise ValueError('FRED is unavailable; no Fed data could be downloaded.')
     calendar_events = (read_json(CALENDAR_DIR / 'calendar.json') or {}).get('events', [])
-    return build(series, schedule, press, speeches, calendar_events, _reactions())
+    payload = build(series, schedule, press, speeches, calendar_events, _reactions())
+    try:
+        from fed_watch import build as build_fedwatch
+        payload['fedwatch'] = build_fedwatch(schedule, payload['policy'])
+    except Exception:
+        payload['fedwatch'] = dict(available=False, reason='Meeting odds unavailable.')
+    offline_ids = sorted(SERIES[k] for k, rows, off in fetched if off)
+    if offline_ids:
+        payload.update(offline=True, offlineSeries=offline_ids, offlineReason='Some FRED series came from cache.')
+    return payload
 
 
 if __name__ == '__main__':

@@ -122,19 +122,62 @@ def kick_macro_refresh():
     return True
 
 
+LIVE_FEEDS = (
+    ('fed', 'FED_TTL_H'),
+    ('fed-brief', 'FED_TTL_H'),
+    ('liquidity', 'LIQUIDITY_TTL_H'),
+    ('gold-drivers', 'GOLD_DRIVERS_TTL_H'),
+    ('cme-gold', 'CME_GOLD_TTL_H'),
+    ('cross-asset', 'CROSS_ASSET_TTL_H'),
+    ('cot', 'COT_TTL_H'),
+    ('gold-bias-v2', 'GOLD_V2_TTL_H'),
+    ('news', None),
+)
+LIVE_REFRESH_EVERY_S = 15 * 60
+
+
+def kick_feed_refresh(name):
+    from feed_runner import kick_refresh
+    return kick_refresh(name)
+
+
+def _feed_cache_stale(key, ttl_hours):
+    from datetime import datetime, timezone
+    from feed_cache import load
+    cached = load(key)
+    if not cached:
+        return True
+    try:
+        age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(cached['savedAt'])).total_seconds() / 3600
+    except (TypeError, ValueError, KeyError):
+        return True
+    return age_h >= float(ttl_hours)
+
+
+def refresh_live_feeds():
+    """Rebuild stale live feeds off the request thread."""
+    import config
+    if _feed_cache_stale('fx-scorecards', config.FX_SCORECARDS_TTL_H):
+        kick_fx_scorecards_refresh()
+    if _macro_snapshot_stale():
+        kick_macro_refresh()
+    news_ttl_h = getattr(config, 'NEWS_TTL_MIN', 20) / 60
+    for name, ttl_attr in LIVE_FEEDS:
+        ttl_h = news_ttl_h if ttl_attr is None else getattr(config, ttl_attr)
+        if _feed_cache_stale(name, ttl_h):
+            kick_feed_refresh(name)
+
+
 def start_live_refresh_loop():
-    """Keep FX scorecards and the macro snapshot current without waiting for a click."""
-    from config import FX_SCORECARDS_TTL_H
+    """Keep FX, the macro snapshot and the other live feeds current without waiting for a click."""
 
     def loop():
         while True:
             try:
-                kick_fx_scorecards_refresh()
-                if _macro_snapshot_stale():
-                    kick_macro_refresh()
+                refresh_live_feeds()
             except Exception as error:
                 warn('live refresh loop', error)
-            time.sleep(max(FX_SCORECARDS_TTL_H, 1) * 3600)
+            time.sleep(LIVE_REFRESH_EVERY_S)
 
     threading.Thread(target=loop, name='macro-live-refresh', daemon=True).start()
 
@@ -374,8 +417,11 @@ class Handler(BaseHTTPRequestHandler):
         for header in extra_headers or []:
             name, value = header.split(':', 1)
             self.send_header(name.strip(), value.strip())
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
 
     def _serve_ui_asset(self, path):
         base = OUT.resolve()
@@ -418,11 +464,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/vendor/') or path.startswith('/dist/') or path.startswith('/image/'):
             return self._serve_ui_asset(path)
         if path == '/api/heartbeat':
-            import io, contextlib, heartbeat
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                heartbeat.main()
-            return self.reply(json.loads(buf.getvalue().strip().splitlines()[-1]))
+            from heartbeat import report
+            return self.reply(report())
         if path == '/api/workspace':
             from workspace import read
             try:

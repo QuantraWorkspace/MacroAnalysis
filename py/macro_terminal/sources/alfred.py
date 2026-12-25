@@ -1,16 +1,16 @@
 """ALFRED real-time vintages for an honest (no look-ahead) backtest.
 
-Needs a free FRED API key as FRED_API_KEY in the environment or .env. Without it the payload says
-so and nothing is fetched. With it, 'alfred.py <series> [start]' returns, for each month, the value
-that was first published (the vintage available at the time) next to today's revised value.
+Needs a free FRED API key as FRED_API_KEY (optional extras: FRED_API_KEY2 / FRED_API_KEY_2).
+Without a key the payload says so and nothing is fetched. With it, 'alfred.py <series> [start]'
+returns, for each month, the value that was first published (the vintage available at the time)
+next to today's revised value.
 """
 from datetime import date
 import json
 import sys
-from urllib.parse import urlencode
 
 from config import ALFRED_KEY_URL, ALFRED_OBS_URL
-from env_util import env_value
+from fred_keys import fred_get, has_fred_key
 
 
 ALFRED_CHUNK_YEARS = 4    # ALFRED caps vintage dates per request (~2000); daily series need chunked real-time windows
@@ -20,21 +20,25 @@ class AlfredAuthError(ValueError):
     pass
 
 
+def _http_body(error):
+    try:
+        return error.read(2000).decode('utf-8', 'ignore')
+    except Exception:  # noqa: BLE001
+        return ''
+
+
 def _alfred_obs(params, get):
     from urllib.error import HTTPError
-    from urllib.parse import urlencode
     from config import ALFRED_OBS_URL
-    from env_util import env_value
     from fx_scorecards import _get
-    q = dict(params, api_key=env_value('FRED_API_KEY'), file_type='json', output_type=4)
     try:
-        raw = json.loads((get or _get)(ALFRED_OBS_URL + '?' + urlencode(q)))
+        raw = json.loads(fred_get(ALFRED_OBS_URL, dict(params, file_type='json', output_type=4), get=get or _get))
+    except ValueError as e:
+        if 'FRED_API_KEY not set' in str(e):
+            raise AlfredAuthError('ALFRED rejected the FRED_API_KEY (check the key in API keys).') from None
+        raise
     except HTTPError as e:
-        body = ''
-        try:
-            body = e.read(2000).decode('utf-8', 'ignore')
-        except Exception:  # noqa: BLE001
-            pass
+        body = _http_body(e)
         if 'api_key' in body or e.code in (401, 403):
             raise AlfredAuthError('ALFRED rejected the FRED_API_KEY (check the key in API keys).') from None
         raise ValueError(f"ALFRED HTTP {e.code} for {params['series_id']}" + (' (too many vintages)' if 'vintage dates' in body else '') + '.') from None
@@ -49,16 +53,17 @@ def fetch_as_of(series_id, as_of, start=None, get=None):
     from config import ALFRED_OBS_URL
     from fx_scorecards import _get
     start = start or f'{int(as_of[:4]) - 3}-01-01'
-    q = dict(series_id=series_id, api_key=env_value('FRED_API_KEY'), file_type='json',
-             realtime_start=as_of, realtime_end=as_of, observation_start=start, sort_order='asc')
     try:
-        raw = json.loads((get or _get)(ALFRED_OBS_URL + '?' + urlencode(q)))
+        raw = json.loads(fred_get(ALFRED_OBS_URL, dict(
+            series_id=series_id, file_type='json', realtime_start=as_of, realtime_end=as_of,
+            observation_start=start, sort_order='asc',
+        ), get=get or _get))
+    except ValueError as e:
+        if 'FRED_API_KEY not set' in str(e):
+            raise AlfredAuthError('ALFRED rejected the FRED_API_KEY (check the key in API keys).') from None
+        raise
     except HTTPError as e:
-        body = ''
-        try:
-            body = e.read(2000).decode('utf-8', 'ignore')
-        except Exception:  # noqa: BLE001
-            pass
+        body = _http_body(e)
         if 'api_key' in body or e.code in (401, 403):
             raise AlfredAuthError('ALFRED rejected the FRED_API_KEY (check the key in API keys).') from None
         raise ValueError(f"ALFRED HTTP {e.code} for {series_id}.") from None
@@ -97,7 +102,7 @@ def fetch_first_release(series_id, start='2003-01-01', get=None, today=None):
 
 
 def status():
-    has = bool(env_value('FRED_API_KEY'))
+    has = has_fred_key()
     return dict(available=has, keyUrl=ALFRED_KEY_URL,
                 notice=None if has else 'Honest backtest needs a free FRED API key: add FRED_API_KEY=... to .env, then refresh.')
 
@@ -116,15 +121,13 @@ def first_release(observations):
 
 def fetch_vintages(series_id, start='2015-01-01', get=None):
     """First releases via ALFRED output_type=4 (chunked when a series has too many vintages) vs today's values."""
-    key = env_value('FRED_API_KEY')
-    if not key:
+    if not has_fred_key():
         return dict(status())
     from fx_scorecards import _get
     get = get or _get
     try:
         first = fetch_first_release(series_id, start, get=get)
-        q = dict(series_id=series_id, api_key=key, file_type='json', observation_start=start)
-        raw = json.loads(get(ALFRED_OBS_URL + '?' + urlencode(q)))      # no real-time window = current vintage
+        raw = json.loads(fred_get(ALFRED_OBS_URL, dict(series_id=series_id, file_type='json', observation_start=start), get=get))
     except AlfredAuthError as e:
         return dict(status(), error=str(e))
     except Exception:  # noqa: BLE001 - the URL carries the key

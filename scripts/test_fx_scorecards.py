@@ -1,4 +1,5 @@
 from datetime import date
+from unittest.mock import patch
 import fx_scorecards as fx
 
 FRED = "observation_date,X\n2025-01-01,4.0\n2025-08-01,4.2\n2025-09-01,.\n2026-08-01,4.1\n"
@@ -79,6 +80,19 @@ def test_build_marks_unavailable_and_meetings():
     assert fed['bank'] == 'Fed' and fed['policy']['offline'] is True
     boj = next(b for b in out['banks'] if b['bank'] == 'BoJ')
     assert boj['nextMeeting'] is None
+
+
+def test_official_source_timeout_covers_slow_ecb_downloads():
+    """ECB series can take ~20s; a 20s cap marked live prints as cached last-good."""
+    captured = {}
+
+    def fake_get(url, timeout=20, browser=False, limit=None, headers=None):
+        captured['timeout'] = timeout
+        return 'ok'
+
+    with patch.object(fx, 'http_get', fake_get):
+        fx._get('https://data-api.ecb.europa.eu/service/data/LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T')
+    assert captured['timeout'] >= 45
 
 
 def test_official_policy_infers_last_change():

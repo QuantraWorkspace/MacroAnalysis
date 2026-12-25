@@ -4,7 +4,7 @@ import json
 import math
 import sys
 
-from config import CROSS_RATIOS, CROSS_RATIO_PCTL_DAYS, UA_YAHOO, YAHOO_CHART_URL, YAHOO_QUOTE_URL, FX_LEVEL_SERIES, RANGE_DAYS, CROSS_ASSETS, CROSS_ASSET_TTL_H, CROSS_CORR_DAYS, CROSS_LOOKBACK_DAYS, FRED_CSV_URL, FRED_SERIES_URL, XAUS_CHART_URL
+from config import CROSS_RATIOS, CROSS_RATIO_PCTL_DAYS, UA_YAHOO, YAHOO_CHART_URL, YAHOO_QUOTE_URL, FX_LEVEL_SERIES, RANGE_DAYS, CROSS_ASSETS, CROSS_ASSET_TTL_H, CROSS_CORR_DAYS, CROSS_LOOKBACK_DAYS, FRED_SERIES_URL, XAUS_CHART_URL
 
 
 def value_on_or_before(rows, day):
@@ -72,7 +72,17 @@ def parse_yahoo_chart(text):
     return [(datetime.fromtimestamp(t, timezone.utc).date().isoformat(), float(c)) for t, c in zip(r['timestamp'], closes) if c is not None]
 
 
-def build(series, gold_rows, errors=None, today=None, fx=None):
+def gold_quote(rows, reason=None, source=None):
+    """Latest close, 1d/1w/1m changes, and availability for one gold series."""
+    out = dict(available=bool(rows), date=rows[-1][0] if rows else None,
+               value=rows[-1][1] if rows else None, changes=changes(rows) if rows else {},
+               meanMove=mean_abs_move(rows) if rows else None, reason=reason)
+    if source:
+        out['source'] = source
+    return out
+
+
+def build(series, gold_rows, errors=None, today=None, fx=None, gold_futures=None):
     """series: {asset id: rows}; pure."""
     errors = errors or {}
     gold_ret = returns(gold_rows) if gold_rows else {}
@@ -97,10 +107,8 @@ def build(series, gold_rows, errors=None, today=None, fx=None):
         out.append({**base, 'available': True, 'date': rows[-1][0], 'value': rows[-1][1], 'changes': chg,
                     'changeKind': 'abs' if diff else 'pct', 'goldCorr': corr, 'corrDays': n,
                     'corrNote': 'monthly series; daily correlation not computed' if monthly else None})
-    gold = dict(available=bool(gold_rows), date=gold_rows[-1][0] if gold_rows else None,
-                value=gold_rows[-1][1] if gold_rows else None, changes=changes(gold_rows) if gold_rows else {},
-                meanMove=mean_abs_move(gold_rows) if gold_rows else None,
-                reason=errors.get('gold'))
+    gold = gold_quote(gold_rows, errors.get('gold'))
+    gold_fut = gold_quote(gold_futures, errors.get('goldFutures'), source='GC=F')
     fx_out = {}
     for pair, spec in FX_LEVEL_SERIES.items():
         r = (fx or {}).get(pair)
@@ -108,13 +116,13 @@ def build(series, gold_rows, errors=None, today=None, fx=None):
                             url=FRED_SERIES_URL.format(spec['series'])) if r else dict(available=False, reason=errors.get(pair, 'No observations returned.'), series=spec['series'])
     ratios = [ratio(r, {**series, 'gold': gold_rows}) for r in CROSS_RATIOS]
     return dict(builtAt=datetime.now(timezone.utc).isoformat(timespec='seconds'), corrDays=CROSS_CORR_DAYS, rangeDays=RANGE_DAYS,
-                gold=gold, assets=out, fx=fx_out, ratios=ratios,
+                gold=gold, goldFutures=gold_fut, assets=out, fx=fx_out, ratios=ratios,
                 fxNote='FX levels are Fed H.10 noon rates via FRED (published with about a week of lag); crosses are not covered.')
 
 
 def fetch_all():
     from feed_cache import with_cache
-    from fx_scorecards import _get, parse_fred_csv
+    from fx_scorecards import _get
     series, errors = {}, {}
 
     def fetch(spec):
@@ -123,7 +131,8 @@ def fetch_all():
             from http_util import open_url
             with open_url(Request(YAHOO_CHART_URL.format(spec['series']), headers={'User-Agent': UA_YAHOO}), timeout=20) as r:
                 return parse_yahoo_chart(r.read().decode())
-        return parse_fred_csv(_get(FRED_CSV_URL.format(spec['series'])))
+        from live_data import fetch_fred
+        return fetch_fred(spec['series'], min_rows=1, keep_future=True)['rows']
 
     cutoff = (date.today() - timedelta(days=800)).isoformat()
     for spec in CROSS_ASSETS:
@@ -138,7 +147,8 @@ def fetch_all():
     fx = {}
     for pair, spec in FX_LEVEL_SERIES.items():
         try:
-            rows, _ = with_cache(f'cross-{spec["series"]}', lambda s=spec: parse_fred_csv(_get(FRED_CSV_URL.format(s['series']))) or (_ for _ in ()).throw(ValueError('empty')))
+            from live_data import fetch_fred
+            rows, _ = with_cache(f'cross-{spec["series"]}', lambda s=spec: fetch_fred(s['series'], min_rows=1, keep_future=True)['rows'] or (_ for _ in ()).throw(ValueError('empty')))
             fx[pair] = rows[-60:]
         except Exception as e:
             errors[pair] = f'FRED {spec["series"]}: {e if isinstance(e, ValueError) else "download failed"}'
@@ -148,7 +158,17 @@ def fetch_all():
         gold = [(datetime.fromtimestamp(p['t'], timezone.utc).date().isoformat(), float(p['c'])) for p in raw.get('points', []) if p.get('c') is not None]
     except Exception as e:
         errors['gold'] = f'XAUS gold daily: {e if isinstance(e, ValueError) else "download failed"}'
-    return build(series, gold, errors, fx=fx)
+    gold_futures = []
+    try:
+        from gold_series import daily as gold_daily_gcf
+        rows, err = gold_daily_gcf()
+        if err or not rows:
+            errors['goldFutures'] = err or 'GC=F daily history unavailable'
+        else:
+            gold_futures = [(r[0], float(r[1])) for r in rows if r and r[1] is not None]
+    except Exception as e:
+        errors['goldFutures'] = f'GC=F gold daily: {e if isinstance(e, ValueError) else "download failed"}'
+    return build(series, gold, errors, fx=fx, gold_futures=gold_futures)
 
 
 if __name__ == '__main__':

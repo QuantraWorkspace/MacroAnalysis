@@ -15,7 +15,7 @@ import math
 from build_dashboard import OUT, ROOT as ROOT, build_archive, render
 from config import ALFRED_OBS_URL, FRED_CSV_URL, FRED_SERIES_URL, TIMEOUT_FRED, UA_FRED_CSV
 from dates import shift_ym
-from env_util import env_value
+from fred_keys import fred_get
 
 FRED = {
     'sentiment': ('UMCSENT', 'level'), 'permits': ('PERMIT', 'level'),
@@ -64,7 +64,7 @@ def fingerprint(data):
     content = [{k:s.get(k) for k in ('id','points','provider','seriesId','status')} for s in data['series']]
     return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
-def parse_fred(text, series_id, today=None):
+def parse_fred(text, series_id, today=None, min_rows=12, keep_future=False):
     today = today or date.today()
     reader = csv.DictReader(io.StringIO(text))
     if not reader.fieldnames or series_id not in reader.fieldnames or 'observation_date' not in reader.fieldnames:
@@ -74,7 +74,7 @@ def parse_fred(text, series_id, today=None):
     for row in reader:
         d = row['observation_date']
         dt = date.fromisoformat(d)
-        if dt > today or row[series_id] in ('', '.'):
+        if (dt > today and not keep_future) or row[series_id] in ('', '.'):
             continue
         value = float(row[series_id])
         if not math.isfinite(value):
@@ -83,27 +83,19 @@ def parse_fred(text, series_id, today=None):
             raise ValueError(f'{series_id}: duplicate observation date')
         seen.add(d)
         rows.append((d, value))
-    if len(rows) < 12:
+    if len(rows) < min_rows:
         raise ValueError(f'{series_id}: insufficient published history')
     rows.sort()
     return rows
 
-def fetch_fred_api(series_id):
-    """Official FRED JSON API — preferred when FRED_API_KEY is set (CSV graph endpoint is flaky)."""
-    from urllib.parse import urlencode
-    key = (env_value('FRED_API_KEY') or '').strip()
-    if not key:
-        raise ValueError('FRED_API_KEY not set')
-    query = urlencode({
+def fetch_fred_api(series_id, min_rows=12, keep_future=False):
+    """Official FRED JSON API — preferred when a FRED API key is set (CSV graph endpoint is flaky)."""
+    payload = json.loads(fred_get(ALFRED_OBS_URL, {
         'series_id': series_id,
-        'api_key': key,
         'file_type': 'json',
         'observation_start': '1900-01-01',
         'sort_order': 'asc',
-    })
-    request = Request(f'{ALFRED_OBS_URL}?{query}', headers={'User-Agent': UA_FRED_CSV, 'Accept': 'application/json'})
-    with open_url(request, timeout=TIMEOUT_FRED) as response:
-        payload = json.loads(response.read(5_000_001).decode('utf-8'))
+    }, timeout=TIMEOUT_FRED))
     today = date.today()
     rows, seen = [], set()
     for item in payload.get('observations') or []:
@@ -112,7 +104,7 @@ def fetch_fred_api(series_id):
         if not d or raw in (None, '', '.'):
             continue
         dt = date.fromisoformat(d)
-        if dt > today:
+        if dt > today and not keep_future:
             continue
         value = float(raw)
         if not math.isfinite(value):
@@ -121,27 +113,27 @@ def fetch_fred_api(series_id):
             raise ValueError(f'{series_id}: duplicate observation date')
         seen.add(d)
         rows.append((d, value))
-    if len(rows) < 12:
+    if len(rows) < min_rows:
         raise ValueError(f'{series_id}: insufficient published history')
     rows.sort()
     return dict(rows=rows, url=FRED_SERIES_URL.format(series_id), retrievedAt=stamp())
 
 
-def fetch_fred_csv(series_id):
+def fetch_fred_csv(series_id, min_rows=12, keep_future=False):
     url = FRED_CSV_URL.format(series_id)
     request = Request(url, headers={'User-Agent': UA_FRED_CSV})
     with open_url(request, timeout=TIMEOUT_FRED) as response:
         text = response.read(5_000_001).decode('utf-8-sig')
     if len(text) > 5_000_000:
         raise ValueError('Source response too large')
-    rows = parse_fred(text, series_id)
+    rows = parse_fred(text, series_id, min_rows=min_rows, keep_future=keep_future)
     return dict(rows=rows, url=url, retrievedAt=stamp())
 
 
-def fetch_fred(series_id):
+def fetch_fred(series_id, min_rows=12, keep_future=False):
     # Prefer the official API: the public CSV graph URL often fails from Cloud Run / HTTP2.
     try:
-        return fetch_fred_api(series_id)
+        return fetch_fred_api(series_id, min_rows=min_rows, keep_future=keep_future)
     except ValueError as api_error:
         if 'FRED_API_KEY not set' not in str(api_error):
             # API key present but series/payload failed — still try CSV before giving up.
@@ -149,7 +141,7 @@ def fetch_fred(series_id):
     except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError, KeyError, TypeError):
         pass
     try:
-        return fetch_fred_csv(series_id)
+        return fetch_fred_csv(series_id, min_rows=min_rows, keep_future=keep_future)
     except HTTPError as e:
         raise ValueError(f'FRED {series_id}: HTTP {e.code}') from None
     except (URLError, TimeoutError, OSError, ValueError):

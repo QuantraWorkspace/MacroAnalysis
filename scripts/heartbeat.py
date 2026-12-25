@@ -4,7 +4,7 @@ import json
 import sys
 
 
-def main():
+def report():
     checks = {}
     try:
         import config
@@ -14,9 +14,13 @@ def main():
         checks['dataDir'] = True
         import database  # noqa: F401  - core module imports cleanly
         checks['imports'] = True
-        out = dict(ok=True, python=sys.executable, version=sys.version.split()[0], checks=checks)
+        return dict(ok=True, python=sys.executable, version=sys.version.split()[0], checks=checks)
     except Exception as e:  # noqa: BLE001
-        out = dict(ok=False, python=sys.executable, error=f'{type(e).__name__}: {e}', checks=checks)
+        return dict(ok=False, python=sys.executable, error=f'{type(e).__name__}: {e}', checks=checks)
+
+
+def main():
+    out = report()
     print(json.dumps(out))
     return 0 if out['ok'] else 1
 

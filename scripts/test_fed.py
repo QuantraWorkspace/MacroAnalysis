@@ -1,6 +1,7 @@
 """Fed page arithmetic on fixed fixtures: no network."""
 from datetime import datetime, timezone
 import unittest
+from unittest.mock import patch
 
 import fed
 from event_parsing import parse_fomc, parse_fomc_meetings
@@ -100,6 +101,27 @@ class FedTests(unittest.TestCase):
         self.assertFalse(out['gold']['available'])
         self.assertTrue(out['projections']['available'])
         self.assertEqual(out['projections']['years'], ['2026', '2027', '2028'])
+
+    def test_fetch_rejects_offline_policy_series_instead_of_caching_seed_rates(self):
+        stale = {
+            'upper': [('2026-12-09', 4.0)],
+            'lower': [('2026-12-09', 3.75)],
+            'effr': [('2026-12-07', 3.89)],
+            'iorb': [('2026-12-07', 3.9)],
+        }
+
+        def fake_fred(key):
+            rows = stale.get(key) or [('2026-12-01', 1.0)]
+            offline = {'offline': True, 'cachedAt': '2026-12-09T16:19:05+00:00', 'offlineReason': 'FRED CSV blocked'}
+            return key, rows, offline if key in stale else None
+
+        with patch.object(fed, '_fred', side_effect=fake_fred), \
+             patch.object(fed, '_rss', return_value=[]), \
+             patch.object(fed, '_reactions', return_value=None), \
+             patch('fx_scorecards._get', return_value=''), \
+             patch('calendar_events.read_json', return_value={}):
+            with self.assertRaisesRegex(ValueError, 'policy'):
+                fed.fetch()
 
 
 if __name__ == '__main__':

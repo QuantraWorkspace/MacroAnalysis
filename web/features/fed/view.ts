@@ -9,6 +9,7 @@ import { sparkline } from '../../components/sparkline';
 import { initFedBrief, renderFedBrief } from './brief';
 
 let loaded = false;
+let staleRetryTimer: ReturnType<typeof setTimeout> | null = null;
 const na = (why?: string) => errorState(`Unavailable${why ? ` · ${why}` : ''}`, '#fed-refresh');
 const link = (url: string, label: string) => url ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(label)}</a>` : escape(label);
 const pct = (v: any, dp = 2) => v == null ? '—' : `${number(v, dp)}%`;
@@ -35,11 +36,18 @@ function heroHtml(d: any) {
   const meeting = nextFomc(m);
   return [
     p?.available ? tile('Target range', `${number(p.lower, 2)}–${number(p.upper, 2)}%`, escape(move)) : tile('Target range', 'unavailable', ''),
-    p?.available ? tile('Effective rate', pct(p.effr), `Interest on reserves ${pct(p.iorb)}`) : tile('Effective rate', 'unavailable', ''),
+    p?.available ? tile('Effective rate', pct(p.effr), `Interest on reserves ${pct(p.iorb)} · ${escape(day(p.effrDate))}`) : tile('Effective rate', 'unavailable', ''),
     meeting ? tile('Next FOMC decision', escape(day(meeting.next.date)), `${meeting.days === 0 ? 'today' : `in ${meeting.days} day${meeting.days === 1 ? '' : 's'}`}${meeting.next.sep ? ' · with projections' : ''}`) : tile('Next FOMC decision', m?.last ? escape(day(m.last.date)) : 'unavailable', m?.last ? 'Last decision · next date not in the cached calendar' : ''),
-    pr?.implied12mBp != null ? tile('Priced over 12 months', bp(pr.implied12mBp), `≈ ${number(Math.abs(pr.implied12mCuts), 1)} ${pr.implied12mBp <= 0 ? 'cuts' : 'hikes'} of 25 bp`, '1-year Treasury yield minus the effective rate. Includes term premium; a rough read.') : tile('Priced over 12 months', 'unavailable', ''),
-    core ? tile('Core PCE inflation', pct(core.yoy), `${signed(core.gap, 2)} pp vs 2% target`) : tile('Core PCE inflation', 'unavailable', ''),
-    u ? tile('Unemployment', pct(u.rate, 1), u.gap == null ? 'natural rate unavailable' : `${signed(u.gap, 1)} pp vs natural rate`) : tile('Unemployment', 'unavailable', ''),
+    d.fedwatch?.available && d.fedwatch.next
+      ? (() => {
+          const next = d.fedwatch.next;
+          const [label, value] = [['ease', next.ease], ['hold', next.hold], ['hike', next.hike]]
+            .reduce((best: any, row: any) => row[1] > best[1] ? row : best);
+          return tile('Next FOMC priced', `${number(value, 0)}% ${label}`, `${number(next.ease, 0)}% ease · ${number(next.hold, 0)}% hold · ${number(next.hike, 0)}% hike · ${escape(day(next.date))}`, d.fedwatch.note || '');
+        })()
+      : tile('Next FOMC priced', 'unavailable', d.fedwatch?.reason || ''),
+    core ? tile('Core PCE inflation', pct(core.yoy), `${signed(core.gap, 2)} pp vs 2% target · ${escape(day(core.date))}`) : tile('Core PCE inflation', 'unavailable', ''),
+    u ? tile('Unemployment', pct(u.rate, 1), `${u.gap == null ? 'natural rate unavailable' : `${signed(u.gap, 1)} pp vs natural rate`} · ${escape(day(u.date))}`) : tile('Unemployment', 'unavailable', ''),
   ].join('');
 }
 
@@ -72,7 +80,16 @@ function policyHtml(d: any) {
     ${r.rules.map((x: any) => `<tr><td>${escape(x.name)}</td><td>${pct(x.value)}${x.value < 0 ? ' <small>(floor 0%)</small>' : ''}</td><td data-dir="${Math.sign(x.vsPolicyBp || 0)}">${bp(x.vsPolicyBp)}</td></tr>`).join('')}</tbody></table></div>
     <p class="mc-meta">Inputs: neutral real rate ${pct(r.inputs.rStar)} (${escape(r.inputs.rStarSource)}), core PCE ${pct(r.inputs.inflation)} (${escape(r.inputs.inflationDate.slice(0, 7))}), unemployment ${pct(r.inputs.unemployment, 1)} vs natural ${pct(r.inputs.natural, 1)}, output gap ${signed(r.inputs.outputGap, 2)}% by Okun's law. ${escape(r.note)}</p>`
     : na(r?.reason);
-  const pricingHtml = pr?.available ? `<h4 class="section-subtitle">Market pricing</h4>
+  const watch = d.fedwatch;
+  const watchHtml = watch?.available ? `<h4 class="section-subtitle">Meeting odds</h4>
+    <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Meeting</th><th>Ease</th><th>Hold</th><th>Hike</th><th>Most likely range</th><th>This meeting</th></tr></thead><tbody>
+    ${watch.meetings.map((m: any) => {
+      const likely = [...(m.ranges || [])].sort((a: any, b: any) => b.probability - a.probability)[0];
+      return `<tr><td>${escape(day(m.date))}${m.sep ? '<small> · projections</small>' : ''}</td><td>${number(m.ease, 1)}%</td><td>${number(m.hold, 1)}%</td><td>${number(m.hike, 1)}%</td><td>${likely ? `${escape(likely.range)} · ${number(likely.probability, 1)}%` : '—'}</td><td data-dir="${Math.sign(m.changeBp || 0)}">${bp(m.changeBp)}</td></tr>`;
+    }).join('')}</tbody></table></div>
+    <p class="mc-meta">${escape(watch.note || '')}${watch.tradeDate ? ` Settlement ${escape(watch.tradeDate)}.` : ''}${watch.stale ? ' Stale snapshot.' : ''}</p>`
+    : `<h4 class="section-subtitle">Meeting odds</h4>${na(watch?.reason || 'Meeting odds unavailable.')}`;
+  const pricingHtml = pr?.available ? `<h4 class="section-subtitle">Cash-market check</h4>
     <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>Tenor</th><th>Yield</th><th>Minus effective rate</th><th>As of</th></tr></thead><tbody>
     ${pr.tenors.map((t: any) => `<tr><td>${link(t.url, `${t.label} (${t.id})`)}</td><td>${pct(t.yield)}</td><td data-dir="${Math.sign(t.spreadBp)}">${bp(t.spreadBp)}</td><td>${escape(day(t.date))}</td></tr>`).join('')}</tbody></table></div>
     <p class="mc-meta">${escape(pr.note)}</p>` : na(pr?.reason);
@@ -81,7 +98,7 @@ function policyHtml(d: any) {
       <div><dt>Effective rate</dt><dd>${pct(p.effr)} <small>${escape(day(p.effrDate))}</small></dd></div>
       <div><dt>Interest on reserves</dt><dd>${pct(p.iorb)}</dd></div>
       <div><dt>Last change</dt><dd>${p.lastChange ? `${bp(p.lastChange.change * 100)} <small>${escape(day(p.lastChange.date))}</small>` : '—'}</dd></div></dl></div>
-    ${pricingHtml}${rulesHtml}${meetingsHtml(d.meetings)}
+    ${watchHtml}${pricingHtml}${rulesHtml}${meetingsHtml(d.meetings)}
     <p class="mc-meta">Sources: ${link(p.sources.upper, 'DFEDTARU')}, ${link(p.sources.lower, 'DFEDTARL')}, ${link(p.sources.effr, 'DFF')}, ${link(p.sources.iorb, 'IORB')}.</p>`;
 }
 
@@ -155,13 +172,23 @@ export async function renderFed(force = false) {
   if (status) status.textContent = force || !loaded ? 'Loading Fed data from FRED and federalreserve.gov…' : '';
   if (!loaded) setHtml('fed-brief-content', '<p class="mc-meta">Reading the latest FOMC statements, minutes, Beige Book, speeches and Fed headlines…</p>');
   void renderFedBrief(force);
-  draw(await runFeed('fed', force ? ['--refresh'] : [], undefined, { cacheKey: 'fed', onCached: draw }));
+  const result = await runFeed('fed', force ? ['--refresh'] : [], undefined, { cacheKey: 'fed', onCached: draw });
+  draw(result);
+  if ((result.data?.needsRefresh || result.data?.stale || result.data?.building) && !staleRetryTimer) {
+    staleRetryTimer = setTimeout(() => {
+      staleRetryTimer = null;
+      loaded = false;
+      try { localStorage.removeItem('macroTerminal.lastGood.fed'); } catch {}
+      void renderFed(false);
+    }, 20000);
+  }
 }
 
 function draw(r: any) {
   const status = $('fed-status');
   loaded = true;
-  if (status) status.textContent = r.data ? `${r.note ? `${r.note} · ` : ''}Updated ${formatTimestamp(r.data.generatedAt)}${r.data.missing?.length ? ` · ${r.data.missing.length} series unavailable` : ''}` : '';
+  const observed = r.data?.policy?.date ? ` · FRED ${r.data.policy.date}` : '';
+  if (status) status.textContent = r.data ? `${r.note ? `${r.note} · ` : ''}Updated ${formatTimestamp(r.data.generatedAt)}${observed}${r.data.missing?.length ? ` · ${r.data.missing.length} series unavailable` : ''}` : '';
   if (status && r.data?.missing?.length) status.title = `Unavailable: ${r.data.missing.join(', ')}`;
   const d = r.data;
   if (!d) {

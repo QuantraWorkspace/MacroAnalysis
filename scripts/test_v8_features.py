@@ -318,12 +318,12 @@ class Journal(unittest.TestCase):
 
 class Alfred(unittest.TestCase):
     def test_no_key_notice_and_first_release(self):
-        orig = alfred.env_value
-        alfred.env_value = lambda name: ''
+        orig = alfred.has_fred_key
+        alfred.has_fred_key = lambda: False
         try:
             self.assertIn('FRED_API_KEY', alfred.fetch_vintages('PAYEMS')['notice'])
         finally:
-            alfred.env_value = orig
+            alfred.has_fred_key = orig
         obs = [dict(date='2026-08-01', realtime_start='2026-09-05', value='100'), dict(date='2026-08-01', realtime_start='2026-10-03', value='90'),
                dict(date='2026-09-01', realtime_start='2026-10-03', value='.')]
         self.assertEqual(alfred.first_release(obs), [dict(date='2026-08-01', realtime_start='2026-09-05', value=100.0)])

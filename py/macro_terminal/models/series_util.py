@@ -1,14 +1,15 @@
-"""Shared daily-series helpers (FRED CSV via the last-good cache, XAUS gold)."""
+"""Shared daily-series helpers (FRED via the last-good cache, XAUS gold)."""
 from datetime import date, datetime, timedelta, timezone
 import json
 
-from config import FRED_CSV_URL, XAUS_CHART_URL
+from config import XAUS_CHART_URL
 
 
 def fred_rows(series, days=None):
     from feed_cache import with_cache
-    from fx_scorecards import _get, parse_fred_csv
-    rows, off = with_cache(f'cross-{series}', lambda: parse_fred_csv(_get(FRED_CSV_URL.format(series))) or (_ for _ in ()).throw(ValueError('empty')))
+    from live_data import fetch_fred
+    # Official API first: the public CSV graph URL often fails from Cloud Run.
+    rows, off = with_cache(f'cross-{series}', lambda: fetch_fred(series, min_rows=1, keep_future=True)['rows'] or (_ for _ in ()).throw(ValueError('empty')))
     if days:
         cutoff = (date.today() - timedelta(days=days)).isoformat()
         rows = [r for r in rows if r[0] >= cutoff]

@@ -3,12 +3,25 @@ import { dateLabel, escape, fmt, monthName, number } from '../../core/format';
 import { showToast } from '../../core/notifications';
 import { renderSourceStatus } from '../../core/sources';
 import { state, terminalInsights } from '../../core/state';
+import { runFeed } from '../../data/feed';
 import { GOLD_BIAS_DRIVERS, computeGoldMonthlyBias, tipsBenchmark } from './bias';
+import { goldDeskHtml } from './desk';
 import { deltaLabel, getLatestIndicatorPair } from '../macro/calculations';
 import { switchView } from '../../shell/navigation';
-import { freezeLiveGoldBias, liveGoldBias, goldLivePayload } from './live';
+import { freezeLiveGoldBias, goldLivePayload, liveGoldBias } from './live';
 
-const V2_LABEL = { MOM_LF: '12-month momentum, long or cash', TREND_or_RYUSD_LF: 'Trend or falling real yield and dollar, long or cash', V2_COMPOSITE_LS: 'Driver composite, long or short' };
+const desk: {
+  cross: any; drivers: any; cot: any; liquidity: any; cme: any;
+  pending: { cross: boolean; drivers: boolean; cot: boolean; liquidity: boolean; cme: boolean };
+  notes: Record<string, string>;
+  started: boolean;
+} = {
+  cross: null, drivers: null, cot: null, liquidity: null, cme: null,
+  pending: { cross: true, drivers: true, cot: true, liquidity: true, cme: true },
+  notes: {}, started: false,
+};
+
+let cmeRetryTimer: ReturnType<typeof setTimeout> | null = null;
 
 function liveModelHtml(d: any) {
   if (!d?.available) return `<span class="fx-chip" data-state="error">v2 unavailable</span> ${escape(d?.reason || 'Not built yet')}`;
@@ -16,7 +29,7 @@ function liveModelHtml(d: any) {
   const stance = c.pos == null ? (c.net == null ? 'Unavailable' : c.net > 0 ? 'Long' : c.net < 0 ? 'Short' : 'Flat') : c.pos ? 'Long gold' : 'Cash (no long signal)';
   const live = d.decision.live === 'v2';
   return `<span class="fx-chip" data-state="${live ? 'ok' : 'warning'}">${live ? 'Live model: v2' : 'v2 experimental'}</span>
-    <small>Out of sample ${escape(m.fromMonth)}–${escape(m.toMonth)}: Sharpe ${number(m.strategy.sharpeAnn, 2)} vs ${number(m.buyHold.sharpeAnn, 2)} buy-and-hold, max drawdown ${number(m.strategy.maxDrawdownPct, 1)}% vs ${number(m.buyHold.maxDrawdownPct, 1)}%, deflated Sharpe ${number(m.deflated.probability, 2)}. ${escape(d.decision.framing || '')}</small>`;
+    <small>Out of sample ${escape(m.fromMonth)}–${escape(m.toMonth)}: Sharpe ${number(m.strategy.sharpeAnn, 2)} vs ${number(m.buyHold.sharpeAnn, 2)} buy-and-hold, max drawdown ${number(m.strategy.maxDrawdownPct, 1)}% vs ${number(m.buyHold.maxDrawdownPct, 1)}%, deflated Sharpe ${number(m.deflated.probability, 2)}. ${escape(d.decision.framing || '')} ${escape(stance)}</small>`;
 }
 
 function renderLiveModel() {
@@ -24,23 +37,21 @@ function renderLiveModel() {
   if (el) el.innerHTML = liveModelHtml(goldLivePayload() || { reason: 'Loading gold bias v2…' });
 }
 
-function renderExogenous() {
+function chartQuote() {
   const market = terminalInsights.gold;
   const last = market?.candles?.at(-1);
-  const bias = computeGoldMonthlyBias();            // v1 driver readings, shown for reference only
-  const live = liveGoldBias();
-  void freezeLiveGoldBias();
-  const month = monthName(live.month || bias.month);
-  const scoreText = bias.net === null ? '—' : `${bias.net >= 0 ? '+' : ''}${number(bias.net, 1)}`;
-  const priceLine = last
-    ? `${number(last.close)} <span class="gold-price-unit">USD / oz</span>`
-    : '—';
-  const feedLine = last
-    ? `${escape(market.timeframe)} · ${market.stale ? 'stale feed' : 'live feed'}`
-    : 'Waiting for gold feed';
+  return last ? { close: last.close, timeframe: market.timeframe, stale: market.stale } : null;
+}
 
+function currentRule() {
+  const d = goldLivePayload();
+  if (!d?.available) return null;
+  return d.current?.[d.decision?.v2Model] || null;
+}
+
+function v1DriverRows(bias: any) {
   const vintage = bias.vintage || bias.month;
-  const driverRows = GOLD_BIAS_DRIVERS.map(id => {
+  return GOLD_BIAS_DRIVERS.map(id => {
     const source = DATA.series.find((s: any) => s.id === id);
     const tip = id === 'tips' ? tipsBenchmark() : null;
     if (!source && !tip) return '';
@@ -69,53 +80,98 @@ function renderExogenous() {
       <div class="gold-driver-tilt">${tiltLabel}</div>
     </div>`;
   }).join('');
+}
 
-  const funds = getLatestIndicatorPair('fedfunds').curr;
-  const scenarioNote = state.exoSpreadShift
-    ? `Rate scenario ${state.exoSpreadShift > 0 ? '+' : ''}${state.exoSpreadShift} bps · Fed Funds ${funds === null ? '—' : number(funds) + '%'} → ${funds === null ? '—' : number(funds + state.exoSpreadShift / 100) + '%'}`
-    : '';
-
-  $('exo-pairs-container').innerHTML = `
-    <article class="gold-relative-card">
-      <header class="gold-hero">
-        <div class="gold-hero-main">
-          <div class="gold-hero-symbol">XAU/USD</div>
-          <div class="gold-hero-price">${priceLine}</div>
-          <div class="gold-hero-feed">${feedLine}</div>
-        </div>
-        <div class="gold-hero-bias">
-          <div class="gold-hero-month">${escape(month)}</div>
-          <div class="gold-hero-stance ${live.pill}">${escape(live.label)}</div>
-          <div class="gold-hero-score">Gold bias v2${live.ruleLabel ? ` · ${escape(live.ruleLabel)}` : ''}</div>
-          <div class="gold-hero-feed">${live.pos == null ? 'Not tracked' : 'Tracked in Accuracy'}</div>
-        </div>
-      </header>
-      <p class="gold-hero-desc">${escape(live.desc)}</p>
-      <p class="gold-hero-why">${escape(live.reason || '')}</p>
-      <div class="gold-drivers">
-        <div class="gold-drivers-label">US drivers · as of ${escape(monthName(bias.vintage || bias.month))}</div>
-        ${driverRows || '<div class="gold-driver-empty">No driver readings at this cutoff.</div>'}
-      </div>
-      <footer class="gold-relative-footer">
-        <div class="gold-relative-notes">
-          ${scenarioNote ? `<span>${escape(scenarioNote)}</span>` : `<span>Month-start vintage · drivers through ${escape(monthName(bias.vintage || bias.month))}</span>`}
-        </div>
-        <button id="relative-open-gold" class="btn-secondary">Open chart</button>
-      </footer>
-    </article>`;
-  $('relative-open-gold').addEventListener('click', () => switchView('technical'));
+function paintAbout(bias: any) {
+  const scoreText = bias.net === null ? '—' : `${bias.net >= 0 ? '+' : ''}${number(bias.net, 1)}`;
   const v1 = $('gold-v1-note');
   if (v1) v1.textContent = `Reference only: the v1 driver score (in-sample-tuned) reads ${bias.label} ${scoreText}. Compare models in Risk & models.`;
+  const rows = $('gold-v1-drivers');
+  if (rows) {
+    rows.innerHTML = `<div class="gold-drivers-label">v1 US drivers · as of ${escape(monthName(bias.vintage || bias.month))}</div>${v1DriverRows(bias) || '<div class="gold-driver-empty">No driver readings at this cutoff.</div>'}`;
+  }
+  const funds = getLatestIndicatorPair('fedfunds').curr;
+  const scenario = $('gold-scenario-note');
+  if (scenario) {
+    scenario.textContent = state.exoSpreadShift
+      ? `Rate scenario ${state.exoSpreadShift > 0 ? '+' : ''}${state.exoSpreadShift} bps · Fed Funds ${funds === null ? '—' : number(funds) + '%'} → ${funds === null ? '—' : number(funds + state.exoSpreadShift / 100) + '%'}. This shifts the v1 reference score only.`
+      : 'The rate slider shifts the v1 reference score only. It does not change the live v2 call or produce a gold price target.';
+  }
+}
+
+function paintDesk() {
+  const box = $('exo-pairs-container');
+  if (!box) return;
+  const live = liveGoldBias();
+  box.innerHTML = goldDeskHtml({
+    live,
+    rule: currentRule(),
+    chart: chartQuote(),
+    cross: desk.cross,
+    drivers: desk.drivers,
+    cot: desk.cot,
+    liquidity: desk.liquidity,
+    cme: desk.cme,
+    pending: desk.pending,
+    notes: desk.notes,
+  });
+  $('relative-open-gold')?.addEventListener('click', () => switchView('technical'));
+}
+
+async function loadDeskFeed(key: 'cross' | 'drivers' | 'cot' | 'liquidity' | 'cme', name: string) {
+  try {
+    const r = await runFeed(name, [], undefined, {
+      cacheKey: name,
+      onCached: cached => {
+        desk[key] = cached.data || desk[key];
+        desk.notes[key] = cached.note || '';
+        desk.pending[key] = !desk[key];
+        if (state.view === 'exogenous') paintDesk();
+      },
+    });
+    desk[key] = r.data || null;
+    desk.notes[key] = r.note || '';
+  } catch (e: any) {
+    desk.notes[key] = String(e?.message || e);
+  }
+  desk.pending[key] = false;
+  if (state.view === 'exogenous') paintDesk();
+  // Cold start: backend is building — retry without inventing COMEX tiles.
+  if (key === 'cme' && !desk.cme && /building|timed out/i.test(desk.notes.cme || '') && !cmeRetryTimer) {
+    cmeRetryTimer = setTimeout(() => {
+      cmeRetryTimer = null;
+      desk.pending.cme = !desk.cme;
+      if (desk.pending.cme && state.view === 'exogenous') paintDesk();
+      void loadDeskFeed('cme', 'cme-gold');
+    }, 20000);
+  }
+}
+
+function loadDeskFeeds() {
+  if (desk.started) return;
+  desk.started = true;
+  void loadDeskFeed('cross', 'cross-asset');
+  void loadDeskFeed('drivers', 'gold-drivers');
+  void loadDeskFeed('cot', 'cot');
+  void loadDeskFeed('liquidity', 'liquidity');
+  void loadDeskFeed('cme', 'cme-gold');
+}
+
+function renderExogenous() {
+  const bias = computeGoldMonthlyBias();            // v1 driver readings, shown for reference only
+  void freezeLiveGoldBias();
+  paintDesk();
+  paintAbout(bias);
   renderLiveModel();
   renderSourceStatus();
+  loadDeskFeeds();
 }
 
 function initGoldControls() {
-    // Gold policy-rate scenario slider
     const exoSlider = $('exo-spread-slider');
     const exoVal = $('exo-spread-val');
     const exoReset = $('exo-reset-btn');
-  
+
     if (exoSlider && exoVal) {
       exoSlider.addEventListener('input', () => {
         state.exoSpreadShift = parseInt(exoSlider.value);
@@ -123,7 +179,7 @@ function initGoldControls() {
         renderExogenous();
       });
     }
-  
+
     if (exoReset) {
       exoReset.addEventListener('click', () => {
         state.exoSpreadShift = 0;

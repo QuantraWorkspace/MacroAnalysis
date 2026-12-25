@@ -247,15 +247,25 @@ main { max-width: none; margin: 0; padding: 16px 20px 36px; flex: 1; }
 .page-title { font-size: 17px; font-weight: 600; letter-spacing: 0; }
 .page-intro p, .page-subtitle { margin-top: 2px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
 
-/* Section tabs: plain text with an underline, like a second-level tab bar. */
-.view-tabs, [data-tablist], .tab-bar { gap: 0; margin-bottom: 10px; padding: 0; border-bottom: 1px solid var(--border); background: transparent; }
+/* Section tabs: grouped pill switcher. Selected tab is a filled inner pill. */
+.view-tabs, [data-tablist], .tab-bar {
+  position: sticky; top: var(--topbar-h); z-index: 20;
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  width: fit-content; max-width: 100%; margin-bottom: 12px; padding: 4px;
+  border: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 16px;
+  background: var(--bg-card);
+}
+.view-tabs::before, [data-tablist]::before, .tab-bar::before {
+  content: ""; position: absolute; inset: -8px -12px; z-index: -1;
+  background: var(--bg); pointer-events: none;
+}
 .view-tab, [data-tablist] button, .tab-bar button {
-  min-height: 34px; margin: 0 0 -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  min-height: 34px; margin: 0; padding: 0 14px; border: 0; border-bottom: 0; border-radius: 12px;
   background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 500;
 }
-.view-tab:hover, [data-tablist] button:hover, .tab-bar button:hover { background: transparent; color: var(--text-highlight); }
+.view-tab:hover, [data-tablist] button:hover, .tab-bar button:hover { background: var(--overlay-2); color: var(--text-highlight); }
 .view-tab.active, .view-tab[aria-selected="true"], [data-tablist] button[aria-selected="true"], .tab-bar button[aria-selected="true"] {
-  background: transparent; color: var(--accent-cyan); border-bottom-color: var(--accent-cyan); box-shadow: none;
+  background: var(--overlay-5); color: var(--text-highlight); border-bottom-color: transparent; box-shadow: none; font-weight: 600;
 }
 
 /* ---- Cards ---- */
@@ -333,6 +343,8 @@ body .view-section .indicators-table .scorecard-group-row td, .scorecard-group-r
 @media (max-width: 760px) {
   main { padding: 12px 12px 28px; }
   #refresh span { display: none; }
+  .view-tabs, [data-tablist], .tab-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .view-tab, [data-tablist] button, .tab-bar button { flex: none; white-space: nowrap; }
 }
 
 /* Warning dots stay amber; everything else in the status line is grey. */

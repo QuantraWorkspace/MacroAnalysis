@@ -139,6 +139,82 @@
   color: var(--text-muted);
 }
 
+.gold-hero-moves {
+  margin-top: var(--sp-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  color: var(--text-secondary);
+}
+
+.gold-rule-vs {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.gold-desk-block {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.gold-desk-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text-highlight);
+}
+
+.gold-desk-stats { margin-bottom: 0; }
+
+.gold-desk-block .gold-desk-stats {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.gold-desk-ratio { margin: 0; }
+
+.gold-desk-wait {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--text-muted);
+}
+
+.gold-macro-lean {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.gold-macro-lean strong {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.gold-macro-lean span {
+  font-size: var(--fs-body);
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.gold-macro-lean[data-tilt="support"] strong { color: var(--bullish); }
+.gold-macro-lean[data-tilt="pressure"] strong { color: var(--bearish); }
+.gold-macro-lean[data-tilt="neutral"] strong { color: var(--text-highlight); }
+
+@media (max-width: 720px) {
+  .gold-macro-lean {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .gold-macro-lean span { text-align: left; }
+}
+
 .gold-hero-bias {
   text-align: right;
   display: flex;
@@ -203,7 +279,7 @@
 
 .gold-driver-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(72px, 0.7fr) minmax(0, 1.2fr) 84px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(72px, 0.7fr) minmax(0, 1.2fr) 112px;
   gap: var(--sp-3);
   align-items: center;
   padding: var(--sp-2) var(--sp-1);

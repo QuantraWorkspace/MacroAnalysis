@@ -58,15 +58,14 @@ def seed_cache_files():
                 pass
         shutil.copy2(seed, dest)
 
-    # Keep the seed timestamp honest so a baked FX book cannot look fresh after boot.
+    # Keep seed timestamps honest so a baked book cannot look fresh after boot.
     hydrate(ROOT / 'data' / 'seed' / 'fx-scorecards.json', cache_dir / 'fx-scorecards.json', refresh_stamp=False)
-    # Stamp the other top-level feed seeds as fresh so the first request serves instantly.
     for name in (
         'fed', 'gold-daily-gcf',
         'gold-bias-v2', 'liquidity', 'gold-drivers', 'cross-asset',
         'event-reactions',
     ):
-        hydrate(ROOT / 'data' / 'seed' / f'{name}.json', cache_dir / f'{name}.json', refresh_stamp=True)
+        hydrate(ROOT / 'data' / 'seed' / f'{name}.json', cache_dir / f'{name}.json', refresh_stamp=False)
 
     cross_seed = ROOT / 'data' / 'seed' / 'cross'
     if cross_seed.is_dir():
@@ -76,12 +75,18 @@ def seed_cache_files():
     alfred_seed = ROOT / 'data' / 'seed' / 'alfred'
     if alfred_seed.is_dir():
         for src in alfred_seed.glob('alfred-first-v3-*.json'):
-            hydrate(src, cache_dir / src.name, refresh_stamp=True)
+            hydrate(src, cache_dir / src.name, refresh_stamp=False)
 
     desk_seed = ROOT / 'data' / 'seed' / 'desk-px'
     if desk_seed.is_dir():
         for src in desk_seed.glob('desk-px-*.json'):
-            hydrate(src, cache_dir / src.name, refresh_stamp=True)
+            hydrate(src, cache_dir / src.name, refresh_stamp=False)
+
+    # Last-good official FX series, so a 503 from ABS/BIS/ECB can still show the prior print.
+    fx_seed = ROOT / 'data' / 'seed' / 'fx'
+    if fx_seed.is_dir():
+        for src in fx_seed.glob('fx-*.json'):
+            hydrate(src, cache_dir / src.name, refresh_stamp=False)
 
 
 def main():

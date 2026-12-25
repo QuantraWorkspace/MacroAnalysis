@@ -92,26 +92,29 @@ function sourceTag(provider, interim = false) {
   return provider ? `<span class="src-tag"${interim ? ' data-interim' : ''}>${escape(String(provider).replace(/\s*\(interim\)/i, ""))}${interim ? ' · interim' : ''}</span>` : '';
 }
 
-function inputsCell(c) {
-  return `<td class="fx-inputs">${Object.entries(FIELD).filter(([k]) => k !== 'proxy').map(([k, label]) => {
+function inputsHtml(c) {
+  return `<div class="fx-inputs">${Object.entries(FIELD).filter(([k]) => k !== 'proxy').map(([k, label]) => {
     const i = c.inputs?.[k];
     if (!i?.available) return `<span class="fx-chip" data-state="error" title="${escape(i?.reason || 'Unavailable')}">${label}: unavailable</span>`;
     const f = freshness(k, i.date);
     const val = k === 'unemployment' && i.change12m != null ? `${number(i.value, 1)}% (${signed(i.change12m, 1)}pp 12m)` : `${number(i.value, 2)}%`;
     const interim = /interim|forexfactory/i.test(`${i.provider} ${i.source || ''}`);
     return `<a class="fx-chip" data-state="${interim ? 'interim' : f.state}" href="${escape(i.url)}" target="_blank" rel="noopener noreferrer" title="${escape(`${i.provider} · ${i.series}${i.note ? ` · ${i.note}` : ''}`)}">${label} ${val} · ${escape(f.text)}${i.offline ? ' · cached' : ''}${sourceTag(i.provider, interim)}</a>`;
-  }).join('')}</td>`;
+  }).join('')}</div>`;
 }
 
 function strengthHtml(scores) {
   const ranked = Object.entries(scores).sort((a, b) => (b[1].score ?? -999) - (a[1].score ?? -999));
   const missing = ranked.flatMap(([ccy, c]) => Object.entries(c.inputs || {}).filter(([, i]) => !i.available).map(([k, i]) => `<li><strong>${ccy} ${FIELD[k]}</strong>: ${escape(i.reason)}</li>`));
   return `<p class="mc-intro">Every currency, including USD, uses the same five inputs, pillars and weights (growth 25%, inflation 35%, employment 20%, monetary 20%). Scale −100 (dovish/weak) to +100 (hawkish/strong). The Overview USD scorecard stays on its 14-indicator formula.</p>
-  <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>#</th><th>Currency</th><th>Score</th>${Object.values(PILLAR).map(p => `<th>${p}</th>`).join('')}<th>Inputs · latest date</th></tr></thead><tbody>
+  <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th>#</th><th>Currency</th><th>Score</th>${Object.values(PILLAR).map(p => `<th>${p}</th>`).join('')}</tr></thead><tbody>
   ${ranked.map(([ccy, c], i) => `<tr><td>${c.score == null ? '—' : i + 1}</td><td><strong>${ccy}</strong><small>${escape(c.name || '')}${c.partial && c.score != null ? ` · partial (no ${escape((c.missingPillars || []).join(', '))})` : ''}</small></td>
     ${c.score == null ? '<td class="fx-num">n/a</td>' : `<td class="fx-num fx-score" data-dir="${Math.sign(c.score)}">${signed(c.score, 1)}</td>`}
-    ${Object.keys(PILLAR).map(p => scoreCell(c.pillars?.[p])).join('')}${inputsCell(c)}</tr>`).join('')}
+    ${Object.keys(PILLAR).map(p => scoreCell(c.pillars?.[p])).join('')}</tr>`).join('')}
   </tbody></table></div>
+  <details class="fx-notes"><summary>Inputs and latest dates</summary>
+    ${ranked.map(([ccy, c]) => `<p class="mc-meta"><strong>${escape(ccy)}</strong></p>${inputsHtml(c)}`).join('')}
+  </details>
   <details class="fx-notes"><summary>Method and adaptations</summary><ul>${(fx.adaptations || []).map(a => `<li>${escape(a)}</li>`).join('')}</ul></details>
   ${missing.length ? `<details class="fx-notes" open><summary>Unavailable inputs (${missing.length})</summary><ul>${missing.join('')}</ul></details>` : ''}`;
 }
